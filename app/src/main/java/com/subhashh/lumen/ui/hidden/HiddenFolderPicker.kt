@@ -72,7 +72,7 @@ fun HiddenFolderPicker(
     }
     AnimatedVisibility(
         visible = open,
-        enter = slideInVertically(spring(dampingFactor = 1f, stiffness = 400f)) { it },
+        enter = slideInVertically(spring(dampingRatio = 1f, stiffness = 400f)) { it },
         exit = slideOutVertically(tween(220)) { it },
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
