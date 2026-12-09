@@ -1,17 +1,22 @@
 # Release APK for this fork ("Lumen Alt"): the same app under its own applicationId
 # (com.subhashh.lumen.alt), so it installs side by side with the official Lumen.
 #
-# Run it by hand: Actions tab → "Alt Release" → Run workflow. No secrets are needed. Without
-# LUMEN_KEYSTORE_B64 / LUMEN_KEY_PASSWORD the release build is signed with the default debug key,
-# which is enough to install it on a phone; set both secrets to sign with a real keystore instead.
+# Every push to main builds it; it can also be run by hand (Actions tab → "Alt Release" → Run
+# workflow). No secrets are needed. Without LUMEN_KEYSTORE_B64 / LUMEN_KEY_PASSWORD the release
+# build is signed with the default debug key, which is enough to install it on a phone; set both
+# secrets to sign with a real keystore instead.
 #
 # app/build.gradle.kts is what decides that: release uses the "release" signing config when
 # LUMEN_KEY_PASSWORD is set and the debug key otherwise.
 #
-# Lumen AI comes from Maven Central (app.lumen-photos:lumen-ai), not from a ../lumen-ai checkout
-# next to this repo, and nothing outside :app is touched.
+# Lumen AI is built from the commit .github/lumen-ai.commit pins (fetched into ../lumen-ai below),
+# so the release has the same Lumen AI as upstream; without that checkout Gradle would fall back
+# to the older release on Maven Central. Nothing in this repository outside :app is edited.
 name: Alt Release
 on:
+  # Every push to main builds the release APK; it can also be run by hand.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -29,6 +34,16 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+
+      # Lumen AI at the commit .github/lumen-ai.commit pins, next to the app: settings.gradle.kts
+      # builds it from source when it's there, instead of the older release on Maven Central.
+      - name: lumen-ai at its pinned commit, next to the app (settings.gradle.kts builds it from source)
+        run: |
+          commit=$(tr -d '[:space:]' < .github/lumen-ai.commit)
+          git init -q ../lumen-ai
+          git -C ../lumen-ai fetch -q --depth 1 https://github.com/subhashhhhhh/lumen-ai.git "$commit" \
+            || { echo "::error::lumen-ai $commit (.github/lumen-ai.commit) isn't on GitHub: push lumen-ai first"; exit 1; }
+          git -C ../lumen-ai checkout -q FETCH_HEAD
 
       # Builds run on JDK 17 (see app/build.gradle.kts), as in upstream's release workflow.
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4

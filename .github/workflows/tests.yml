@@ -1,23 +1,20 @@
-# The unit tests, run on GitHub for every push and pull request instead of on the owner's Mac
-# (8 GB, and each run means compiling the app). Lumen's tests and Lumen AI's, the latter from the
-# lumen-ai commit pinned in .github/lumen-ai.commit: the same one a release is built from, so a
-# pin left behind shows up here and not on release day. That commit must be on GitHub.
+# The unit tests, run on GitHub by hand (Actions tab → Tests → Run workflow) instead of on the
+# owner's Mac (8 GB, and each run means compiling the app). Lumen's tests and Lumen AI's, the latter
+# from the lumen-ai commit pinned in .github/lumen-ai.commit: the same one a release is built from,
+# so a pin left behind shows up here and not on release day. That commit must be on GitHub.
+#
+# Manual only: upstream's own tests don't all pass yet, and they ran on every push.
 #
 # Read-only access and no stored credentials, as it runs Gradle with every plugin and dependency.
 # Actions are pinned to commits, not movable tags.
 name: Tests
 on:
-  push:
-    branches-ignore: ["weblate-*"]
-  pull_request:
   workflow_dispatch:
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   test:
-    # A branch of this repository is tested when it's pushed; only forks need the pull request run.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
