@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.subhashh.lumen.data.Exclusions
-import com.subhashh.lumen.data.HiddenIndex
 import com.subhashh.lumen.data.vault.Vault
 import com.subhashh.lumen.data.vault.VaultPlain
 import com.subhashh.lumen.data.HiddenMedia
@@ -113,33 +112,26 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         return getApplication<Application>().checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
     }
 
-    private val _hiddenAll = MutableStateFlow<List<MediaItem>?>(null)
-    /** Raw scan result, excluded folders included (Settings counts them); null until loaded. */
-    val hiddenAll: StateFlow<List<MediaItem>?> = _hiddenAll.asStateFlow()
-
     /**
-     * What's in the encrypted vault (Settings → Encrypt Hidden), while it's open. Null while it's
+     * What's in the encrypted vault (Settings -> Encrypt Hidden), while it's open. Null while it's
      * open but not listed yet: Hidden then says it's unlocking, never "nothing hidden".
      */
     private val _vault = MutableStateFlow<List<MediaItem>?>(emptyList())
 
     /**
      * What's in the plain (unencrypted) half of the private vault: the photos Lumen moved into
-     * `.LumenVault` because the user hid them. Empty while Hidden is locked.
+     * `.LumenAltVault` because the user hid them. Empty while Hidden is locked.
      */
     private val _plain = MutableStateFlow<List<MediaItem>>(emptyList())
 
     /**
-     * Hidden photos and videos, Fossify-style, plain vault and encrypted vault together, minus
-     * excluded folders. Null until first loaded (only once Hidden opens).
+     * Hidden photos and videos: the plain vault and the encrypted vault together, minus excluded
+     * folders. Null until first loaded (only once Hidden opens).
      */
-    val hidden: StateFlow<List<MediaItem>?> = combine(_hiddenAll, _vault, _plain, _excluded) { all, vault, plain, excluded ->
+    val hidden: StateFlow<List<MediaItem>?> = combine(_vault, _plain, _excluded) { vault, plain, excluded ->
         if (vault == null) return@combine null
-        all?.let { list ->
-            val together = list + vault + plain
-            val both = if (together.size == list.size) list else together.sortedWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
-            if (excluded.isEmpty) both else both.filterNot { excluded.covers(it) }
-        }
+        val both = (vault + plain).sortedWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
+        if (excluded.isEmpty) both else both.filterNot { excluded.covers(it) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Re-reads the vault (after adding, restoring or deleting); empty while it's closed. */
@@ -153,17 +145,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         _plain.value = emptyList()
     }
 
-    private var hiddenScan: kotlinx.coroutines.Job? = null
+    private var hiddenLoad: Job? = null
 
     /**
-     * Shows the last scan straight away (from memory, else from the saved index), then rescans
-     * storage behind it and swaps in what changed. Only the very first scan shows a spinner.
+     * Lists both halves of the vault: the encrypted one at once with its cached list (null
+     * meanwhile, so Hidden says "unlocking" rather than "nothing hidden"), then the folders
+     * checked for changes, and the plain half read off disk.
      */
     fun loadHidden() {
-        hiddenScan?.cancel()
+        hiddenLoad?.cancel()
         val app = getApplication<Application>()
-        // The vault, alongside the storage scan: its cached list at once (null meanwhile, so
-        // Hidden shows "unlocking", not "nothing hidden"), then the folder checked for changes.
         if (Vault.isOpen) {
             viewModelScope.launch {
                 if (_vault.value.isNullOrEmpty()) {
@@ -179,18 +170,8 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
                 _vault.value = listed
             }
         }
-        hiddenScan = viewModelScope.launch {
-            if (_hiddenAll.value == null) _hiddenAll.value = HiddenIndex.load(app)
-            // Unchanged files keep the sizes already read, so they compare equal and nothing redraws.
-            val known = _hiddenAll.value.orEmpty().associateBy { it.uri.path }
-            val found = HiddenMedia.scan().map { item ->
-                known[item.uri.path]?.takeIf { it.takenAt == item.takenAt && it.width > 0 } ?: item
-            }
-            if (found != _hiddenAll.value) _hiddenAll.value = found
-            val sized = HiddenMedia.withSizes(found)
-            if (sized != _hiddenAll.value) _hiddenAll.value = sized
-            HiddenIndex.save(app, sized)
-            // The plain vault: the photos Lumen moved into `.LumenVault` when they were hidden.
+        hiddenLoad = viewModelScope.launch {
+            // The plain vault: the photos Lumen moved out of MediaStore when they were hidden.
             val plain = HiddenMedia.withSizes(VaultPlain.list())
             if (plain != _plain.value) _plain.value = plain
         }

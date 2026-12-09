@@ -22,10 +22,14 @@ import com.subhashh.lumen.data.vault.VaultMediaDataSource
 class AiHost(context: Context) : LumenAiHost {
     private val prefs = LumenPrefs(context.applicationContext)
 
-    /** The library as the user sees it: no excluded folders, no Hidden. */
+    /** The library as the user sees it: no excluded folders, no Hidden, and photos Android forgot. */
     override suspend fun library(context: Context): List<MediaRef> {
         val exclusions = prefs.exclusions
-        return MediaRepository(context).loadLibrary().filterNot { exclusions.covers(it) }.map { it.toRef() }
+        val all = MediaRepository(context.applicationContext).loadLibrary()
+        val visible = all.filterNot { exclusions.covers(it) }
+        // A photo whose id disappeared keeps its index for a while, and gets it back when the
+        // same file turns up under a new id: a restore, a reinstall, a rescan by another app.
+        return AiIndexRetention.library(context.applicationContext, all, visible, exclusions)
     }
 
     /** Encrypted Hidden videos, decrypted as they're read (a paused frame's Live Text). */

@@ -26,7 +26,7 @@ data class StorageUsage(
     val editOriginals: Long,
     /** Photos and videos in Recently Deleted: the phone's storage, not Lumen's. */
     val trash: Long,
-    /** Encrypted Hidden (the vault, /sdcard/.LumenVault): the person's own files, not Lumen's data. */
+    /** Encrypted Hidden (the vault, /sdcard/.LumenAltVault): the person's own files, not Lumen's data. */
     val vaultFiles: Int,
     val vault: Long,
     val phoneFree: Long,

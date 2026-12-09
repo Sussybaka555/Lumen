@@ -32,6 +32,9 @@ class LumenApplication : Application(), SingletonImageLoader.Factory {
         LumenAi.install(AiHost(this))
         // Smart Search's GPU check runs in its own process; it needs none of the app's setup.
         if (getProcessName() != packageName) return
+        // A vault from an older Lumen is still at the folder's old name: one rename, and both
+        // halves are found again, before anything reads the vault.
+        com.subhashh.lumen.data.vault.VaultPlain.moveFromOldName()
         // A restore staged before the restart goes in now, before any database is opened.
         val restoredFavorites = com.subhashh.lumen.data.backup.RestoreStaging.apply(this)
         AppLock.install(this)

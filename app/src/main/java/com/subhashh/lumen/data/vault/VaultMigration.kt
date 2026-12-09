@@ -1,12 +1,15 @@
 package com.subhashh.lumen.data.vault
 
 import android.content.Context
-import com.subhashh.lumen.data.ExcludedFolders
 import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.MediaItem
 import java.io.File
 
-/** Turning Encrypt Hidden on (everything hidden goes into the vault) and off (it all comes back out). */
+/**
+ * Moving photos into the private vault: hiding a visible photo (a straight move out of MediaStore),
+ * turning Encrypt Hidden on or off, and carrying a photo's kept original along, so Revert survives
+ * the move.
+ */
 object VaultMigration {
 
     data class Result(val moved: Int, val failed: Int)
@@ -15,43 +18,34 @@ object VaultMigration {
     data class Progress(val done: Int, val total: Int, val bytesDone: Long, val bytesTotal: Long, val current: String)
 
     /**
-     * Encrypts every Fossify-style hidden file into the vault, which must be open. Each file is
-     * verified before its original is deleted, so a failure leaves that file where it was.
-     * Excluded folders are left alone: they're often other apps' files, which must stay put.
+     * Encrypts the plain half of the vault, which must be open. Each file is verified before its
+     * plain copy is deleted, so a failure leaves that photo where it was.
      */
-    suspend fun encryptAll(context: Context, exclusions: com.subhashh.lumen.data.Exclusions, progress: (Progress) -> Unit): Result {
-        val items = HiddenMedia.withSizes(HiddenMedia.scan().filterNot { exclusions.covers(it) })
-        val sizes = items.map { HiddenMedia.file(it)?.length() ?: 0L }
+    suspend fun encryptAll(context: Context, progress: (Progress) -> Unit): Result {
+        val items = VaultPlain.list()
+        val sizes = items.map { it.size }
         val bytesTotal = sizes.sum()
-        var bytesDone = 0L
-        var moved = 0
-        var failed = 0
-        items.forEachIndexed { i, item ->
-            val file = HiddenMedia.file(item)
-            progress(Progress(i, items.size, bytesDone, bytesTotal, file?.name?.trimStart('.') ?: item.name))
-            val ok = file != null && Vault.add(context, file, Vault.Details.of(item, file, visible = false))
-                ?.also { vaultFile -> carryOriginal(context, null, item, vaultFile) } != null
-            if (ok) moved++ else failed++
-            bytesDone += sizes[i]
+        val before = LongArray(sizes.size + 1)
+        for (i in sizes.indices) before[i + 1] = before[i] + sizes[i]
+        val moved = VaultFolders.plainToEncrypted(context) { done, _, name ->
+            progress(Progress(done, items.size, before[done.coerceIn(0, sizes.size)], bytesTotal, name))
         }
         progress(Progress(items.size, items.size, bytesTotal, bytesTotal, ""))
-        return Result(moved, failed)
+        return Result(moved, items.size - moved)
     }
 
-    /** Decrypts everything back to where it was, still hidden the Fossify way. */
+    /** Brings the whole encrypted vault back out, still hidden: still out of every gallery. */
     suspend fun decryptAll(context: Context, progress: (Progress) -> Unit): Result {
         val items = Vault.list()
-        val bytesTotal = items.sumOf { it.size }
-        var bytesDone = 0L
-        var moved = 0
-        var failed = 0
-        items.forEachIndexed { i, item ->
-            progress(Progress(i, items.size, bytesDone, bytesTotal, item.name))
-            if (Vault.restore(context, item, hidden = true) != null) moved++ else failed++
-            bytesDone += item.size
+        val sizes = items.map { it.size }
+        val bytesTotal = sizes.sum()
+        val before = LongArray(sizes.size + 1)
+        for (i in sizes.indices) before[i + 1] = before[i] + sizes[i]
+        val moved = VaultFolders.encryptedToPlain(context) { done, _, name ->
+            progress(Progress(done, items.size, before[done.coerceIn(0, sizes.size)], bytesTotal, name))
         }
         progress(Progress(items.size, items.size, bytesTotal, bytesTotal, ""))
-        return Result(moved, failed)
+        return Result(moved, items.size - moved)
     }
 
     /**

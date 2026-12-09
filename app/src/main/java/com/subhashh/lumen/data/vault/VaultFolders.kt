@@ -125,10 +125,11 @@ object VaultFolders {
      * Encrypts everything in the plain half, keeping each file's folder and its place on storage
      * (so Unhide still restores it exactly). Returns how many went in.
      */
-    suspend fun plainToEncrypted(context: Context): Int {
+    suspend fun plainToEncrypted(context: Context, progress: ((Int, Int, String) -> Unit)? = null): Int {
         val items = HiddenMedia.withSizes(VaultPlain.list())
         var done = 0
         for (item in items) {
+            progress?.invoke(done, items.size, item.name)
             val file = HiddenMedia.file(item) ?: continue
             val folder = VaultPlain.folderOf(item)
             // Where it came from: Unhide puts it back exactly there.
@@ -150,10 +151,11 @@ object VaultFolders {
      * Brings everything in the encrypted half back out as plain vault files, still hidden and still
      * in its folder, keeping each file's place on storage. Returns how many came out.
      */
-    suspend fun encryptedToPlain(context: Context): Int {
+    suspend fun encryptedToPlain(context: Context, progress: ((Int, Int, String) -> Unit)? = null): Int {
         val items = Vault.list()
         var done = 0
-        for (item in items) {
+        for ((i, item) in items.withIndex()) {
+            progress?.invoke(i, items.size, item.name)
             val details = Vault.details(item) ?: continue
             val temp = Vault.cachedCopy(context, item) ?: continue
             val origin = details.path + details.visibleName

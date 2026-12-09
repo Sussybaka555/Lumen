@@ -41,6 +41,10 @@ work = "2.12.0"
 # Maps (Details → Location): MapLibre Native, open source, no telemetry, no Google services.
 # The OpenGL build: the default one requires Vulkan, which would hide Lumen from some phones in Play.
 maplibre = "13.7.1"
+# Shizuku: moves files into the vault and deletes media through the shell user when it is
+# running. Everything Lumen does with it has a plain MediaStore fallback, so this is optional
+# at runtime and the app works untouched on a phone without Shizuku.
+shizuku = "13.1.5"
 
 [libraries]
 bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncyCastle" }
@@ -86,6 +90,8 @@ androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstall
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "testExtJunit" }
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -57,7 +57,7 @@ class MediaRestoreTest {
     fun setUp() {
         allFilesAccess(true)
         assertTrue("All files access didn't take", Environment.isExternalStorageManager())
-        vault = temp.newFolder(".LumenVault")
+        vault = temp.newFolder(".LumenAltVault")
         Vault.testDir = vault
     }
 
@@ -69,9 +69,18 @@ class MediaRestoreTest {
     /** Stores [bytes] as one chunk; its name. */
     private fun chunk(bytes: ByteArray): String = "c${chunks.size}".also { chunks[it] = bytes }
 
+    /** Vault rows as a backup writes them now: folder inside the vault, name, size, chunks. */
     private fun vaultRows(vararg files: Pair<String, ByteArray>) = JSONArray().apply {
+        for ((name, bytes) in files) put(JSONArray().put("").put(name).put(bytes.size.toLong()).put(JSONArray().put(chunk(bytes))))
+    }
+
+    /** Vault rows from before 0.6.0: no folder, straight into the vault's root. */
+    private fun oldVaultRows(vararg files: Pair<String, ByteArray>) = JSONArray().apply {
         for ((name, bytes) in files) put(JSONArray().put(name).put(bytes.size.toLong()).put(JSONArray().put(chunk(bytes))))
     }
+
+    private fun row(folder: String, name: String, bytes: ByteArray) =
+        JSONArray().put(folder).put(name).put(bytes.size.toLong()).put(JSONArray().put(chunk(bytes)))
 
     // ---- Encrypted Hidden ----
 
@@ -94,6 +103,29 @@ class MediaRestoreTest {
         assertEquals(MediaRestore.VaultResult(restored = 1, wontOpen = 0, locked = false), restored)
         assertArrayEquals(a, File(vault, "lost").readBytes())
         assertFalse(File(vault, "lost.restoring").exists())
+    }
+
+    @Test
+    fun vaultFoldersComeBackAsFolders() = runBlocking {
+        val bytes = "in a folder".toByteArray()
+        val restored = MediaRestore.vault(context, JSONArray().put(row("Trip 2024/Day 1/", "a.lumenvault", bytes)), read) { _, _ -> }
+        assertEquals(1, restored.restored)
+        assertArrayEquals(bytes, File(File(vault, "Trip 2024/Day 1"), "a.lumenvault").readBytes())
+    }
+
+    @Test
+    fun aFolderInAVaultRowCantReachOutsideTheVault() = runBlocking {
+        val outside = File(vault.parentFile, "evil")
+        runCatching { MediaRestore.vault(context, JSONArray().put(row("../", "x.lumenvault", "x".toByteArray())), read) { _, _ -> } }
+        assertFalse(File(outside, "x.lumenvault").exists())
+    }
+
+    @Test
+    fun aBackupFromBefore0_6_0GoesIntoTheVaultsRoot() = runBlocking {
+        val bytes = "old row".toByteArray()
+        val restored = MediaRestore.vault(context, oldVaultRows("a.lumenvault" to bytes), read) { _, _ -> }
+        assertEquals(1, restored.restored)
+        assertArrayEquals(bytes, File(vault, "a.lumenvault").readBytes())
     }
 
     @Test

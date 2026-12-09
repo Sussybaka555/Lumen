@@ -5,11 +5,17 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.provider.MediaStore
 import com.subhashh.lumen.R
 import androidx.core.content.FileProvider
 import androidx.print.PrintHelper
+import java.io.File
+import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 
 /**
  * Write operations go through MediaStore requests, which show a system confirmation dialog
@@ -108,6 +114,46 @@ object MediaActions {
             true
         } catch (e: SecurityException) {
             false
+        }
+    }
+
+    /**
+     * Deletes [items] for good, without Android's own confirmation screen, when Shizuku can do it
+     * as the shell user. Only ever for things already in Recently Deleted: the system trash is a
+     * promise Android keeps for 30 days, so nothing is really removed here until the user has
+     * already chosen to remove it for good.
+     *
+     * False means "do it the ordinary way": Shizuku is missing or unpermitted, a file's path
+     * cannot be found, or the shell could not remove something. Then the caller launches the
+     * MediaStore request and the user sees the usual screen.
+     */
+    suspend fun deleteNow(context: Context, items: List<MediaItem>): Boolean {
+        if (items.isEmpty()) return false
+        if (items.any { it.uri.scheme != "content" }) return false
+        if (!ShizukuShell.usable()) return false
+        return withContext(Dispatchers.IO) {
+            // Paths first: once the files are gone MediaStore no longer hands them out.
+            val paths = items.map { MediaFiles.filePath(context, it) }
+            if (paths.any { it == null }) return@withContext false
+            val gone = paths.filterNotNull()
+            if (!ShizukuShell.delete(gone.map(::File))) return@withContext false
+            // Galleries follow MediaStore, so it has to hear that the files are gone: the row is
+            // dropped where Lumen may write it, and a scan of the now missing path does the rest.
+            for (item in items) runCatching { context.contentResolver.delete(item.uri, null, null) }
+            scanGone(context, gone)
+            true
+        }
+    }
+
+    /** Tells MediaStore about [paths] that no longer exist, which drops their rows. */
+    private suspend fun scanGone(context: Context, paths: List<String>) = suspendCancellableCoroutine { cont ->
+        var remaining = paths.size
+        if (remaining == 0) {
+            cont.resume(Unit)
+        } else {
+            MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
+                if (--remaining == 0 && cont.isActive) cont.resume(Unit)
+            }
         }
     }
 

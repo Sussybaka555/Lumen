@@ -463,6 +463,19 @@ fun ViewerScreen(
         if (result.resultCode == Activity.RESULT_OK) onMediaChanged()
     }
 
+    // Only ever for something already in Recently Deleted: with Shizuku the file goes and Android
+    // is told, with no screen in between; otherwise the system request asks as usual.
+    val deleteForever = { item: MediaItem ->
+        scope.launch {
+            if (MediaActions.deleteNow(context, listOf(item))) {
+                onMediaChanged()
+            } else {
+                playingBeforeRequest = player?.isPlaying == true
+                requestLauncher.launch(IntentSenderRequest.Builder(MediaActions.deleteForeverRequest(context, item)).build())
+            }
+        }
+    }
+
     // A keyboard (a tablet's, desktop mode): the photo on screen's zoom, for + / - / 0.
     var currentZoom by remember { mutableStateOf<me.saket.telephoto.zoomable.ZoomableState?>(null) }
     val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
@@ -503,7 +516,7 @@ fun ViewerScreen(
                 when {
                     external -> return@KeyShortcuts false
                     inHidden -> onDeleteHidden(item)
-                    inTrash -> onConfirmDelete(item, true) { request(MediaActions.deleteForeverRequest(context, item)) }
+                    inTrash -> onConfirmDelete(item, true) { deleteForever(item) }
                     else -> onConfirmDelete(item, false) { request(MediaActions.trashRequest(context, item)) }
                 }
                 true
@@ -930,7 +943,10 @@ fun ViewerScreen(
                                     icon = LumenIcons.DeleteForever,
                                     contentDescription = stringResource(R.string.viewer_delete_forever),
                                     tint = Lumen.colors.destructive,
-                                    onClick = { onConfirmDelete(current, true) { launch(MediaActions.deleteForeverRequest(context, current)) } },
+                                    onClick = {
+                                        val item = current
+                                        onConfirmDelete(item, true) { deleteForever(item) }
+                                    },
                                 )
                             } else {
                                 GlassIconButton(

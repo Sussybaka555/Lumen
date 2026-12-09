@@ -189,7 +189,21 @@ internal fun BoxScope.MainSelectionBars(
                 onDeleteForever = {
                     val items = selectedItems
                     if (CollectionKeys.isHidden(selectionScope)) deleteHidden(items)
-                    else confirmDelete(items, true) { launch(MediaActions.deleteForeverRequest(context, items)) }
+                    else confirmDelete(items, true) {
+                        // Already deleted once (they are in Recently Deleted), so with Shizuku
+                        // there is nothing left to ask: the files go and Android is told.
+                        scope.launch {
+                            if (MediaActions.deleteNow(context, items)) {
+                                toast(context.getString(R.string.main_deleted))
+                                viewModel.refresh()
+                                endSelection()
+                            } else {
+                                selectionLauncher.launch(
+                                    IntentSenderRequest.Builder(MediaActions.deleteForeverRequest(context, items)).build(),
+                                )
+                            }
+                        }
+                    }
                 },
                 onUnhide = { unhide(selectedItems) },
                 onMore = {

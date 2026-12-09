@@ -162,6 +162,8 @@ private val Entries = listOf(
     SettingEntry("media-management", R.string.settings_media_management, SettingsCategory.Permissions, R.string.settings_kw_media_management),
     SettingEntry("all-files", R.string.settings_all_files, SettingsCategory.Permissions, R.string.settings_kw_all_files),
     SettingEntry("location", R.string.settings_location_in_photos, SettingsCategory.Permissions, R.string.settings_kw_location),
+    SettingEntry("shizuku", R.string.settings_shizuku, SettingsCategory.Permissions, R.string.settings_kw_shizuku),
+    SettingEntry("shizuku-folders", R.string.settings_shizuku_browse, SettingsCategory.Permissions, R.string.settings_kw_shizuku),
     SettingEntry("export", R.string.settings_entry_export, SettingsCategory.Backup, R.string.settings_kw_export),
     SettingEntry("import", R.string.settings_entry_import, SettingsCategory.Backup, R.string.settings_kw_import),
     SettingEntry("import-favorites", R.string.settings_entry_import_favorites, SettingsCategory.Backup, R.string.settings_kw_import_favorites),
@@ -972,7 +974,57 @@ private fun ColumnScope.PermissionsPage(status: PermissionStatus, highlight: Str
                 iconColor = Green,
             )
         }
+        Divider()
+        // Shizuku can be started or stopped while Lumen sits in the background, so re-read it.
+        var shizukuThere by remember { mutableStateOf(com.subhashh.lumen.data.ShizukuShell.present()) }
+        var shizukuOn by remember { mutableStateOf(com.subhashh.lumen.data.ShizukuShell.usable()) }
+        var shizukuBrowser by remember { mutableStateOf(false) }
+        LifecycleResumeEffect(Unit) {
+            shizukuThere = com.subhashh.lumen.data.ShizukuShell.present()
+            shizukuOn = com.subhashh.lumen.data.ShizukuShell.usable()
+            onPauseOrDispose { }
+        }
+        val toast = { res: Int ->
+            android.widget.Toast.makeText(context, context.getString(res), android.widget.Toast.LENGTH_SHORT).show()
+        }
+        Anchor("shizuku", highlight) {
+            SettingsRow(
+                title = stringResource(R.string.settings_shizuku),
+                subtitle = stringResource(
+                    if (shizukuThere) R.string.settings_shizuku_subtitle else R.string.settings_shizuku_missing,
+                ),
+                value = stringResource(if (shizukuOn) R.string.common_on else R.string.common_off),
+                onClick = {
+                    if (shizukuOn) {
+                        toast(R.string.settings_shizuku_undo)
+                    } else {
+                        val asked = com.subhashh.lumen.data.ShizukuShell.ask { granted ->
+                            // Shizuku answers on the main thread: safe to touch state and show this.
+                            shizukuOn = granted
+                            toast(if (granted) R.string.settings_shizuku_allowed else R.string.settings_shizuku_denied)
+                        }
+                        if (!asked) toast(R.string.settings_shizuku_missing)
+                    }
+                },
+                icon = LumenIcons.Code,
+                iconColor = Purple,
+            )
+        }
+        // Only while Shizuku answers: these folders can't be listed without it.
+        if (shizukuOn) {
+            Divider()
+            Anchor("shizuku-folders", highlight) {
+                SettingsRow(
+                    title = stringResource(R.string.settings_shizuku_browse),
+                    subtitle = stringResource(R.string.settings_shizuku_browse_subtitle),
+                    onClick = { shizukuBrowser = true },
+                    icon = LumenIcons.FolderOpen,
+                    iconColor = Blue,
+                )
+            }
+        }
     }
+    ShizukuBrowser(open = shizukuBrowser, onDismiss = { shizukuBrowser = false })
 }
 
 @Composable

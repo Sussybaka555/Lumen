@@ -2,7 +2,6 @@ package com.subhashh.lumen.data
 
 import android.content.Context
 import android.os.Environment
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -14,7 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 
-/** HiddenMedia's pure parts and HiddenIndex, on a fake shared storage under Robolectric. */
+/** HiddenMedia's pure parts, on a fake shared storage under Robolectric. */
 @RunWith(RobolectricTestRunner::class)
 class HiddenMediaTest {
 
@@ -147,59 +146,5 @@ class HiddenMediaTest {
         noMedia(".")
         val f = file("DCIM/Camera/a.jpg")
         assertNull(HiddenMedia.unhidePlan(HiddenMedia.item(f, "image/jpeg", 0)))
-    }
-
-    // --- HiddenIndex ---
-
-    @Test
-    fun indexRoundTrips() = runBlocking {
-        val items = listOf(
-            HiddenMedia.item(file("Pictures/.p/a.jpg"), "image/jpeg", 1_700_000_000_000, width = 4000, height = 3000),
-            HiddenMedia.item(file("Movies/.m/clip.mp4"), "video/mp4", 1_600_000_000_000, width = 1920, height = 1080, durationMs = 12_345),
-            HiddenMedia.item(file("Pictures/Café Paris/.été 2024 (1).jpg"), "image/jpeg", 5),
-        )
-        HiddenIndex.save(context, items)
-        assertEquals(items, HiddenIndex.load(context))
-    }
-
-    @Test
-    fun noIndexYetIsNull() = runBlocking {
-        assertNull(HiddenIndex.load(context))
-    }
-
-    @Test
-    fun emptyIndexIsEmptyNotNull() = runBlocking {
-        HiddenIndex.save(context, emptyList())
-        assertEquals(emptyList<MediaItem>(), HiddenIndex.load(context))
-    }
-
-    @Test
-    fun indexIsKeptOutOfBackups() = runBlocking {
-        HiddenIndex.save(context, listOf(HiddenMedia.item(file("P/.a.jpg"), "image/jpeg", 0)))
-        val written = context.noBackupFilesDir.walk().filter { it.isFile }.toList()
-        assertTrue("index not in no-backup storage", written.any { it.readText().contains(".a.jpg") })
-        val backedUp = context.filesDir.walk().filter { it.isFile }.toList()
-        assertTrue("hidden paths in backed-up storage", backedUp.none { it.readText().contains(".a.jpg") })
-    }
-
-    @Test
-    fun damagedLinesAndSystemFilesAreDropped() = runBlocking {
-        val good = HiddenMedia.item(file("P/.ok.jpg"), "image/jpeg", 1000)
-        HiddenIndex.save(context, listOf(good))
-        val index = File(context.noBackupFilesDir, "hidden_index_v2.tsv")
-        index.appendText(
-            "\nonly\tthree\tfields" +
-                "\n${File(root, "P/.bad.jpg").path}\timage/jpeg\tnot-a-time\t0\t0\t0" +
-                "\n${File(root, "P/.trashed-1712345678-x.jpg").path}\timage/jpeg\t1\t0\t0\t0",
-        )
-        assertEquals(listOf(good), HiddenIndex.load(context))
-    }
-
-    @Test
-    fun savingReplacesTheWholeIndex() = runBlocking {
-        HiddenIndex.save(context, listOf(HiddenMedia.item(file("P/.a.jpg"), "image/jpeg", 0)))
-        val b = HiddenMedia.item(file("P/.b.jpg"), "image/jpeg", 0)
-        HiddenIndex.save(context, listOf(b))
-        assertEquals(listOf(b), HiddenIndex.load(context))
     }
 }

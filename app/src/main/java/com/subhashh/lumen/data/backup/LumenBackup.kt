@@ -327,7 +327,7 @@ object LumenBackup {
             val photos = if (Item.Photos in items) library.filterNot { exclusions.covers(it) || it.relativePath in foldersOff } else emptyList()
             val vaultFiles = if (Item.Hidden in items) vaultFiles() else emptyList()
             val editOriginals = if (Item.Edits in items) com.subhashh.lumen.data.edit.EditOriginals.keptOriginals(context).let { files -> val ids = editIds(context, library); files.filter { editIncluded(it, items, ids) } } else emptyList()
-            val total = sources.sumOf { it.second.length() } + photos.sumOf { it.size } + vaultFiles.sumOf { it.length() } + editOriginals.sumOf { it.length() }
+            val total = sources.sumOf { it.second.length() } + photos.sumOf { it.size } + vaultFiles.sumOf { it.second.length() } + editOriginals.sumOf { it.length() }
             val done = java.util.concurrent.atomic.AtomicLong()
             val uploaded = java.util.concurrent.atomic.AtomicLong()
             val store = ChunkStore(target)
@@ -411,12 +411,13 @@ object LumenBackup {
                     val chunks = photoChunks[i] ?: return@forEachIndexed
                     photoRows.put(JSONArray().put(item.relativePath).put(item.name).put(item.size).put(item.takenAt).put(item.mimeType).put(chunks).put(item.modified))
                 }
-                val vaultChunks = eachInParallel(vaultFiles) { file ->
-                    unlessUnreadable { uploadKnown("v|${file.name}|${file.length()}|${file.lastModified()}", file.length()) { file.inputStream() } }
+                val vaultChunks = eachInParallel(vaultFiles) { (path, file) ->
+                    unlessUnreadable { uploadKnown("v|$path|${file.name}|${file.length()}|${file.lastModified()}", file.length()) { file.inputStream() } }
                 }
-                vaultFiles.forEachIndexed { i, file ->
+                vaultFiles.forEachIndexed { i, (path, file) ->
                     val chunks = vaultChunks[i] ?: return@forEachIndexed
-                    vaultRows.put(JSONArray().put(file.name).put(file.length()).put(chunks))
+                    // Its folder inside the vault travels with it: Hidden's own folders are kept.
+                    vaultRows.put(JSONArray().put(path).put(file.name).put(file.length()).put(chunks))
                 }
                 // Kept originals one by one (each unchanged one reuses its chunks), not packed:
                 // they're photos, and a new one in a pack would shift every chunk after it.
@@ -502,8 +503,30 @@ object LumenBackup {
     /** A message from the last restore for Settings → Backup to show once, then forget. */
     fun takeNote(context: Context): String? = prefs(context).getString("note", null)?.also { prefs(context).edit { remove("note") } }
 
-    private fun vaultFiles(): List<File> =
-        runCatching { com.subhashh.lumen.data.vault.Vault.dir().listFiles { f -> f.isFile }.orEmpty().toList() }.getOrDefault(emptyList())
+    /**
+     * Everything in the vault, in its folders too: each file with the folder it sits in, relative
+     * to the vault's own root ("", "Trip 2024/", "Trip 2024/Day 1/"). Hidden's folders are how the
+     * user sorted those photos, so a restore puts each one back in its folder.
+     */
+    private fun vaultFiles(): List<Pair<String, File>> {
+        val root = runCatching { com.subhashh.lumen.data.vault.Vault.dir() }.getOrNull() ?: return emptyList()
+        if (!root.isDirectory) return emptyList()
+        val found = ArrayList<Pair<String, File>>()
+        fun walk(folder: File, path: String) {
+            for (file in runCatching { folder.listFiles() }.getOrNull().orEmpty()) {
+                if (file.isDirectory) {
+                    walk(file, "$path${file.name}/")
+                    continue
+                }
+                // A write in progress is not a file to keep; everything else is, the vault's own
+                // bookkeeping files (.origins.tsv, .nomedia, vault.key) included.
+                if (file.name.endsWith(".part") || file.name.endsWith(".restoring")) continue
+                found += path to file
+            }
+        }
+        walk(root, "")
+        return found.sortedWith(compareBy({ it.first }, { it.second.name }))
+    }
 
     private fun gzip(bytes: ByteArray): ByteArray =
         java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
@@ -758,7 +781,8 @@ object LumenBackup {
         fun add(chunks: JSONArray?) { if (chunks != null) for (i in 0 until chunks.length()) out += chunks.getString(i) }
         json.optJSONObject("files")?.let { files -> for (k in files.keys()) add(files.getJSONObject(k).optJSONArray("chunks")) }
         json.optJSONArray("photos")?.let { rows -> for (i in 0 until rows.length()) add(rows.getJSONArray(i).optJSONArray(5)) }
-        json.optJSONArray("vault")?.let { rows -> for (i in 0 until rows.length()) add(rows.getJSONArray(i).optJSONArray(2)) }
+        // Vault rows: [folder, name, size, chunks] now, [name, size, chunks] in older snapshots.
+        json.optJSONArray("vault")?.let { rows -> for (i in 0 until rows.length()) add(rows.getJSONArray(i).let { row -> row.optJSONArray(3) ?: row.optJSONArray(2) }) }
         json.optJSONArray("editOriginals")?.let { rows -> for (i in 0 until rows.length()) add(rows.getJSONArray(i).optJSONArray(2)) }
         return out
     }

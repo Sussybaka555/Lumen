@@ -14,10 +14,11 @@ import java.io.File
 import kotlin.coroutines.resume
 
 /**
- * Hidden photos and videos, which MediaStore deliberately doesn't index: files whose name starts
- * with a dot, and anything in a folder holding a `.nomedia` file (or in a dot-folder). These are
- * Android's own conventions — Fossify uses the same ones, so content hidden there shows up here
- * and the other way round. Reading them needs All files access.
+ * Old-style hidden files: Android's own convention of a dot before the name, or a folder holding a
+ * `.nomedia` file. Lumen no longer lists whole dot-folders — `.thumbnails`, `.cache` and the
+ * system's `.trashed` folders are not anyone's private photos — but these helpers are what
+ * unhiding an old hidden file needs, and what telling a hidden file apart from a normal one needs.
+ * Reading them needs All files access.
  */
 object HiddenMedia {
 
@@ -32,9 +33,6 @@ object HiddenMedia {
         "srw" to "image/x-samsung-srw",
     )
 
-    /** Caches and temp folders apps hide with .nomedia; not anyone's private photos. */
-    private val JunkFolders = setOf(".thumbnails", ".trashed", ".trash", ".cache", "cache", "tmp", ".tmp", "temp", ".temp")
-
     fun available() = Environment.isExternalStorageManager()
 
     /**
@@ -45,63 +43,10 @@ object HiddenMedia {
     fun isSystemFile(name: String) = name.startsWith(".trashed-") || name.startsWith(".pending-")
 
     /**
-     * Every hidden photo and video on shared storage, oldest first. Empty without All files access.
-     * Dimensions are left at 0 for speed; [withSizes] fills them in afterwards. Exclusions are
-     * the caller's job, so excluding or including a folder never needs a rescan.
-     *
-     * Walking 12k+ files with java.io through Android's storage layer took many seconds (every
-     * entry is a slow stat), so the system's own `find` locates the dot-named entries and
-     * `.nomedia` markers in one fast pass; only the hidden folders' contents are then listed.
-     */
-    suspend fun scan(): List<MediaItem> = withContext(Dispatchers.IO) {
-        if (!available()) return@withContext emptyList()
-        val root = Environment.getExternalStorageDirectory()
-        val skip = File(root, "Android").absolutePath
-        // The isolated vault is a dot-folder full of photos, so it would otherwise be found and
-        // listed as hidden media. It has its own screen; here it must not exist at all.
-        val vault = vault().absolutePath
-        val hits = runCatching {
-            val process = ProcessBuilder(
-                "find", root.absolutePath,
-                "(", "-path", skip, "-o", "-path", vault, ")", "-prune", "-o",
-                "(", "-name", ".*", "-o", "-name", NoMedia, ")", "-print",
-            ).redirectErrorStream(false).start()
-            process.inputStream.bufferedReader().readLines().also { process.waitFor() }
-        }.getOrDefault(emptyList())
-
-        val found = LinkedHashMap<String, MediaItem>()
-        fun add(file: File) {
-            if (inVault(file)) return
-            if (isSystemFile(file.name)) return
-            val type = Types[file.extension.lowercase()] ?: return
-            found.putIfAbsent(file.absolutePath, item(file, type, file.lastModified()))
-        }
-        fun isJunk(dir: File) = generateSequence(dir) { it.parentFile }
-            .takeWhile { it != root }
-            .any { it.name.lowercase() in JunkFolders }
-        // Everything below a hidden folder is hidden too (Android treats .nomedia as recursive).
-        fun addTree(dir: File) {
-            if (isJunk(dir) || inVault(dir)) return
-            dir.listFiles()?.forEach { if (it.isDirectory) addTree(it) else add(it) }
-        }
-
-        for (line in hits) {
-            val file = File(line)
-            if (inVault(file)) continue
-            when {
-                file.name == NoMedia -> file.parentFile?.let(::addTree)
-                file.isDirectory -> addTree(file)
-                !isJunk(file.parentFile ?: root) -> add(file)
-            }
-        }
-        found.values.sortedWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
-    }
-
-    /**
      * [items] with display dimensions (EXIF rotation applied, as MediaStore reports them) and,
      * for videos, durations. The open/close zoom needs the true shape: camera photos are often
-     * stored sideways with a rotate tag. A separate pass so the Hidden grid can show the moment
-     * [scan] returns.
+     * stored sideways with a rotate tag. A separate pass, so the old hidden files can be listed
+     * before their sizes are read.
      */
     suspend fun withSizes(items: List<MediaItem>): List<MediaItem> = withContext(Dispatchers.IO) {
         items.map { item ->
@@ -145,19 +90,6 @@ object HiddenMedia {
         }
     }
 
-    /**
-     * Lumen's own private vault on shared storage (`.LumenVault`). Its photos are Lumen's Hidden
-     * and nothing else's: the scan below must never find them, or they'd be listed twice.
-     */
-    private fun vault(): File = File(Environment.getExternalStorageDirectory(), ".LumenVault")
-
-    /** True when [file] is the vault folder itself or something inside it. */
-    private fun inVault(file: File): Boolean {
-        val root = vault().absolutePath
-        val path = file.absolutePath
-        return path == root || path.startsWith("$root/")
-    }
-
     /** True when the whole folder is hidden (.nomedia or a dot-name here or above), not just some files in it. */
     fun isHiddenFolder(folder: File): Boolean {
         val root = Environment.getExternalStorageDirectory()
@@ -166,39 +98,10 @@ object HiddenMedia {
             .any { it.name.startsWith('.') || File(it, NoMedia).exists() }
     }
 
-    /** True for items from [scan] (file Uris rather than MediaStore ones). */
+    /** True for the old hidden files, which carry a file Uri rather than a MediaStore one. */
     fun isHidden(item: MediaItem) = item.uri.scheme == "file"
 
     fun file(item: MediaItem): File? = item.uri.path?.let(::File)
-
-    /**
-     * Hides each file by renaming it with a leading dot, then re-scans the old path so MediaStore
-     * drops it. Returns how many were hidden.
-     */
-    suspend fun hide(context: Context, paths: List<String>): Int = withContext(Dispatchers.IO) {
-        var done = 0
-        for (path in paths) {
-            val file = File(path)
-            if (file.name.startsWith('.')) continue
-            val target = File(file.parentFile, ".${file.name}")
-            if (target.exists() || !file.renameTo(target)) continue
-            scan(context, listOf(file))
-            done++
-        }
-        done
-    }
-
-    /** Hides whole folders with a `.nomedia` file; their contents leave MediaStore on re-scan. */
-    suspend fun hideFolders(context: Context, folders: List<File>): Int = withContext(Dispatchers.IO) {
-        var done = 0
-        for (folder in folders) {
-            val marker = File(folder, NoMedia)
-            if (!marker.exists() && !runCatching { marker.createNewFile() }.getOrDefault(false)) continue
-            scan(context, folder.listFiles()?.filter { it.isFile }.orEmpty())
-            done++
-        }
-        done
-    }
 
     /** What unhiding an item will actually do, so the UI can say so before doing it. */
     sealed interface Unhide {

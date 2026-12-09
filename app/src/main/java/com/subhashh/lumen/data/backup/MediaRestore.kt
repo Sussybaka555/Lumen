@@ -103,11 +103,16 @@ internal object MediaRestore {
     data class VaultResult(val restored: Int, val wontOpen: Int, val locked: Boolean)
 
     /**
-     * Vault rows are [name, size, chunks]. A file already in the vault is never replaced: it may
-     * have changed since (re-encrypted, moved to a newer format), and the backup's copy might not
-     * open any more. With no vault here, everything goes back, its key file too, so the old Hidden
-     * password opens it. With a vault here, a missing file goes in only if it opens with that
-     * vault's key (Hidden needn't be unlocked, except after a reinstall); one that doesn't is left out and counted.
+     * Vault rows are [folder, name, size, chunks]; [folder] is the folder inside the vault the file
+     * sat in ("" for the vault's root, "Trip 2024/" for a folder of Hidden's), and is made again on
+     * the way back, so Hidden's folders survive a restore. A row from an older backup is
+     * [name, size, chunks] and goes to the vault's root.
+     *
+     * A file already in the vault is never replaced: it may have changed since (re-encrypted,
+     * moved to a newer format), and the backup's copy might not open any more. With no vault here,
+     * everything goes back, its key file too, so the old Hidden password opens it. With a vault
+     * here, a missing file goes in only if it opens with that vault's key (Hidden needn't be
+     * unlocked, except after a reinstall); one that doesn't is left out and counted.
      * Needs All files access.
      */
     suspend fun vault(context: Context, rows: JSONArray, fetch: suspend (JSONArray, (ByteArray) -> Unit) -> Unit, progress: (Long, Long) -> Unit): VaultResult {
@@ -115,26 +120,33 @@ internal object MediaRestore {
         val vault = com.subhashh.lumen.data.vault.Vault
         val fresh = !vault.exists()
         val dir = vault.dir().apply { mkdirs() }
-        val missing = (0 until rows.length()).map { rows.getJSONArray(it) }.filter { row ->
-            val name = row.getString(0)
+        val parsed = (0 until rows.length()).map { rows.getJSONArray(it) }.map { row ->
+            // Four fields: a folder inside the vault; three: an older backup, straight in the root.
+            if (row.length() >= 4) VaultRow(row.getString(0), row.getString(1), row.getLong(2), row.getJSONArray(3))
+            else VaultRow("", row.getString(0), row.getLong(1), row.getJSONArray(2))
+        }
+        val missing = parsed.filter { row ->
             // Into an existing vault only hidden files, each checked below; its key and anything
             // else (a leftover .tmp or .part) belong to the vault that made the backup.
-            !File(dir, name).exists() && (fresh || name.endsWith(".lumenvault"))
+            !vaultFile(dir, row).exists() && (fresh || row.name.endsWith(".lumenvault"))
         }
         if (missing.isEmpty()) return VaultResult(0, 0, locked = false)
         // Into an existing vault only what opens with its key (this install's Keystore copy, or
         // Hidden unlocked after a reinstall).
         val opens = if (fresh) null else vault.opener(context) ?: return VaultResult(0, missing.size, locked = true)
-        val total = missing.sumOf { it.getLong(1) }
+        val total = missing.sumOf { it.size }
         var done = 0L
         var restored = 0
         var wontOpen = 0
         for (row in missing) {
             coroutineContext.ensureActive()
-            val name = row.getString(0)
-            require(!name.contains('/') && name != ".." && name != ".") { "Bad name in a backup" }
-            val chunks = row.getJSONArray(2)
-            val tmp = File(dir, "$name.restoring")
+            val name = row.name
+            require(name.isNotEmpty() && !name.contains('/') && name != ".." && name != ".") { "Bad name in a backup" }
+            require(isSafeRestorePath(row.folder, name)) { "Bad folder in a backup" }
+            val folder = File(dir, row.folder)
+            if (!folder.isDirectory && !folder.mkdirs()) continue
+            val chunks = row.chunks
+            val tmp = File(folder, "$name.restoring")
             tmp.outputStream().use { out ->
                 fetch(chunks) { chunk ->
                     out.write(chunk)
@@ -147,10 +159,16 @@ internal object MediaRestore {
                 wontOpen++
                 continue
             }
-            if (!tmp.renameTo(File(dir, name))) tmp.delete() else restored++
+            if (!tmp.renameTo(File(folder, name))) tmp.delete() else restored++
         }
         return VaultResult(restored, wontOpen, locked = false)
     }
+
+    /** A vault row of a backup: its folder inside the vault, its name, its chunks. */
+    private class VaultRow(val folder: String, val name: String, val size: Long, val chunks: JSONArray)
+
+    /** Where a vault row goes: its own folder inside the vault. */
+    private fun vaultFile(dir: File, row: VaultRow): File = File(File(dir, row.folder), row.name)
 
     /** One chunk at a time through [read] (tests). */
     private fun sequential(read: (String) -> ByteArray): suspend (JSONArray, (ByteArray) -> Unit) -> Unit = { chunks, sink ->
@@ -167,12 +185,14 @@ internal object MediaRestore {
 
     /**
      * Whether a backup's photo may be put back at [path] + [name]: a plain relative folder and a
-     * visible file name. No ".." segment, no absolute path or backslash, no dot-file (".nomedia" would
-     * hide a whole folder from galleries), no empty name.
+     * visible file name. No ".." segment, no absolute path or backslash, no dot-folder and no
+     * dot-file (".nomedia" would hide the whole folder from galleries; ".thumbnails" and friends
+     * are caches, not albums), no empty name.
      */
     internal fun isSafeRestorePath(path: String, name: String): Boolean =
         // A ".." segment leaves the folder; "Trip..2025/" is just a folder's name.
-        path.split('/').none { it == ".." } && !path.startsWith("/") && !path.contains('\\') &&
+        path.split('/').none { it == ".." || it.startsWith(".") } &&
+            !path.startsWith("/") && !path.contains('\\') &&
             name.isNotEmpty() && !name.startsWith(".") && !name.contains('/') && !name.contains('\\')
 
     /** "IMG_1.jpg", or "IMG_1 (2).jpg" if a different file of that name is there. */

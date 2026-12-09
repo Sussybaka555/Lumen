@@ -373,4 +373,9 @@ dependencies {
     implementation(libs.litert.npu.qualcomm) { exclude(group = "com.google.android.play") }
     implementation(libs.qnn.runtime)
 
+    // Shizuku (Apache 2.0): optional shell-level file access. The provider answers for the api
+    // library's process; both are plain Java and add nothing when Shizuku is not installed.
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+
 }

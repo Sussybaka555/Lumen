@@ -50,6 +50,15 @@ class RestoreRulesTest {
         assertTrue("\"a...b/\" refused", safe("a...b/", "a.jpg"))
     }
 
+    @Test
+    fun aDotFolderIsNeverRecreated() {
+        // These are other apps' caches and Lumen's own vault, not albums: a restore must not put a
+        // photo back inside one, where galleries never look.
+        for (path in listOf(".thumbnails/", ".cache/", ".trashed/", ".LumenAltVault/", "DCIM/.cache/")) {
+            assertFalse("path \"$path\"", safe(path, "a.jpg"))
+        }
+    }
+
     // ---- When the library list is recorded ----
 
     @Test

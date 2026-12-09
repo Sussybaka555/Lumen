@@ -91,7 +91,6 @@ internal fun BoxScope.MainPages(
     allItems: List<MediaItem>?,
     excluded: com.subhashh.lumen.data.Exclusions,
     hidden: List<MediaItem>?,
-    hiddenAll: List<MediaItem>?,
     hiddenFolderList: List<HiddenFolder>?,
     utilities: List<MediaCollection>,
     folders: List<MediaCollection>,
@@ -318,8 +317,8 @@ internal fun BoxScope.MainPages(
                 )
                 nav.settingsPage == SettingsExcluded -> {
                     val all = allItems.orEmpty()
-                    // Hidden folders count too, once Hidden has been scanned.
-                    val hiddenFiles = hiddenAll.orEmpty()
+                    // Hidden photos count too: their folders are worth hiding as well.
+                    val hiddenFiles = hidden.orEmpty()
                     ExcludedFoldersScreen(
                         exclusions = excluded,
                         tree = remember(all, hiddenFiles) { com.subhashh.lumen.data.FolderTree.of(all + hiddenFiles) },

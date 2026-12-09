@@ -165,9 +165,22 @@ internal fun BoxScope.MainTopControls(
                         confirm = context.getString(R.string.main_delete_forever_title_case),
                         destructive = true,
                     ) {
-                        selectionLauncher.launch(
-                            IntentSenderRequest.Builder(MediaActions.deleteForeverRequest(context, trash)).build(),
-                        )
+                        // Already deleted once (they are in Recently Deleted), so with Shizuku
+                        // there is nothing left to ask: the files go and Android is told.
+                        scope.launch {
+                            if (MediaActions.deleteNow(context, trash)) {
+                                viewModel.refresh()
+                                android.widget.Toast.makeText(
+                                    context,
+                                    context.getString(R.string.main_deleted),
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            } else {
+                                selectionLauncher.launch(
+                                    IntentSenderRequest.Builder(MediaActions.deleteForeverRequest(context, trash)).build(),
+                                )
+                            }
+                        }
                     }
                 },
                 modifier = Modifier

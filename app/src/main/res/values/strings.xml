@@ -884,6 +884,21 @@
     <string name="settings_all_files_subtitle">Hidden folders, renaming albums, dates on videos</string>
     <string name="settings_location_in_photos">Location in Photos</string>
     <string name="settings_location_in_photos_subtitle">Show where photos were taken</string>
+    <string name="settings_shizuku">Shizuku</string>
+    <string name="settings_shizuku_subtitle">Instant moves into Hidden and deleting files Android guards</string>
+    <string name="settings_shizuku_missing">Needs the Shizuku app, started. Tap to check again.</string>
+    <string name="settings_shizuku_allowed">Shizuku allowed Lumen.</string>
+    <string name="settings_shizuku_denied">Shizuku permission was refused.</string>
+    <string name="settings_shizuku_undo">Shizuku can be turned off again in the Shizuku app.</string>
+    <string name="settings_shizuku_browse">Android folders</string>
+    <string name="settings_shizuku_browse_subtitle">Open Android/media and Android/data, and import what\'s inside</string>
+    <string name="settings_shizuku_browse_up">Up one folder</string>
+    <string name="settings_shizuku_browse_reading">Reading…</string>
+    <string name="settings_shizuku_browse_empty">Nothing in here</string>
+    <string name="settings_shizuku_browse_not_media">Not a photo or video</string>
+    <string name="settings_shizuku_imported">Moved %1$s into Hidden</string>
+    <string name="settings_shizuku_import_failed">Couldn\'t move that file into Hidden</string>
+    <string name="settings_kw_shizuku">shizuku shell adb root power hidden move delete instant android data media folder</string>
 
     <!-- Settings: Backup & Import -->
     <string name="settings_group_lumen_backup">Settings File</string>

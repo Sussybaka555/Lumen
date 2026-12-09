@@ -12,3 +12,10 @@
 -keepclassmembers class androidx.exifinterface.media.ExifInterface {
     public static final java.lang.String TAG_*;
 }
+
+# ShizukuShell reaches Shizuku's newProcess by name (it is private, and the only way to run a shell
+# command through Shizuku). Without this, R8 renames it and every Shizuku call quietly stops working.
+-keepclassmembers class rikka.shizuku.Shizuku {
+    private static *** newProcess(java.lang.String[], java.lang.String[], java.lang.String);
+}
+-keep class rikka.shizuku.ShizukuRemoteProcess { *; }

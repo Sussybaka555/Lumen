@@ -68,7 +68,6 @@ internal class HiddenActions(
 internal fun MainState.hiddenActions(
     library: List<MediaItem>?,
     hidden: List<MediaItem>?,
-    excluded: com.subhashh.lumen.data.Exclusions,
     activity: Activity?,
     toast: (String) -> Unit,
     endSelection: () -> Unit,
@@ -135,7 +134,7 @@ internal fun MainState.hiddenActions(
         toast(message)
     }
     /**
-     * Puts photos into the private vault: `.LumenVault` on shared storage, encrypted when Encrypt
+     * Puts photos into the private vault: `.LumenAltVault` on shared storage, encrypted when Encrypt
      * Hidden is on. They leave the folder they were in for good, so hiding that folder elsewhere
      * (another app) can't reach them; where they came from is remembered, so Unhide puts them back.
      */
@@ -313,18 +312,19 @@ internal fun MainState.hiddenActions(
             var moved = 0
             var failed = 0
             if (on) {
-                // The old dot-named files first, then the plain half of the vault.
-                val result = VaultMigration.encryptAll(context, excluded) { vaultProgress = VaultProgress(encrypting = true, progress = it) }
-                moved += result.moved
-                failed += result.failed
-                moved += VaultFolders.plainToEncrypted(context)
+                // Everything in the plain half goes into the encrypted half.
+                val result = VaultMigration.encryptAll(context) { vaultProgress = VaultProgress(encrypting = true, progress = it) }
+                moved = result.moved
+                failed = result.failed
             } else {
                 // They come out of the encrypted vault, but stay in the private vault: still out
                 // of every gallery, and out of reach of anything that hides folders.
-                moved = VaultFolders.encryptedToPlain(context)
+                val result = VaultMigration.decryptAll(context) { vaultProgress = VaultProgress(encrypting = false, progress = it) }
+                moved = result.moved
+                failed = result.failed
             }
             vaultProgress = null
-            // On even with some failures: those files stay hidden the old way, nothing is lost.
+            // On even with some failures: those photos stay in the plain half, nothing is lost.
             prefs.encryptHidden = on
             encryptHidden = on
             if (!hiddenUnlocked) Vault.close()

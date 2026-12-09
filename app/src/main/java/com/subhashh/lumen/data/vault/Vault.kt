@@ -17,7 +17,7 @@ import javax.crypto.SecretKey
 
 /**
  * Settings → Privacy → Encrypt Hidden: hidden photos and videos moved into an encrypted folder,
- * `.LumenVault` on shared storage, where other apps and file managers see only random names and
+ * `.LumenAltVault` on shared storage, where other apps and file managers see only random names and
  * scrambled bytes. It's outside Lumen's sandbox on purpose, so uninstalling Lumen doesn't delete
  * it; the user's Lumen lock opens it again after a reinstall (see [VaultKeys]).
  *
@@ -51,7 +51,8 @@ object Vault {
         return files.size to files.sumOf { it.length() }
     }
 
-    fun dir(): File = testDir ?: File(Environment.getExternalStorageDirectory(), ".LumenVault")
+    /** One folder holds both halves, so this is [VaultPlain]'s folder. */
+    fun dir(): File = testDir ?: VaultPlain.dir()
 
     /** Tests only: a throwaway vault folder and keys, never the real ones. */
     internal var testDir: File? = null

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.ShizukuShell
 import com.subhashh.lumen.data.edit.EditOriginals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -18,7 +19,7 @@ import kotlin.coroutines.resume
 
 /**
  * Hidden's plain vault: with Settings → Privacy → Encrypt Hidden turned off, hidden photos and
- * videos are moved into `.LumenVault` on shared storage, unencrypted, in the same folder [Vault]
+ * videos are moved into `.LumenAltVault` on shared storage, unencrypted, in the same folder [Vault]
  * keeps its encrypted files. A `.nomedia` inside is what keeps them out of every gallery and out of
  * MediaStore, so they appear in Lumen's Hidden and nowhere else.
  *
@@ -38,8 +39,11 @@ import kotlin.coroutines.resume
  */
 object VaultPlain {
 
-    /** The `.LumenVault` folder on shared storage; [Vault] keeps its encrypted files in here too. */
-    const val DirName = ".LumenVault"
+    /** The `.LumenAltVault` folder on shared storage; [Vault] keeps its encrypted files in here too. */
+    const val DirName = ".LumenAltVault"
+
+    /** What the folder was called before 0.6.0, still on phones that hid photos with an older Lumen. */
+    private const val OldDirName = ".LumenVault"
 
     private const val NoMedia = ".nomedia"
     private const val Origins = ".origins.tsv"
@@ -48,6 +52,20 @@ object VaultPlain {
     private const val OriginalExtension = ".lumenoriginal"
 
     fun dir(): File = File(Environment.getExternalStorageDirectory(), DirName)
+
+    /**
+     * Moves a vault from the old folder name to the new one, once: the folder is renamed whole, so
+     * both halves (plain and encrypted) travel together and their contents are never rewritten.
+     * Does nothing when there's no old vault, or when a new one is already there too (the old one is
+     * then left untouched rather than merged into it).
+     */
+    fun moveFromOldName(): Boolean {
+        val old = File(Environment.getExternalStorageDirectory(), OldDirName)
+        if (!old.isDirectory) return false
+        val new = dir()
+        if (new.exists()) return false
+        return runCatching { old.renameTo(new) }.getOrDefault(false)
+    }
 
     /** True for an item of this vault: a `file:` Uri pointing inside [dir]. */
     fun isPlain(item: MediaItem): Boolean {
@@ -167,7 +185,17 @@ object VaultPlain {
         val dest = if (clean.isEmpty()) dir() else File(dir(), clean)
         // Where it came from, so Unhide can put it back; a move inside the vault keeps nothing new.
         val from = origin ?: place(source)?.takeIf { !inside(source) }
+        val modified = source.lastModified()
         val target = unique(File(dest, source.name.trimStart('.')))
+        // The vault sits on the same storage as the photos, so with Shizuku this is a single atomic
+        // rename: no bytes are copied, so a full card can't leave half a photo behind, and the
+        // copy-and-check dance below isn't needed at all.
+        if (ShizukuShell.move(source, target)) {
+            target.setLastModified(modified)
+            if (from != null) note(target, from)
+            scan(context, listOf(source.absolutePath))
+            return@withContext target
+        }
         val part = File(target.parentFile, target.name + Part)
         val ok = runCatching {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -205,13 +233,16 @@ object VaultPlain {
         // Restoring into a folder that is itself hidden would leave the photo just as invisible.
         if (inside(folder) || HiddenMedia.isHiddenFolder(folder)) folder = File(root, "Pictures/Restored")
         folder.mkdirs()
+        val modified = file.lastModified()
         val target = unique(File(folder, file.name.trimStart('.')))
         val ok = runCatching {
+            if (ShizukuShell.move(file, target)) return@runCatching true
             if (file.renameTo(target)) return@runCatching true
             file.copyTo(target)
             file.delete()
         }.getOrDefault(false)
         if (!ok) return@withContext null
+        target.setLastModified(modified)
         forget(file)
         // Its kept original (Revert) comes back out with it.
         releaseOriginal(context, file, target)
@@ -223,7 +254,12 @@ object VaultPlain {
     fun delete(item: MediaItem): Boolean {
         if (!isPlain(item)) return false
         val file = item.uri.path?.let(::File) ?: return false
+        // Its kept original goes with it, as does its note; both are ours, never the user's.
+        val original = File(file.parentFile, file.name + OriginalExtension)
+        val header = File(file.parentFile, file.name + OriginalExtension + ".json")
         forget(file)
+        // One shell call removes the photo and its extras together, and reports whether they went.
+        if (ShizukuShell.delete(listOf(file, original, header))) return true
         removeOriginal(file)
         return file.delete()
     }
@@ -239,7 +275,8 @@ object VaultPlain {
             if (!file.isFile || file.parentFile?.absolutePath == dest.absolutePath) return@count file.isFile
             val origin = originOf(file)
             val target = unique(File(dest, file.name))
-            if (!file.renameTo(target)) return@count false
+            // Shizuku renames it in one step; the plain route copies it into place by hand.
+            if (!ShizukuShell.move(file, target) && !file.renameTo(target)) return@count false
             forget(file)
             if (origin != null) note(target, origin)
             moveOriginal(file, target)

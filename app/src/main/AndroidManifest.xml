@@ -288,5 +288,21 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+
+        <!-- Shizuku: the provider hands the api library the binder of a running Shizuku server, so
+             the app can move files into the vault and delete media without a system dialog. The
+             authority must end in ".shizuku". The permission covers this provider so no ordinary
+             app can reach it, exactly as Shizuku's own instructions describe. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:exported="true"
+            android:enabled="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL">
+            <meta-data
+                android:name="moe.shizuku.client.V3_SUPPORT"
+                android:value="true" />
+        </provider>
     </application>
 </manifest>
