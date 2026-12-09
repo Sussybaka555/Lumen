@@ -55,6 +55,21 @@ internal const val HeroShareWide = 0.32f
 /** Naming an album: renaming [album], or a brand-new one when it's null. */
 internal data class AlbumNameRequest(val album: MediaCollection?)
 
+/**
+ * Choosing a folder inside Hidden: hiding photos into one, or moving the ones already hidden into
+ * one. [items] are the photos and videos; [parent] is the folder a new one would be made in.
+ */
+internal data class HiddenFolderRequest(
+    val mode: Mode,
+    val items: List<MediaItem>,
+    val parent: String = "",
+) {
+    enum class Mode { Hide, Move }
+}
+
+/** Naming a folder inside Hidden: a brand-new one in [parent], or renaming [folder]. */
+internal data class HiddenFolderNameRequest(val folder: String?, val parent: String = "")
+
 /** "Not Chiara", or "Not This Person" before they're named. */
 @Composable
 internal fun notPersonLabel(person: com.subhashh.lumen.ai.Person) =

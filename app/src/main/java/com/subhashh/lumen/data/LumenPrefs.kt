@@ -100,6 +100,15 @@ class LumenPrefs(context: Context) {
         get() = prefs.getStringSet(KeyShownFolders, emptySet()).orEmpty().toSet()
         set(value) = prefs.edit { putStringSet(KeyShownFolders, value) }
 
+    /**
+     * Folders inside Hidden (the private vault), by their path in it ("Trip 2024/"). Kept here so
+     * an empty folder is still there after a restart, and so a folder that only holds encrypted
+     * photos still has a name to show.
+     */
+    var hiddenFolders: Set<String>
+        get() = prefs.getStringSet(KeyHiddenFolders, emptySet()).orEmpty().toSet()
+        set(value) = prefs.edit { putStringSet(KeyHiddenFolders, value) }
+
     val exclusions: Exclusions get() = Exclusions(excludedFolders, shownFolders)
 
     var appearance: Appearance
@@ -471,6 +480,7 @@ class LumenPrefs(context: Context) {
         const val KeyTextLongMaxFrames = "text_long_max_frames"
         const val KeyIndexOnBattery = "index_on_battery"
         const val KeyShownFolders = "shown_folders"
+        const val KeyHiddenFolders = "hidden_folders"
         const val KeyModelMirror = "model_mirror"
         const val KeySmartAutoDeclined = "smart_auto_declined"
         const val KeyDiscordAsked = "discord_asked"

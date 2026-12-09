@@ -21,8 +21,11 @@ import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.MediaActions
 import com.subhashh.lumen.data.MediaFiles
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.edit.EditOriginals
 import com.subhashh.lumen.data.vault.Vault
+import com.subhashh.lumen.data.vault.VaultFolders
 import com.subhashh.lumen.data.vault.VaultMigration
+import com.subhashh.lumen.data.vault.VaultPlain
 import com.subhashh.lumen.ui.components.Confirmation
 import com.subhashh.lumen.ui.components.LumenTab
 import com.subhashh.lumen.ui.hidden.HiddenLock
@@ -40,18 +43,26 @@ internal class HiddenActions(
     val resetLock: () -> Unit,
     val unhide: (List<MediaItem>) -> Unit,
     val hide: (List<MediaItem>) -> Unit,
+    /** Hides photos into the private vault, into [folder] ("" is the vault's root). */
+    val hideInto: (List<MediaItem>, String) -> Unit,
     val hideFolders: (List<MediaItem>) -> Unit,
     val runEncryption: (Boolean, String?) -> Unit,
     val shareHidden: (List<MediaItem>) -> Unit,
     val deleteHidden: (List<MediaItem>) -> Unit,
     val confirmDelete: (List<MediaItem>, Boolean, () -> Unit) -> Unit,
+    /** A new folder inside Hidden, named [name], in [parent] ("" is the vault's root). */
+    val createFolder: (String, String) -> Unit,
+    val renameFolder: (String, String) -> Unit,
+    val deleteFolder: (String) -> Unit,
+    /** Moves hidden photos and videos into the folder [folder]. */
+    val moveToFolder: (List<MediaItem>, String) -> Unit,
 )
 
 /**
  * Hidden, as [MainScaffold] drives it: opening it behind Lumen's lock, hiding and unhiding photos
- * and folders (into the encrypted vault when Encrypt Hidden is on), turning that encryption on or
- * off, sharing and deleting from Hidden, and locking it again whenever it is left. Also the
- * confirmation before Lumen itself trashes or deletes.
+ * and folders (into the private vault, encrypted when Encrypt Hidden is on), turning that
+ * encryption on or off, the folders inside Hidden, sharing and deleting from Hidden, and locking it
+ * again whenever it is left. Also the confirmation before Lumen itself trashes or deletes.
  */
 @Composable
 internal fun MainState.hiddenActions(
@@ -91,6 +102,7 @@ internal fun MainState.hiddenActions(
         // from its recovery file with the lock just typed.
         Vault.open(appContext, enteredSecret)
         enteredSecret = null
+        hiddenFolders = VaultFolders.folders(appContext)
         viewModel.loadHidden()
         tab = LumenTab.Collections
         openCollection = CollectionKeys.Hidden
@@ -118,21 +130,62 @@ internal fun MainState.hiddenActions(
     val afterHiddenChange = { message: String ->
         viewModel.refresh()
         viewModel.loadHidden()
+        hiddenFolders = VaultFolders.folders(appContext)
         endSelection()
         toast(message)
     }
-    val unhide: (List<MediaItem>) -> Unit = unhide@{ all ->
-        // Encrypted items decrypt back to their folder, visible.
-        val (vaulted, items) = all.partition(Vault::isVault)
-        if (vaulted.isNotEmpty()) {
-            scope.launch {
-                val restored = vaulted.count { Vault.restore(context, it, hidden = false) != null }
-                viewModel.loadVault()
-                if (items.isEmpty()) afterHiddenChange(if (restored == vaulted.size) context.getString(R.string.main_unhidden) else context.getString(R.string.main_unhide_failed_count, vaulted.size - restored))
+    /**
+     * Puts photos into the private vault: `.LumenVault` on shared storage, encrypted when Encrypt
+     * Hidden is on. They leave the folder they were in for good, so hiding that folder elsewhere
+     * (another app) can't reach them; where they came from is remembered, so Unhide puts them back.
+     */
+    val hideInto: (List<MediaItem>, String) -> Unit = { items, folder ->
+        scope.launch {
+            var n = 0
+            val encrypted = encryptHidden && Vault.open(appContext)
+            if (encrypted) {
+                n = VaultMigration.hideIntoVault(context, items, folder) { MediaFiles.filePath(context, it) }
+                if (!hiddenUnlocked) Vault.close()
+            } else {
+                for (item in items) {
+                    val path = MediaFiles.filePath(context, item) ?: continue
+                    val file = File(path)
+                    val added = VaultPlain.add(context, file, folder) ?: continue
+                    // The photo's kept original (Revert) travels with it, unencrypted beside it.
+                    val packed = EditOriginals.pack(context, item.id, item.relativePath, item.name, item.size, item.modified)
+                    if (packed != null) {
+                        VaultPlain.keepOriginal(added, packed.second)
+                        EditOriginals.forget(context, packed.first)
+                    }
+                    n++
+                }
             }
-            if (items.isEmpty()) return@unhide
+            afterHiddenChange(
+                when {
+                    n != items.size -> context.getString(R.string.main_hid_n_of, n, items.size)
+                    encrypted -> context.getString(R.string.main_hidden_encrypted_find)
+                    else -> context.getString(R.string.main_hidden_find)
+                },
+            )
         }
-        val plans = items.mapNotNull(HiddenMedia::unhidePlan).distinct()
+    }
+    val unhide: (List<MediaItem>) -> Unit = unhide@{ all ->
+        // Three kinds of hidden item: encrypted in the vault, plain in the vault, and the old
+        // dot-named files that were hidden before the vault existed.
+        val (vaulted, rest) = all.partition(Vault::isVault)
+        val (plain, legacy) = rest.partition(VaultPlain::isPlain)
+        if (vaulted.isNotEmpty() || plain.isNotEmpty()) {
+            scope.launch {
+                val n = vaulted.count { Vault.restore(context, it, hidden = false) != null } +
+                    plain.count { VaultPlain.restore(context, it) != null }
+                afterHiddenChange(
+                    if (n == vaulted.size + plain.size) context.getString(R.string.main_unhidden)
+                    else context.getString(R.string.main_unhide_failed_count, vaulted.size + plain.size - n),
+                )
+            }
+            if (legacy.isEmpty()) return@unhide
+        }
+        val plans = legacy.mapNotNull(HiddenMedia::unhidePlan).distinct()
         val doable = plans.filterNot { it is HiddenMedia.Unhide.DotFolder }
         if (doable.isEmpty()) {
             val folder = plans.filterIsInstance<HiddenMedia.Unhide.DotFolder>().firstOrNull()?.folder?.name
@@ -157,20 +210,14 @@ internal fun MainState.hiddenActions(
     }
     val hide: (List<MediaItem>) -> Unit = hide@{ items ->
         if (needsAllFiles()) return@hide
-        // Encrypt Hidden on: straight into the vault, which opens from the Keystore for this.
-        if (encryptHidden && Vault.open(appContext)) {
-            scope.launch {
-                val n = VaultMigration.hideIntoVault(context, items) { MediaFiles.filePath(context, it) }
-                if (!hiddenUnlocked) Vault.close()
-                afterHiddenChange(if (n == items.size) context.getString(R.string.main_hidden_encrypted_find) else context.getString(R.string.main_hid_n_of, n, items.size))
-            }
+        // With folders to choose from, the user picks where the photos go.
+        val folders = VaultFolders.folders(appContext)
+        hiddenFolders = folders
+        if (folders.isNotEmpty()) {
+            hiddenFolderRequest = HiddenFolderRequest(HiddenFolderRequest.Mode.Hide, items)
             return@hide
         }
-        scope.launch {
-            val paths = withContext(Dispatchers.IO) { items.mapNotNull { MediaFiles.filePath(context, it) } }
-            val n = HiddenMedia.hide(context, paths)
-            afterHiddenChange(if (n == items.size) context.getString(R.string.main_hidden_find) else context.getString(R.string.main_hid_n_of, n, items.size))
-        }
+        hideInto(items, "")
     }
     val hideFolders: (List<MediaItem>) -> Unit = hide@{ items ->
         if (needsAllFiles()) return@hide
@@ -199,25 +246,39 @@ internal fun MainState.hiddenActions(
                 ),
                 confirm = context.getString(R.string.common_hide),
             ) {
-                if (encrypt && Vault.open(appContext)) {
-                    scope.launch {
-                        val inFolders = library.orEmpty().filter { File(root, it.relativePath).absolutePath in paths }
-                        val n = VaultMigration.hideIntoVault(context, inFolders) { MediaFiles.filePath(context, it) }
-                        if (!hiddenUnlocked) Vault.close()
-                        afterHiddenChange(if (n == inFolders.size) context.getString(R.string.main_hidden_and_encrypted) else context.getString(R.string.main_hid_n_of, n, inFolders.size))
-                    }
-                    return@Confirmation
-                }
                 scope.launch {
-                    val n = HiddenMedia.hideFolders(context, folders)
-                    afterHiddenChange(context.getString(if (n == paths.size) R.string.main_hidden_find else R.string.main_hide_some_folders_failed))
+                    // The folder's own files move into the vault: where each came from is kept,
+                    // so Unhide puts every one of them back where it was.
+                    val files = withContext(Dispatchers.IO) {
+                        folders.flatMap { folder ->
+                            folder.listFiles()?.filter { it.isFile && HiddenMedia.typeOf(it) != null }.orEmpty()
+                        }
+                    }
+                    var n = 0
+                    if (encrypt && Vault.open(appContext)) {
+                        val vaultItems = files.mapNotNull { file ->
+                            val type = HiddenMedia.typeOf(file) ?: return@mapNotNull null
+                            HiddenMedia.item(file, type, file.lastModified())
+                        }
+                        n = VaultMigration.hideIntoVault(context, vaultItems, "") { it.uri.path }
+                        if (!hiddenUnlocked) Vault.close()
+                    } else {
+                        for (file in files) if (VaultPlain.add(context, file, "") != null) n++
+                    }
+                    afterHiddenChange(
+                        when {
+                            n != files.size -> context.getString(R.string.main_hid_n_of, n, files.size)
+                            encrypt -> context.getString(R.string.main_hidden_and_encrypted)
+                            else -> context.getString(R.string.main_hidden_find)
+                        },
+                    )
                 }
             }
         }
     }
     /**
      * Encrypt Hidden switched on or off, once the lock is confirmed: moves everything into or out of
-     * the vault with a progress screen. [secret] makes the vault's recovery key (or opens an
+     * the encrypted vault with a progress screen. [secret] makes the vault's recovery key (or opens an
      * existing vault from an earlier install).
      */
     val runEncryption: (on: Boolean, secret: String?) -> Unit = { on, secret ->
@@ -235,10 +296,18 @@ internal fun MainState.hiddenActions(
                 return@launch
             }
             vaultProgress = VaultProgress(encrypting = on, progress = null)
-            val result = if (on) {
-                VaultMigration.encryptAll(context, excluded) { vaultProgress = VaultProgress(encrypting = true, progress = it) }
+            var moved = 0
+            var failed = 0
+            if (on) {
+                // The old dot-named files first, then the plain half of the vault.
+                val result = VaultMigration.encryptAll(context, excluded) { vaultProgress = VaultProgress(encrypting = true, progress = it) }
+                moved += result.moved
+                failed += result.failed
+                moved += VaultFolders.plainToEncrypted(context)
             } else {
-                VaultMigration.decryptAll(context) { vaultProgress = VaultProgress(encrypting = false, progress = it) }
+                // They come out of the encrypted vault, but stay in the private vault: still out
+                // of every gallery, and out of reach of anything that hides folders.
+                moved = VaultFolders.encryptedToPlain(context)
             }
             vaultProgress = null
             // On even with some failures: those files stay hidden the old way, nothing is lost.
@@ -247,16 +316,17 @@ internal fun MainState.hiddenActions(
             if (!hiddenUnlocked) Vault.close()
             viewModel.loadHidden()
             viewModel.refresh()
+            hiddenFolders = VaultFolders.folders(appContext)
             toast(
                 when {
-                    result.failed > 0 -> context.getString(
+                    failed > 0 -> context.getString(
                         if (on) R.string.main_vault_partial_encrypt else R.string.main_vault_partial_decrypt,
-                        result.moved,
-                        result.failed,
+                        moved,
+                        failed,
                     )
-                    on -> if (result.moved == 0) context.getString(R.string.main_encrypt_hidden_on)
-                    else context.resources.getQuantityString(R.plurals.main_encrypted_items, result.moved, result.moved)
-                    else -> context.resources.getQuantityString(R.plurals.main_decrypted_items, result.moved, result.moved)
+                    on -> if (moved == 0) context.getString(R.string.main_encrypt_hidden_on)
+                    else context.resources.getQuantityString(R.plurals.main_encrypted_items, moved, moved)
+                    else -> context.resources.getQuantityString(R.plurals.main_decrypted_items, moved, moved)
                 },
             )
         }
@@ -280,9 +350,9 @@ internal fun MainState.hiddenActions(
             destructive = true,
         ) {
             scope.launch {
-                val (vaulted, plain) = items.partition(Vault::isVault)
-                val deleted = HiddenMedia.delete(plain) + vaulted.count(Vault::delete)
-                if (vaulted.isNotEmpty()) viewModel.loadVault()
+                val (vaulted, rest) = items.partition(Vault::isVault)
+                val (plain, legacy) = rest.partition(VaultPlain::isPlain)
+                val deleted = HiddenMedia.delete(legacy) + plain.count(VaultPlain::delete) + vaulted.count(Vault::delete)
                 afterHiddenChange(if (deleted == n) context.getString(R.string.main_deleted) else context.getString(R.string.main_delete_failed, n - deleted, n))
             }
         }
@@ -304,6 +374,48 @@ internal fun MainState.hiddenActions(
                 confirm = context.getString(if (forever) R.string.main_delete_forever_title_case else R.string.common_delete),
                 destructive = true,
                 onConfirm = proceed,
+            )
+        }
+    }
+    /** A new folder inside Hidden, in [parent] ("" is the vault's root). */
+    val createFolder: (String, String) -> Unit = { name, parent ->
+        scope.launch {
+            val folder = withContext(Dispatchers.IO) { VaultFolders.create(appContext, name, parent) }
+            if (folder == null) {
+                toast(context.getString(R.string.main_hidden_folder_exists))
+                return@launch
+            }
+            afterHiddenChange(context.getString(R.string.main_hidden_folder_created, VaultFolders.name(folder)))
+        }
+    }
+    /** Renames the folder [from] to [to]; the photos in it go with it. */
+    val renameFolder: (String, String) -> Unit = { from, to ->
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { VaultFolders.rename(appContext, from, to) }
+            // The folder's page is keyed by its old id, so back to Hidden's own page.
+            if (CollectionKeys.isHidden(openCollection)) openCollection = CollectionKeys.Hidden
+            afterHiddenChange(
+                context.getString(if (ok) R.string.main_hidden_folder_renamed else R.string.main_hidden_folder_rename_failed),
+            )
+        }
+    }
+    /** Deletes the folder [folder], if it's empty. */
+    val deleteFolder: (String) -> Unit = { folder ->
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { VaultFolders.delete(appContext, folder) }
+            if (CollectionKeys.isHidden(openCollection)) openCollection = CollectionKeys.Hidden
+            afterHiddenChange(
+                context.getString(if (ok) R.string.main_hidden_folder_deleted else R.string.main_hidden_folder_not_empty),
+            )
+        }
+    }
+    /** Moves hidden photos and videos into the folder [folder]. */
+    val moveToFolder: (List<MediaItem>, String) -> Unit = { items, folder ->
+        scope.launch {
+            val n = withContext(Dispatchers.IO) { VaultFolders.move(appContext, items, folder) }
+            afterHiddenChange(
+                if (n == items.size) context.getString(R.string.main_hidden_moved_to_folder, VaultFolders.name(folder))
+                else context.getString(R.string.main_hidden_moved_n_of, n, items.size),
             )
         }
     }
@@ -332,5 +444,8 @@ internal fun MainState.hiddenActions(
         if (CollectionKeys.isHidden(openCollection) && !hiddenUnlocked) openCollection = null
     }
 
-    return HiddenActions(needsAllFiles, openHidden, showHidden, resetLock, unhide, hide, hideFolders, runEncryption, shareHidden, deleteHidden, confirmDelete)
+    return HiddenActions(
+        needsAllFiles, openHidden, showHidden, resetLock, unhide, hide, hideInto, hideFolders, runEncryption,
+        shareHidden, deleteHidden, confirmDelete, createFolder, renameFolder, deleteFolder, moveToFolder,
+    )
 }

@@ -1,0 +1,191 @@
+package com.subhashh.lumen.data.vault
+
+import android.content.Context
+import com.subhashh.lumen.data.HiddenMedia
+import com.subhashh.lumen.data.LumenPrefs
+import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.edit.EditOriginals
+
+/**
+ * Hidden's folders, over both halves of the vault: plain folders are real directories inside
+ * [VaultPlain.dir], encrypted ones are a `folder` carried in each file's encrypted [Vault.Details],
+ * and empty ones only exist in [LumenPrefs.hiddenFolders] so a folder doesn't vanish when its last
+ * photo leaves.
+ *
+ * A folder is named by its path inside the vault, with a trailing "/" ("Trip 2024/"); "" is the
+ * vault's root, which Hidden shows as "Hidden". [bucketId] turns either into the folder id the
+ * Hidden grid already groups by, so plain and encrypted items in the same folder land in one place.
+ *
+ * Things that touch encrypted items are suspending, because their folder has to be rewritten in the
+ * file itself.
+ */
+object VaultFolders {
+
+    /**
+     * The name to show for [folder]: its path inside the vault without the trailing slash
+     * ("Trip 2024", "Trip/Day"), or "Hidden" for the root.
+     */
+    fun name(folder: String): String {
+        val clean = folder.trim().trim('/')
+        return if (clean.isEmpty()) "Hidden" else clean
+    }
+
+    /** The last part of [folder]'s name: what a rename changes. */
+    fun leaf(folder: String): String = folder.trim('/').substringAfterLast('/').ifEmpty { "Hidden" }
+
+    /** Every folder there is: plain directories, encrypted ones, and empty ones kept in the prefs. */
+    fun folders(context: Context): List<String> =
+        (VaultPlain.folders() + LumenPrefs(context).hiddenFolders)
+            .mapNotNull(::path)
+            .distinct()
+            .sorted()
+
+    /**
+     * Creates the folder [name] inside [parent]; the folder path, or null when the name is unusable
+     * or the folder is already there. The directory is made in the vault straight away so the empty
+     * folder survives a restart without depending on the prefs.
+     */
+    fun create(context: Context, name: String, parent: String = ""): String? {
+        val parentPath = path(parent) ?: return null
+        val leaf = name.trim().trim('/')
+        if (leaf.isEmpty() || leaf.contains('/') || leaf.startsWith('.')) return null
+        val folder = parentPath + leaf + "/"
+        if (folder in folders(context)) return null
+        if (!VaultPlain.createFolder(folder)) return null
+        remember(context, folder)
+        return folder
+    }
+
+    /**
+     * Renames [from] to [to], taking its files along: plain ones by moving the directory, encrypted
+     * ones by rewriting their folder. [to] may be a full folder path or just the new name inside
+     * [from]'s parent. False when it didn't work.
+     */
+    suspend fun rename(context: Context, from: String, to: String): Boolean {
+        val source = path(from) ?: return false
+        if (source.isEmpty()) return false
+        val renamed = source.trim('/')
+        val parent = renamed.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+        val target = if (to.contains('/')) path(to) else path(parent + to)
+        if (target == null || target.isEmpty() || target == source) return false
+        if (target in folders(context)) return false
+        // Encrypted files hold their folder in their own header; plain ones are a directory move.
+        Vault.renameFolder(context, source, target)
+        VaultPlain.renameFolder(source, target)
+        val prefs = LumenPrefs(context)
+        val registry = prefs.hiddenFolders
+        if (registry.any { it == source || it.startsWith(source) }) {
+            prefs.hiddenFolders = registry.mapTo(HashSet()) {
+                if (it == source || it.startsWith(source)) target + it.removePrefix(source) else it
+            }
+        }
+        return true
+    }
+
+    /**
+     * Deletes the folder [folder], if it is empty in both halves and has no subfolders. False
+     * otherwise: the photos in it are the user's, never something to delete along with a folder.
+     */
+    suspend fun delete(context: Context, folder: String): Boolean {
+        val target = path(folder) ?: return false
+        if (target.isEmpty()) return false
+        val dir = VaultPlain.folderDir(target)
+        // The .nomedia marker doesn't count as content.
+        if (dir.listFiles()?.any { it.name != ".nomedia" } == true) return false
+        if (Vault.list().any { it.relativePath == target || it.relativePath.startsWith(target) }) return false
+        if (folders(context).any { it != target && it.startsWith(target) }) return false
+        if (dir.exists() && !VaultPlain.deleteFolder(target)) return false
+        val prefs = LumenPrefs(context)
+        prefs.hiddenFolders = prefs.hiddenFolders - target
+        return true
+    }
+
+    /** Moves [items] into the vault's [folder], whichever half of the vault they're in. */
+    suspend fun move(context: Context, items: List<MediaItem>, folder: String): Int {
+        val target = path(folder) ?: return 0
+        var done = VaultPlain.move(context, items.filter(VaultPlain::isPlain), target)
+        for (item in items) {
+            if (Vault.isVault(item) && Vault.moveToFolder(context, item, target)) done++
+        }
+        // A folder that only holds encrypted photos still needs a name to be listed under.
+        if (done > 0) remember(context, target)
+        return done
+    }
+
+    /**
+     * The id the Hidden grid groups a folder's items by, for both halves: the absolute path of the
+     * folder inside the vault, hashed — the same id [HiddenMedia.item] gives plain files there.
+     */
+    fun bucketId(folder: String): Long {
+        val target = path(folder) ?: ""
+        return VaultPlain.folderDir(target).absolutePath.hashCode().toLong()
+    }
+
+    /**
+     * Encrypts everything in the plain half, keeping each file's folder and its place on storage
+     * (so Unhide still restores it exactly). Returns how many went in.
+     */
+    suspend fun plainToEncrypted(context: Context): Int {
+        val items = HiddenMedia.withSizes(VaultPlain.list())
+        var done = 0
+        for (item in items) {
+            val file = HiddenMedia.file(item) ?: continue
+            val folder = VaultPlain.folderOf(item)
+            // Where it came from: Unhide puts it back exactly there.
+            val home = VaultPlain.originOf(file)?.let { VaultPlain.originFolder(it) } ?: "Pictures/Restored/"
+            val details = Vault.Details.of(item, file, visible = false, folder = folder, origin = home)
+            val packed = VaultPlain.packedOriginal(file)
+            val vaultFile = Vault.add(context, file, details) ?: continue
+            // Its kept original travels with it, encrypted beside it.
+            packed?.let { Vault.addOriginal(vaultFile, it.header, it.file) }
+            VaultPlain.forget(file)
+            VaultPlain.removeOriginal(file)
+            remember(context, folder)
+            done++
+        }
+        return done
+    }
+
+    /**
+     * Brings everything in the encrypted half back out as plain vault files, still hidden and still
+     * in its folder, keeping each file's place on storage. Returns how many came out.
+     */
+    suspend fun encryptedToPlain(context: Context): Int {
+        val items = Vault.list()
+        var done = 0
+        for (item in items) {
+            val details = Vault.details(item) ?: continue
+            val temp = Vault.cachedCopy(context, item) ?: continue
+            val origin = details.path + details.visibleName
+            val plain = VaultPlain.add(context, temp, details.folder, origin) ?: continue
+            // Its kept original travels with it, unencrypted beside it now.
+            val packed = Vault.packedOriginal(context, item)
+            if (packed != null) {
+                VaultPlain.keepOriginal(plain, EditOriginals.Packed(packed.first, packed.second))
+                packed.second.delete()
+            }
+            Vault.delete(item)
+            remember(context, details.folder)
+            done++
+        }
+        return done
+    }
+
+    /** Keeps [folder] listed even while it's empty. */
+    private fun remember(context: Context, folder: String) {
+        if (folder.isEmpty()) return
+        val prefs = LumenPrefs(context)
+        prefs.hiddenFolders = prefs.hiddenFolders + folder
+    }
+
+    /**
+     * [folder] in the one form everything else uses: a trailing "/" when it has a name, "" for the
+     * root, and null for a name that tries to climb out of the vault.
+     */
+    internal fun path(folder: String): String? {
+        val parts = folder.trim().trim('/').split('/').filter { it.isNotEmpty() }
+        if (parts.any { it == "." || it == ".." || it.startsWith('.') }) return null
+        if (parts.isEmpty()) return ""
+        return parts.joinToString("/") + "/"
+    }
+}

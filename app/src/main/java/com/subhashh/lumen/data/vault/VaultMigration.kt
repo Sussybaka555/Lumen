@@ -54,11 +54,19 @@ object VaultMigration {
         return Result(moved, failed)
     }
 
-    /** Hides visible photos straight into the vault (Encrypt Hidden on). Returns how many went in. */
-    suspend fun hideIntoVault(context: Context, items: List<MediaItem>, path: (MediaItem) -> String?): Int =
+    /**
+     * Hides visible photos straight into the vault (Encrypt Hidden on), into [folder] ("Trip 2024/";
+     * "" is the vault's root). Returns how many went in.
+     */
+    suspend fun hideIntoVault(
+        context: Context,
+        items: List<MediaItem>,
+        folder: String = "",
+        path: (MediaItem) -> String?,
+    ): Int =
         items.count { item ->
             val file = path(item)?.let { File(it) } ?: return@count false
-            val vaultFile = Vault.add(context, file, Vault.Details.of(item, file, visible = true)) ?: return@count false
+            val vaultFile = Vault.add(context, file, Vault.Details.of(item, file, visible = true, folder = folder)) ?: return@count false
             carryOriginal(context, item.id, item, vaultFile)
             true
         }
@@ -68,7 +76,7 @@ object VaultMigration {
      * place, goes into the vault with it, encrypted beside [vaultFile]; only once that worked is the
      * plain copy deleted. If it can't be encrypted, it stays where it was: Revert is never lost.
      */
-    private suspend fun carryOriginal(context: Context, id: Long?, item: MediaItem, vaultFile: java.io.File) {
+    internal suspend fun carryOriginal(context: Context, id: Long?, item: MediaItem, vaultFile: java.io.File) {
         // By id (a visible photo), else by place, only if it's the same file (size and modified time).
         val (found, packed) = com.subhashh.lumen.data.edit.EditOriginals.pack(
             context, id, item.relativePath, item.name, size = item.size, modified = item.modified,

@@ -315,12 +315,91 @@ object Vault {
         return f.delete()
     }
 
+    /**
+     * Moves [item] into the vault's [folder] ("Trip 2024/"; "" for the vault's root). A vault file's
+     * folder is in its header, so the file is decrypted and re-encrypted: it costs a rewrite, but
+     * it's the only way the folder travels with it. False when that didn't work, and the file stays
+     * where it was.
+     */
+    suspend fun moveToFolder(context: Context, item: MediaItem, folder: String): Boolean {
+        val target = VaultFolders.path(folder) ?: return false
+        if (!isVault(item)) return false
+        // Already there: nothing to rewrite.
+        if (item.relativePath == target) return true
+        return rewrite(context, item) { it.copy(folder = target) }
+    }
+
+    /**
+     * Renames the vault folder [from] to [to], rewriting each file's folder (and any subfolder's)
+     * with it. Returns how many files moved; files that couldn't be rewritten stay in the old name.
+     */
+    suspend fun renameFolder(context: Context, from: String, to: String): Int {
+        val source = VaultFolders.path(from) ?: return 0
+        val target = VaultFolders.path(to) ?: return 0
+        if (source.isEmpty() || source == target) return 0
+        val items = list().filter { it.relativePath == source || it.relativePath.startsWith(source) }
+        return items.count { item ->
+            rewrite(context, item) { it.copy(folder = target + item.relativePath.removePrefix(source)) }
+        }
+    }
+
+    /**
+     * Re-encrypts [item] with [transform] applied to its details: decrypt to the cache, then back in
+     * as a new vault file, and only once that's written and checked is the old one deleted. The
+     * kept original (Revert) is moved to the new name so it isn't orphaned.
+     */
+    private suspend fun rewrite(context: Context, item: MediaItem, transform: (Details) -> Details): Boolean =
+        withContext(Dispatchers.IO) {
+            val k = key ?: return@withContext false
+            val f = file(item) ?: return@withContext false
+            if (!f.isFile) return@withContext false
+            val details = runCatching { Details.parse(VaultCrypto.readHeader(k, f)) }.getOrNull()
+                ?: return@withContext false
+            val temp = File(context.cacheDir, "vault-rewrite-" + f.name)
+            val read = runCatching { temp.outputStream().buffered().use { VaultCrypto.decrypt(k, f, it) } }.isSuccess
+            if (!read) {
+                temp.delete()
+                return@withContext false
+            }
+            // add() deletes the temp copy itself once the new file is written and verified.
+            val replacement = add(context, temp, transform(details))
+            temp.delete()
+            if (replacement == null) return@withContext false
+            val original = originalOf(f)
+            if (original.isFile) original.renameTo(originalOf(replacement))
+            f.delete()
+            synchronized(listed) { listed.keys.removeAll { it.startsWith(f.name) } }
+            true
+        }
+
     /** A decrypted copy in Lumen's private cache, for sharing or opening in another app. */
     suspend fun cachedCopy(context: Context, item: MediaItem): File? = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "vault-share").apply { mkdirs() }
         val out = File(dir, item.name.ifEmpty { "photo" })
         val ok = runCatching { out.outputStream().buffered().use { decrypt(item, it) } }.getOrDefault(false)
         if (ok) out else null.also { out.delete() }
+    }
+
+    /**
+     * What [item] remembers about where it came from: its folder on storage, its folder in the
+     * vault and its names. Null when the file can't be read (the vault is closed, say).
+     */
+    suspend fun details(item: MediaItem): Details? = withContext(Dispatchers.IO) {
+        val k = key ?: return@withContext null
+        val f = file(item) ?: return@withContext null
+        runCatching { Details.parse(VaultCrypto.readHeader(k, f)) }.getOrNull()
+    }
+
+    /**
+     * The kept original (Revert) that travels with [item], decrypted into the cache: its header and
+     * the file itself. Null when it has none.
+     */
+    suspend fun packedOriginal(context: Context, item: MediaItem): Pair<String, File>? = withContext(Dispatchers.IO) {
+        val k = key ?: return@withContext null
+        val f = file(item) ?: return@withContext null
+        val into = File(context.cacheDir, "vault-original-${f.name}")
+        val header = takeOriginal(k, f, into) ?: return@withContext null
+        header to into
     }
 
     /** Clears decrypted share copies; called when Hidden locks. */
@@ -360,7 +439,9 @@ object Vault {
      *
      * @param hiddenName the name to restore it under while hidden (".IMG_1.jpg", or "IMG_1.jpg"
      *   in a .nomedia folder); [visibleName] the name when unhidden
-     * @param path its folder, relative to storage ("Pictures/hot/")
+     * @param path its folder on storage ("Pictures/hot/"), where Unhide puts it back
+     * @param folder its folder in the vault ("Trip 2024/"); "" is the vault's root, shown as
+     *   "Hidden". Only this moves with a file between folders: [path] stays its original place.
      */
     data class Details(
         val hiddenName: String,
@@ -373,35 +454,33 @@ object Vault {
         val height: Int,
         val durationMs: Long,
         val size: Long,
+        val folder: String = "",
     ) {
         fun toJson(): ByteArray = JSONObject()
             .put("hiddenName", hiddenName).put("visibleName", visibleName).put("path", path).put("mime", mime)
             .put("takenAt", takenAt).put("modified", modified).put("width", width).put("height", height)
-            .put("durationMs", durationMs).put("size", size)
+            .put("durationMs", durationMs).put("size", size).put("folder", folder)
             .toString().toByteArray()
 
-        fun toItem(file: File): MediaItem {
-            val root = Environment.getExternalStorageDirectory()
-            val folder = File(root, path)
-            return MediaItem(
-                id = -(file.name.hashCode().toLong() and 0x7fffffffL) - 1,
-                uri = Uri.fromParts(Scheme, file.name, null),
-                mimeType = mime,
-                isVideo = mime.startsWith("video/"),
-                takenAt = takenAt,
-                durationMs = durationMs,
-                isFavorite = false,
-                relativePath = path,
-                // Same folder id as Fossify-style hidden files there, so both group together.
-                bucketId = folder.absolutePath.hashCode().toLong(),
-                bucketName = folder.name,
-                width = width,
-                height = height,
-                modified = modified / 1000,
-                name = visibleName,
-                size = size,
-            )
-        }
+        fun toItem(file: File): MediaItem = MediaItem(
+            id = -(file.name.hashCode().toLong() and 0x7fffffffL) - 1,
+            uri = Uri.fromParts(Scheme, file.name, null),
+            mimeType = mime,
+            isVideo = mime.startsWith("video/"),
+            takenAt = takenAt,
+            durationMs = durationMs,
+            isFavorite = false,
+            // Grouped by its folder in the vault, under the id plain vault files there get too,
+            // so Hidden's folder grid shows both halves of a folder as one album.
+            relativePath = folder,
+            bucketId = VaultFolders.bucketId(folder),
+            bucketName = VaultFolders.name(folder),
+            width = width,
+            height = height,
+            modified = modified / 1000,
+            name = visibleName,
+            size = size,
+        )
 
         companion object {
             fun parse(bytes: ByteArray): Details {
@@ -417,14 +496,23 @@ object Vault {
                     height = json.optInt("height"),
                     durationMs = json.optLong("durationMs"),
                     size = json.optLong("size"),
+                    // Written by versions before folders existed; those files are in the root.
+                    folder = json.optString("folder", ""),
                 )
             }
 
-            /** Details for a file that's hidden today (Fossify-style) or about to be hidden ([visible] = true). */
-            fun of(item: MediaItem, file: File, visible: Boolean): Details {
+            /**
+             * Details for a file that's hidden today (Fossify-style) or about to be hidden
+             * ([visible] = true). [folder] is the folder in the vault it belongs to ("" is the
+             * vault's root); [origin] is the folder on storage it came from ("Pictures/hot/"),
+             * when that isn't simply where [file] is now (a file taken out of the plain vault).
+             */
+            fun of(item: MediaItem, file: File, visible: Boolean, folder: String = "", origin: String? = null): Details {
                 val root = Environment.getExternalStorageDirectory()
                 val parent = file.parentFile ?: root
-                val path = parent.relativeTo(root).path.let { if (it.isEmpty()) "" else "$it/" }
+                val path = origin?.let { if (it.isEmpty()) "" else if (it.endsWith("/")) it else "$it/" }
+                    ?: runCatching { parent.relativeTo(root).path }.getOrDefault("")
+                        .let { if (it.isEmpty()) "" else "$it/" }
                 return Details(
                     // Hidden by its own dot, or by its folder; a visible file gets a dot.
                     hiddenName = if (visible) ".${file.name}" else file.name,
@@ -437,6 +525,7 @@ object Vault {
                     height = item.height,
                     durationMs = item.durationMs,
                     size = file.length(),
+                    folder = folder,
                 )
             }
         }

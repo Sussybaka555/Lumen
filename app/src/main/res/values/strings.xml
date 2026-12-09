@@ -4,7 +4,7 @@
   Weblate; keep placeholders (%1$s, %2$d) and plural forms as they are.
 -->
 <resources>
-    <string name="app_name" translatable="false">Lumen</string>
+    <string name="app_name" translatable="false">Lumen Alt</string>
 
     <!-- ===== Words used across many screens ===== -->
     <string name="common_cancel">Cancel</string>
@@ -191,12 +191,12 @@
         <item quantity="other">All %1$d items in them will be encrypted into Lumen\'s vault: no other app can see them. They\'ll be in Collections → Hidden.</item>
     </plurals>
     <plurals name="main_hide_folder_message">
-        <item quantity="one">All %1$d items in it will be hidden from Lumen\'s library and from apps that use Android\'s media index, like Google Photos. File managers, and galleries that look at storage directly, can still see them. They\'ll be in Collections → Hidden.</item>
-        <item quantity="other">All %1$d items in it will be hidden from Lumen\'s library and from apps that use Android\'s media index, like Google Photos. File managers, and galleries that look at storage directly, can still see them. They\'ll be in Collections → Hidden.</item>
+        <item quantity="one">All %1$d items in it will be moved into Lumen\'s own hidden folder on your storage: they leave your library and every gallery app, and hiding that folder elsewhere can\'t reach them. They\'ll be in Collections → Hidden.</item>
+        <item quantity="other">All %1$d items in it will be moved into Lumen\'s own hidden folder on your storage: they leave your library and every gallery app, and hiding that folder elsewhere can\'t reach them. They\'ll be in Collections → Hidden.</item>
     </plurals>
     <plurals name="main_hide_folders_message">
-        <item quantity="one">All %1$d items in them will be hidden from Lumen\'s library and from apps that use Android\'s media index, like Google Photos. File managers, and galleries that look at storage directly, can still see them. They\'ll be in Collections → Hidden.</item>
-        <item quantity="other">All %1$d items in them will be hidden from Lumen\'s library and from apps that use Android\'s media index, like Google Photos. File managers, and galleries that look at storage directly, can still see them. They\'ll be in Collections → Hidden.</item>
+        <item quantity="one">All %1$d items in them will be moved into Lumen\'s own hidden folder on your storage: they leave your library and every gallery app, and hiding those folders elsewhere can\'t reach them. They\'ll be in Collections → Hidden.</item>
+        <item quantity="other">All %1$d items in them will be moved into Lumen\'s own hidden folder on your storage: they leave your library and every gallery app, and hiding those folders elsewhere can\'t reach them. They\'ll be in Collections → Hidden.</item>
     </plurals>
 
     <!-- Main scaffold: Encrypt Hidden -->
@@ -209,8 +209,8 @@
         <item quantity="other">Encrypted %1$d hidden items</item>
     </plurals>
     <plurals name="main_decrypted_items">
-        <item quantity="one">Decrypted %1$d items; they\'re hidden the usual way again</item>
-        <item quantity="other">Decrypted %1$d items; they\'re hidden the usual way again</item>
+        <item quantity="one">Decrypted %1$d items; they\'re back in Hidden, still out of everyone else\'s reach</item>
+        <item quantity="other">Decrypted %1$d items; they\'re back in Hidden, still out of everyone else\'s reach</item>
     </plurals>
 
     <!-- Main scaffold: deleting from Hidden, excluding folders -->
@@ -259,11 +259,26 @@
     <string name="main_encrypt_hidden_message_all">Everything in Hidden moves into an encrypted vault that no other app or file manager can read (excluded folders stay as they are). It stays on your storage, so it survives uninstalling Lumen; your Lumen lock opens it again.\n\nIf you uninstall Lumen and forget your lock, these files can\'t be recovered by anyone. A password is safer than a short PIN.</string>
     <string name="main_encrypt">Encrypt</string>
     <string name="main_decrypt_hidden_title">Stop encrypting Hidden?</string>
-    <string name="main_decrypt_hidden_message">Everything in the vault is decrypted back to where it was, hidden the usual way: out of your library, but visible to file managers and some galleries.</string>
+    <string name="main_decrypt_hidden_message">Everything in the encrypted vault comes out of it, but stays in Lumen\'s own hidden folder on your storage: other apps don\'t see it in your library or in galleries, and hiding your folders elsewhere can\'t reach it.</string>
     <string name="main_decrypt">Decrypt</string>
     <string name="main_import_settings_title">Import settings?</string>
     <string name="main_import_settings_message">Your current settings, album arrangement and exclusions are replaced by the backup\'s. Favorites in it are added to yours.</string>
     <string name="main_import">Import</string>
+
+    <!-- Main scaffold: the folders inside Hidden -->
+    <string name="main_hide_to_folder">Hide to Folder…</string>
+    <string name="main_hidden_move_to_folder">Move to Folder…</string>
+    <string name="main_hidden_new_folder">New Folder</string>
+    <string name="main_hidden_rename_folder">Rename Folder</string>
+    <string name="main_hidden_delete_folder">Delete Folder</string>
+    <string name="main_hidden_folder_created">Folder “%1$s” created</string>
+    <string name="main_hidden_folder_renamed">Folder renamed</string>
+    <string name="main_hidden_folder_rename_failed">Couldn\'t rename the folder</string>
+    <string name="main_hidden_folder_deleted">Folder deleted</string>
+    <string name="main_hidden_folder_not_empty">That folder still has photos in it; move them out first</string>
+    <string name="main_hidden_folder_exists">There\'s already a folder with that name</string>
+    <string name="main_hidden_moved_to_folder">Moved to “%1$s”</string>
+    <string name="main_hidden_moved_n_of">Moved %1$d of %2$d</string>
 
     <!-- Main scaffold: pages and top buttons -->
     <string name="main_hidden">Hidden</string>

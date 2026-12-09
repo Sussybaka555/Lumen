@@ -35,6 +35,7 @@ import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaFiles
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.PhotoReminders
+import com.subhashh.lumen.data.vault.VaultFolders
 import com.subhashh.lumen.ui.components.Confirmation
 import com.subhashh.lumen.ui.components.GlassMenu
 import com.subhashh.lumen.ui.components.GlassTextButton
@@ -77,6 +78,8 @@ internal fun BoxScope.MainSelectionBars(
     shareHidden: (List<MediaItem>) -> Unit,
     deleteHidden: (List<MediaItem>) -> Unit,
     confirmDelete: (List<MediaItem>, Boolean, () -> Unit) -> Unit,
+    /** Deletes an empty folder inside Hidden. */
+    deleteFolder: (String) -> Unit,
 ) {
     with(s) {
         AnimatedVisibility(
@@ -202,12 +205,39 @@ internal fun BoxScope.MainSelectionBars(
             open = selectionMenuOpen && selecting && !viewerOpen,
             onDismiss = { selectionMenuOpen = false },
             sections = if (CollectionKeys.isHidden(selectionScope)) {
-                // Hidden files can't be moved around like library ones; they can be left out of Hidden.
                 val many = if (albumSelection != null) albumSelection.orEmpty().size > 1
                 else selectedItems.map { it.relativePath }.distinct().size > 1
-                listOf(
-                    listOf(MenuItem(stringResource(if (many) R.string.main_exclude_folders else R.string.main_exclude_folder)) { excludeFromHidden(selectedItems) }),
-                )
+                // The vault folder a card on Hidden's page stands for, by its id.
+                val vaultFolder = { id: Long ->
+                    if (id == VaultFolders.bucketId("")) "" else hiddenFolders.find { VaultFolders.bucketId(it) == id }
+                }
+                if (albumSelection != null) {
+                    // A folder of the vault is selected: it can be renamed or deleted.
+                    val folder = albumSelection?.mapNotNull { CollectionKeys.hiddenFolderId(it) }?.singleOrNull()?.let(vaultFolder)
+                    listOf(
+                        listOfNotNull(
+                            folder?.takeIf { it.isNotEmpty() }?.let { picked ->
+                                MenuItem(stringResource(R.string.main_hidden_rename_folder)) {
+                                    hiddenFolderNameRequest = HiddenFolderNameRequest(folder = picked)
+                                }
+                            },
+                            folder?.takeIf { it.isNotEmpty() }?.let { picked ->
+                                MenuItem(stringResource(R.string.main_hidden_delete_folder)) { deleteFolder(picked) }
+                            },
+                        ),
+                        listOf(MenuItem(stringResource(if (many) R.string.main_exclude_folders else R.string.main_exclude_folder)) { excludeFromHidden(selectedItems) }),
+                    )
+                } else {
+                    // Photos inside Hidden: they can be moved to another folder of the vault.
+                    // A folder made from here goes inside the folder these photos are in.
+                    val current = selectionScope?.let { CollectionKeys.hiddenFolderId(it) }?.let(vaultFolder) ?: ""
+                    listOf(
+                        listOf(MenuItem(stringResource(R.string.main_hidden_move_to_folder)) {
+                            hiddenFolderRequest = HiddenFolderRequest(HiddenFolderRequest.Mode.Move, selectedItems, current)
+                        }),
+                        listOf(MenuItem(stringResource(if (many) R.string.main_exclude_folders else R.string.main_exclude_folder)) { excludeFromHidden(selectedItems) }),
+                    )
+                }
             } else if (albumSelection != null) {
                 // Whole albums: arrange them, move or copy their contents, or hide / exclude the folders.
                 val chosen = folders.filter { it.key in albumSelection.orEmpty() }
@@ -273,7 +303,7 @@ internal fun BoxScope.MainSelectionBars(
                         resizeRequest = selectedItems.filterNot { it.isVideo }
                     } else null,
                 ),
-                listOf(MenuItem(stringResource(R.string.common_hide)) { hide(selectedItems) }),
+                listOf(MenuItem(stringResource(if (hiddenFolders.isNotEmpty()) R.string.main_hide_to_folder else R.string.common_hide)) { hide(selectedItems) }),
                 listOfNotNull(
                     MenuItem(stringResource(R.string.main_slideshow)) {
                         val key = selectableKey ?: return@MenuItem

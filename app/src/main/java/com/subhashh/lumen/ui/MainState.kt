@@ -155,6 +155,12 @@ internal class MainState(
     var pasteRequest by mutableStateOf<List<MediaItem>?>(null)
     /** Album name prompt: renaming [album], or making a new one when null. */
     var albumNameRequest by mutableStateOf<AlbumNameRequest?>(null)
+    /** Choosing a folder inside Hidden: hiding photos into one, or moving hidden ones into one. */
+    var hiddenFolderRequest by mutableStateOf<HiddenFolderRequest?>(null)
+    /** Naming a folder inside Hidden: a new one, or renaming the one that's open. */
+    var hiddenFolderNameRequest by mutableStateOf<HiddenFolderNameRequest?>(null)
+    /** The folders inside Hidden (the private vault), by their path in it ("Trip 2024/"). */
+    var hiddenFolders by mutableStateOf<List<String>>(emptyList())
     /** Sections opened with See All; closed again for each new search. */
     var searchExpanded by mutableStateOf(emptySet<String>())
     /** What "Add Name" from Search fills in: the search, as a name. */

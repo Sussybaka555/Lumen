@@ -411,6 +411,8 @@ internal fun BoxScope.MainPages(
                     onSelectionChange = { if (pick == null) albumSelection = it },
                     contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
                     onOpen = { openCollection = it },
+                    // A folder of one's own, to put photos in.
+                    onNewFolder = { hiddenFolderNameRequest = HiddenFolderNameRequest(folder = null, parent = "") },
                 )
                 else -> {
                     // Collections and People keep one place here, under an album or person

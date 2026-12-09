@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.subhashh.lumen.data.Exclusions
 import com.subhashh.lumen.data.HiddenIndex
 import com.subhashh.lumen.data.vault.Vault
+import com.subhashh.lumen.data.vault.VaultPlain
 import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.LumenPrefs
 import com.subhashh.lumen.data.MediaItem
@@ -123,13 +124,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val _vault = MutableStateFlow<List<MediaItem>?>(emptyList())
 
     /**
-     * Hidden photos and videos, Fossify-style and encrypted together, minus excluded folders.
-     * Null until first loaded (only once Hidden opens).
+     * What's in the plain (unencrypted) half of the private vault: the photos Lumen moved into
+     * `.LumenVault` because the user hid them. Empty while Hidden is locked.
      */
-    val hidden: StateFlow<List<MediaItem>?> = combine(_hiddenAll, _vault, _excluded) { all, vault, excluded ->
+    private val _plain = MutableStateFlow<List<MediaItem>>(emptyList())
+
+    /**
+     * Hidden photos and videos, Fossify-style, plain vault and encrypted vault together, minus
+     * excluded folders. Null until first loaded (only once Hidden opens).
+     */
+    val hidden: StateFlow<List<MediaItem>?> = combine(_hiddenAll, _vault, _plain, _excluded) { all, vault, plain, excluded ->
         if (vault == null) return@combine null
         all?.let { list ->
-            val both = if (vault.isEmpty()) list else (list + vault).sortedWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
+            val together = list + vault + plain
+            val both = if (together.size == list.size) list else together.sortedWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
             if (excluded.isEmpty) both else both.filterNot { excluded.covers(it) }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -142,6 +150,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     /** Hidden locked: drop the vault's items along with its key. */
     fun clearVault() {
         _vault.value = emptyList()
+        _plain.value = emptyList()
     }
 
     private var hiddenScan: kotlinx.coroutines.Job? = null
@@ -181,6 +190,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             val sized = HiddenMedia.withSizes(found)
             if (sized != _hiddenAll.value) _hiddenAll.value = sized
             HiddenIndex.save(app, sized)
+            // The plain vault: the photos Lumen moved into `.LumenVault` when they were hidden.
+            val plain = HiddenMedia.withSizes(VaultPlain.list())
+            if (plain != _plain.value) _plain.value = plain
         }
     }
 

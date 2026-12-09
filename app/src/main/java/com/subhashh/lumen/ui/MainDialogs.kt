@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -20,11 +21,14 @@ import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaFiles
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.vault.Vault
+import com.subhashh.lumen.data.vault.VaultFolders
+import com.subhashh.lumen.data.vault.VaultPlain
 import com.subhashh.lumen.ui.albums.AlbumPicker
 import com.subhashh.lumen.ui.albums.AlbumTarget
 import com.subhashh.lumen.ui.components.ConfirmDialog
 import com.subhashh.lumen.ui.components.Confirmation
 import com.subhashh.lumen.ui.components.RenameDialog
+import com.subhashh.lumen.ui.hidden.HiddenFolderPicker
 import com.subhashh.lumen.ui.hidden.HiddenLockScreen
 import com.subhashh.lumen.ui.hidden.LockFlow
 import com.subhashh.lumen.ui.hidden.VaultProgressScreen
@@ -65,8 +69,44 @@ internal fun BoxScope.MainDialogs(
     resetLock: () -> Unit,
     runEncryption: (Boolean, String?) -> Unit,
     showHidden: () -> Unit,
+    /** The items in Hidden, for the folder picker's counts. */
+    hidden: List<MediaItem>?,
+    /** Hides photos into the private vault, into a folder ("" is its root). */
+    hideInto: (List<MediaItem>, String) -> Unit,
+    /** Moves hidden photos and videos into a folder. */
+    moveToFolder: (List<MediaItem>, String) -> Unit,
+    /** A new folder inside Hidden, in a parent ("" is the vault's root). */
+    createFolder: (String, String) -> Unit,
+    /** Renames a folder inside Hidden. */
+    renameFolder: (String, String) -> Unit,
 ) {
     with(s) {
+        // The folders inside Hidden, and how many items each holds (the root is "").
+        val vaultItems = remember(hidden) {
+            hidden.orEmpty().filter { Vault.isVault(it) || VaultPlain.isPlain(it) }
+        }
+        val vaultCounts = remember(vaultItems) { vaultItems.groupingBy { it.relativePath }.eachCount() }
+        HiddenFolderPicker(
+            open = hiddenFolderRequest != null,
+            title = stringResource(
+                if (hiddenFolderRequest?.mode == HiddenFolderRequest.Mode.Move) R.string.main_hidden_move_to_folder
+                else R.string.main_hide_to_folder,
+            ),
+            folders = hiddenFolders,
+            counts = vaultCounts,
+            onPick = { folder ->
+                val request = hiddenFolderRequest
+                hiddenFolderRequest = null
+                request?.let {
+                    if (it.mode == HiddenFolderRequest.Mode.Move) moveToFolder(it.items, folder)
+                    else hideInto(it.items, folder)
+                }
+            },
+            onNewFolder = {
+                hiddenFolderNameRequest = HiddenFolderNameRequest(folder = null, parent = hiddenFolderRequest?.parent ?: "")
+            },
+            onDismiss = { hiddenFolderRequest = null },
+        )
         AlbumPicker(
             open = albumRequest != null,
             title = stringResource(if (albumRequest?.move == true) R.string.main_move_to_album else R.string.main_copy_to_album),
@@ -338,6 +378,23 @@ internal fun BoxScope.MainDialogs(
                 }
             },
             onDismiss = { albumNameRequest = null },
+        )
+
+        RenameDialog(
+            currentName = hiddenFolderNameRequest?.let { if (it.folder == null) "" else VaultFolders.leaf(it.folder) },
+            title = stringResource(
+                if (hiddenFolderNameRequest?.folder == null) R.string.main_hidden_new_folder
+                else R.string.main_hidden_rename_folder,
+            ),
+            confirm = stringResource(if (hiddenFolderNameRequest?.folder == null) R.string.main_create else R.string.common_rename),
+            keepExtension = false,
+            onRename = { name ->
+                val request = hiddenFolderNameRequest
+                hiddenFolderNameRequest = null
+                if (request?.folder == null) createFolder(name, request?.parent ?: "")
+                else request.folder?.let { renameFolder(it, name) }
+            },
+            onDismiss = { hiddenFolderNameRequest = null },
         )
 
         wallpaperItem?.let { item ->

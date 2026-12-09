@@ -60,7 +60,7 @@ import com.subhashh.lumen.ui.components.GlassMenu
 import com.subhashh.lumen.ui.components.GlassTabBar
 import com.subhashh.lumen.ui.components.LumenTab
 import com.subhashh.lumen.ui.hidden.HiddenFolder
-import com.subhashh.lumen.ui.hidden.hiddenFolders
+import com.subhashh.lumen.ui.hidden.hiddenFolders as hiddenGroups
 import com.subhashh.lumen.ui.library.GridSections
 import com.subhashh.lumen.ui.library.LibraryViewModel
 import com.subhashh.lumen.ui.library.SectionMode
@@ -116,9 +116,12 @@ private fun MainState.Scaffold(
     val excluded by viewModel.excluded.collectAsState()
     val hidden by viewModel.hidden.collectAsState()
     val hiddenAll by viewModel.hiddenAll.collectAsState()
+    // The folders inside Hidden (the private vault), for its page and the folder picker.
+    val vaultFolders = hiddenFolders
+    LaunchedEffect(Unit) { hiddenFolders = com.subhashh.lumen.data.vault.VaultFolders.folders(appContext) }
     // Folder grouping stats each folder for .nomedia, so it runs off the main thread.
-    val hiddenFolderList by produceState<List<HiddenFolder>?>(null, hidden) {
-        value = hidden?.let { withContext(Dispatchers.IO) { hiddenFolders(it) } }
+    val hiddenFolderList by produceState<List<HiddenFolder>?>(null, hidden, vaultFolders) {
+        value = hidden?.let { withContext(Dispatchers.IO) { hiddenGroups(it, vaultFolders) } }
     }
     val trash by viewModel.trash.collectAsState()
     // Out of onboarding: always the Library's root, whatever was open before it restarted (Show
@@ -828,11 +831,11 @@ private fun MainState.Scaffold(
                 .padding(top = 64.dp, end = 16.dp),
         )
 
-        MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete)
+        MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, hiddenActions.deleteFolder)
 
         MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete)
 
-        MainDialogs(this@Scaffold, pick, library, folders, allPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden)
+        MainDialogs(this@Scaffold, pick, library, folders, allPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden, hidden, hiddenActions.hideInto, hiddenActions.moveToFolder, hiddenActions.createFolder, hiddenActions.renameFolder)
 
         PhotoTransitionOverlay(transition)
         entrance?.let { exit ->

@@ -57,9 +57,13 @@ object HiddenMedia {
         if (!available()) return@withContext emptyList()
         val root = Environment.getExternalStorageDirectory()
         val skip = File(root, "Android").absolutePath
+        // The isolated vault is a dot-folder full of photos, so it would otherwise be found and
+        // listed as hidden media. It has its own screen; here it must not exist at all.
+        val vault = vault().absolutePath
         val hits = runCatching {
             val process = ProcessBuilder(
-                "find", root.absolutePath, "-path", skip, "-prune", "-o",
+                "find", root.absolutePath,
+                "(", "-path", skip, "-o", "-path", vault, ")", "-prune", "-o",
                 "(", "-name", ".*", "-o", "-name", NoMedia, ")", "-print",
             ).redirectErrorStream(false).start()
             process.inputStream.bufferedReader().readLines().also { process.waitFor() }
@@ -67,6 +71,7 @@ object HiddenMedia {
 
         val found = LinkedHashMap<String, MediaItem>()
         fun add(file: File) {
+            if (inVault(file)) return
             if (isSystemFile(file.name)) return
             val type = Types[file.extension.lowercase()] ?: return
             found.putIfAbsent(file.absolutePath, item(file, type, file.lastModified()))
@@ -76,12 +81,13 @@ object HiddenMedia {
             .any { it.name.lowercase() in JunkFolders }
         // Everything below a hidden folder is hidden too (Android treats .nomedia as recursive).
         fun addTree(dir: File) {
-            if (isJunk(dir)) return
+            if (isJunk(dir) || inVault(dir)) return
             dir.listFiles()?.forEach { if (it.isDirectory) addTree(it) else add(it) }
         }
 
         for (line in hits) {
             val file = File(line)
+            if (inVault(file)) continue
             when {
                 file.name == NoMedia -> file.parentFile?.let(::addTree)
                 file.isDirectory -> addTree(file)
@@ -137,6 +143,19 @@ object HiddenMedia {
         } finally {
             retriever.release()
         }
+    }
+
+    /**
+     * Lumen's own private vault on shared storage (`.LumenVault`). Its photos are Lumen's Hidden
+     * and nothing else's: the scan below must never find them, or they'd be listed twice.
+     */
+    private fun vault(): File = File(Environment.getExternalStorageDirectory(), ".LumenVault")
+
+    /** True when [file] is the vault folder itself or something inside it. */
+    private fun inVault(file: File): Boolean {
+        val root = vault().absolutePath
+        val path = file.absolutePath
+        return path == root || path.startsWith("$root/")
     }
 
     /** True when the whole folder is hidden (.nomedia or a dot-name here or above), not just some files in it. */

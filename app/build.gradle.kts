@@ -14,10 +14,13 @@ val lab: File = rootProject.file("../lumen-lab")
 val hasLab = lab.resolve("src/java").isDirectory && !providers.gradleProperty("noLab").isPresent
 
 /**
- * The release key stays outside the repository. Release builds are signed only when its password
- * is given, e.g. LUMEN_KEY_PASSWORD from the macOS Keychain; otherwise they come out unsigned.
+ * The release key stays outside the repository. With LUMEN_KEY_PASSWORD (from the macOS Keychain,
+ * or a GitHub Actions secret) release builds are signed with it; without it they use the default
+ * debug key, so a release APK built on GitHub still installs.
  */
 val releaseKeyPassword: String? = providers.environmentVariable("LUMEN_KEY_PASSWORD").orNull
+    // An unset GitHub secret arrives as an empty variable, not as no variable.
+    ?.takeIf { it.isNotBlank() }
 val releaseKeyStore: File = providers.environmentVariable("LUMEN_KEYSTORE").orNull?.let(::File)
     ?: File(System.getProperty("user.home"), ".lumen-signing/lumen-release.jks")
 
@@ -64,7 +67,8 @@ android {
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        applicationId = "com.subhashh.lumen"
+        // ".alt": the fork installs side by side with the official app (and with its updates).
+        applicationId = "com.subhashh.lumen.alt"
         // Android 11: All files access (hidden folders) and MediaStore trash.
         minSdk = 30
         targetSdk = 37
@@ -113,7 +117,9 @@ android {
 
     buildTypes {
         release {
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // The release key when its password is given, otherwise the default debug key, so a
+            // release APK built on GitHub without the signing secrets still installs.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
