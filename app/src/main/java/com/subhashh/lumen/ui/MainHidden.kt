@@ -249,26 +249,40 @@ internal fun MainState.hiddenActions(
                 scope.launch {
                     // The folder's own files move into the vault: where each came from is kept,
                     // so Unhide puts every one of them back where it was.
-                    val files = withContext(Dispatchers.IO) {
-                        folders.flatMap { folder ->
-                            folder.listFiles()?.filter { it.isFile && HiddenMedia.typeOf(it) != null }.orEmpty()
+                    val perFolder = withContext(Dispatchers.IO) {
+                        folders.map { folder ->
+                            folder to folder.listFiles()?.filter { it.isFile && HiddenMedia.typeOf(it) != null }.orEmpty()
                         }
                     }
+                    val total = perFolder.sumOf { it.second.size }
+                    val encrypted = encrypt && Vault.open(appContext)
                     var n = 0
-                    if (encrypt && Vault.open(appContext)) {
-                        val vaultItems = files.mapNotNull { file ->
-                            val type = HiddenMedia.typeOf(file) ?: return@mapNotNull null
-                            HiddenMedia.item(file, type, file.lastModified())
+                    var failed = 0
+                    for (entry in perFolder) {
+                        val files = entry.second
+                        var all = true
+                        if (encrypted) {
+                            val vaultItems = files.mapNotNull { file ->
+                                val type = HiddenMedia.typeOf(file) ?: return@mapNotNull null
+                                HiddenMedia.item(file, type, file.lastModified())
+                            }
+                            val moved = VaultMigration.hideIntoVault(context, vaultItems, "") { it.uri.path }
+                            n += moved
+                            if (moved != vaultItems.size) all = false
+                        } else {
+                            for (file in files) {
+                                if (VaultPlain.add(context, file, "") != null) n++ else all = false
+                            }
                         }
-                        n = VaultMigration.hideIntoVault(context, vaultItems, "") { it.uri.path }
-                        if (!hiddenUnlocked) Vault.close()
-                    } else {
-                        for (file in files) if (VaultPlain.add(context, file, "") != null) n++
+                        // A folder that didn't make it whole is a folder that isn't hidden.
+                        if (!all) failed++
                     }
+                    if (encrypted && !hiddenUnlocked) Vault.close()
                     afterHiddenChange(
                         when {
-                            n != files.size -> context.getString(R.string.main_hid_n_of, n, files.size)
-                            encrypt -> context.getString(R.string.main_hidden_and_encrypted)
+                            failed > 0 -> context.getString(R.string.main_hide_some_folders_failed)
+                            n != total -> context.getString(R.string.main_hid_n_of, n, total)
+                            encrypted -> context.getString(R.string.main_hidden_and_encrypted)
                             else -> context.getString(R.string.main_hidden_find)
                         },
                     )

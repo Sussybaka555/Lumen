@@ -72,7 +72,9 @@ class RestoreRulesTest {
     fun everyItemIsDecidedOneWayOrTheOther() {
         // A new item added to the enum must be classed deliberately: here as either keyed by photo
         // (needs the list) or not. This fails until the test is updated with it.
-        val keyed = setOf(Item.Captions, Item.People, Item.SearchIndex, Item.TextIndex)
+        // Edits are keyed by photo too: LumenBackup.needsMediaList asks for the library's list
+        // when they're in the backup, so each photo's kept original can be matched to it.
+        val keyed = setOf(Item.Captions, Item.People, Item.SearchIndex, Item.TextIndex, Item.Edits)
         val notKeyed = setOf(Item.Settings, Item.Photos, Item.Hidden)
         assertTrue("an item that's neither: ${Item.entries.toSet() - keyed - notKeyed}", Item.entries.toSet() == keyed + notKeyed)
     }

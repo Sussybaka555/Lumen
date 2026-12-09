@@ -78,7 +78,9 @@ android {
             externalNativeBuild {
                 cmake {
                     // The ABIs Lumen ships; elsewhere RAW falls back to Android's own decoder.
-                    abiFilters += listOf("arm64-v8a", "x86_64")
+                    // arm64 only: the x86_64 native build (LibRaw and rclone) doubles the build
+                    // time for an emulator few use, and this fork ships to phones.
+                    abiFilters += listOf("arm64-v8a")
                     arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_PLATFORM=android-30")
                 }
             }
@@ -99,12 +101,13 @@ android {
     // Release APKs per processor. Only for release tasks, so debug and profile builds stay a
     // single APK. No 32-bit ARM APK, and so no universal one either: the only 32-bit Android 11+
     // phones are low-memory ones well below what Lumen is built for (see DeviceClass), 4% of
-    // downloads. x86_64 stays for Waydroid and Chromebooks.
+    // downloads. arm64 only here too: this fork ships to phones, and the x86_64 split would mean
+    // building the native libraries (RAW, rclone) a second time for an emulator.
     splits {
         abi {
             isEnable = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
             reset()
-            include("arm64-v8a", "x86_64")
+            include("arm64-v8a")
             isUniversalApk = false
         }
     }
@@ -260,7 +263,9 @@ abstract class BuildRclone @Inject constructor(private val exec: ExecOperations)
             logger.warn("Lumen: building without rclone ($why); Backup will offer folders only.")
             return
         }
-        for ((abi, target) in mapOf("arm64-v8a" to ("arm64" to "aarch64-linux-android30"), "x86_64" to ("amd64" to "x86_64-linux-android30"))) {
+        // arm64 only: the x86_64 build of rclone is a second Go build for an ABI this fork
+        // doesn't ship (see the ABI splits above).
+        for ((abi, target) in mapOf("arm64-v8a" to ("arm64" to "aarch64-linux-android30"))) {
             exec.exec {
                 workingDir = source.get().asFile
                 environment("CGO_ENABLED", "1")

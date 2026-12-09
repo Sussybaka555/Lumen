@@ -73,7 +73,7 @@ jobs:
         run: |
           if [ -n "$LUMEN_KEYSTORE" ]; then rm -f "$LUMEN_KEYSTORE"; fi
           mkdir -p out
-          # ABI splits, as upstream ships them: arm64-v8a for phones, x86_64 for Waydroid/Chromebooks.
+          # One ABI split: arm64-v8a, for phones (see app/build.gradle.kts).
           cp app/build/outputs/apk/release/*.apk out/
           buildtools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           for f in out/*.apk; do
