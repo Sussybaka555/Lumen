@@ -179,6 +179,7 @@ internal object ShizukuShell {
                 )
             }
             .sortedWith(compareBy<BrowseEntry> { !it.isFolder }.thenBy { it.name.lowercase() })
+            .toList()
     }
 
     /**

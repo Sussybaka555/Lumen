@@ -939,6 +939,18 @@ private fun ColumnScope.PrivacyPage(
 @Composable
 private fun ColumnScope.PermissionsPage(status: PermissionStatus, highlight: String?) {
     val context = LocalContext.current
+    // Shizuku can be started or stopped while Lumen sits in the background, so re-read it.
+    var shizukuThere by remember { mutableStateOf(com.subhashh.lumen.data.ShizukuShell.present()) }
+    var shizukuOn by remember { mutableStateOf(com.subhashh.lumen.data.ShizukuShell.usable()) }
+    var shizukuBrowser by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        shizukuThere = com.subhashh.lumen.data.ShizukuShell.present()
+        shizukuOn = com.subhashh.lumen.data.ShizukuShell.usable()
+        onPauseOrDispose { }
+    }
+    val toast = { res: Int ->
+        android.widget.Toast.makeText(context, context.getString(res), android.widget.Toast.LENGTH_SHORT).show()
+    }
     Group(stringResource(R.string.settings_group_android_permissions), footer = stringResource(R.string.settings_permissions_footer)) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Anchor("media-management", highlight) {
@@ -975,18 +987,6 @@ private fun ColumnScope.PermissionsPage(status: PermissionStatus, highlight: Str
             )
         }
         Divider()
-        // Shizuku can be started or stopped while Lumen sits in the background, so re-read it.
-        var shizukuThere by remember { mutableStateOf(com.subhashh.lumen.data.ShizukuShell.present()) }
-        var shizukuOn by remember { mutableStateOf(com.subhashh.lumen.data.ShizukuShell.usable()) }
-        var shizukuBrowser by remember { mutableStateOf(false) }
-        LifecycleResumeEffect(Unit) {
-            shizukuThere = com.subhashh.lumen.data.ShizukuShell.present()
-            shizukuOn = com.subhashh.lumen.data.ShizukuShell.usable()
-            onPauseOrDispose { }
-        }
-        val toast = { res: Int ->
-            android.widget.Toast.makeText(context, context.getString(res), android.widget.Toast.LENGTH_SHORT).show()
-        }
         Anchor("shizuku", highlight) {
             SettingsRow(
                 title = stringResource(R.string.settings_shizuku),
