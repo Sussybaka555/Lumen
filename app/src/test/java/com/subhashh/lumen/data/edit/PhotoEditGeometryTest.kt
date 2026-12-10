@@ -217,9 +217,11 @@ class PhotoEditGeometryTest {
     @Test
     fun filtersLeaveGreyGreyExceptTheTintedOnes() {
         // Mono and Noir must not tint; a mid grey stays neutral (equal channels) through them.
+        // Filters are colour tables (Looks), not matrices, so they are read the way the app does.
         for (filter in listOf(PhotoFilter.Mono, PhotoFilter.Noir, PhotoFilter.Vivid, PhotoFilter.Fade)) {
-            val m = PhotoEdit(filter = filter).colorMatrix()!!
-            val out = FloatArray(3) { row -> m[row * 5] * 128 + m[row * 5 + 1] * 128 + m[row * 5 + 2] * 128 + m[row * 5 + 4] }
+            val table = Looks.table(filter)!!
+            val out = FloatArray(3)
+            Looks.sample(table, 0.5f, 0.5f, 0.5f, out)
             assertEquals("$filter", out[0], out[1], 0.01f)
             assertEquals("$filter", out[1], out[2], 0.01f)
         }

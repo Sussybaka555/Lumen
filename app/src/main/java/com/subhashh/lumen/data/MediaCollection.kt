@@ -173,12 +173,16 @@ object MediaCollections {
             MediaCollection(key, context.getString(title), items.lastOrNull(), items.size)
         } + listOf(
             // Copies are counted without reading a byte: photos of the same size are the only
-            // ones a copy can be, and the count says how many of them are spare.
+            // ones a copy can be, and the count says how many of them are spare. A size of 0
+            // means unknown, so those are left out rather than counted as copies of each other.
             MediaCollection(
                 key = CollectionKeys.Duplicates,
                 title = context.getString(R.string.dup_title),
                 cover = null,
-                count = library.filter { !it.isVideo }.groupBy { it.size }.values.sumOf { it.size - 1 },
+                count = library.filter { !it.isVideo && it.size > 0 }
+                    .groupBy { it.size }
+                    .values
+                    .sumOf { it.size - 1 },
             ),
             MediaCollection(
                 key = CollectionKeys.ScreenshotClean,

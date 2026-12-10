@@ -131,10 +131,6 @@ class PhotoEditTest {
         assertNull(CropShape.Free.aspect(4000f, 3000f))
     }
 
-    private fun apply(matrix: FloatArray, r: Float, g: Float, b: Float) = FloatArray(3) { row ->
-        matrix[row * 5] * r + matrix[row * 5 + 1] * g + matrix[row * 5 + 2] * b + matrix[row * 5 + 4]
-    }
-
     /** An sRGB colour (0–255) through [edit]'s per-pixel steps ([EditColor]), back as 0–255. */
     private fun pixel(edit: PhotoEdit, r: Float, g: Float, b: Float): FloatArray =
         EditColor.pixel(EditColor.params(edit), EditColor.toLinear(r / 255f), EditColor.toLinear(g / 255f), EditColor.toLinear(b / 255f))
@@ -158,7 +154,10 @@ class PhotoEditTest {
 
     @Test
     fun monoRemovesAllColour() {
-        val out = apply(PhotoEdit(filter = PhotoFilter.Mono).colorMatrix()!!, 200f, 40f, 90f)
+        // Mono is a colour table (Looks), not a matrix: it is read the way the app does.
+        val table = Looks.table(PhotoFilter.Mono)!!
+        val out = FloatArray(3)
+        Looks.sample(table, 200f / 255f, 40f / 255f, 90f / 255f, out)
         assertEquals(out[0], out[1], 0.01f)
         assertEquals(out[1], out[2], 0.01f)
     }

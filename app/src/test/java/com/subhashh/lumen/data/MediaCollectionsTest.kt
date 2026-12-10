@@ -262,7 +262,15 @@ class MediaCollectionsTest {
         val trash = listOf(media(50), media(51))
         val utilities = MediaCollections.utilities(context, library, trash)
         assertEquals(
-            listOf(CollectionKeys.Favorites, CollectionKeys.Videos, CollectionKeys.Screenshots, CollectionKeys.RecentlyDeleted, CollectionKeys.Hidden),
+            listOf(
+                CollectionKeys.Favorites,
+                CollectionKeys.Videos,
+                CollectionKeys.Screenshots,
+                CollectionKeys.RecentlyDeleted,
+                CollectionKeys.Duplicates,
+                CollectionKeys.ScreenshotClean,
+                CollectionKeys.Hidden,
+            ),
             utilities.map { it.key },
         )
         val byKey = utilities.associateBy { it.key }
@@ -271,6 +279,10 @@ class MediaCollectionsTest {
         assertEquals(3, byKey.getValue(CollectionKeys.Screenshots).count)
         assertEquals(6L, byKey.getValue(CollectionKeys.Screenshots).cover?.id)
         assertEquals(51L, byKey.getValue(CollectionKeys.RecentlyDeleted).cover?.id)
+        // Every test photo has an unknown size, so none of them can be called a copy.
+        assertEquals(0, byKey.getValue(CollectionKeys.Duplicates).count)
+        assertEquals(3, byKey.getValue(CollectionKeys.ScreenshotClean).count)
+        assertEquals(6L, byKey.getValue(CollectionKeys.ScreenshotClean).cover?.id)
         assertEquals(MediaCollections.LockedCount, byKey.getValue(CollectionKeys.Hidden).count)
         assertNull("Hidden never shows a cover while locked", byKey.getValue(CollectionKeys.Hidden).cover)
         assertTrue(utilities.all { it.title.isNotBlank() })
@@ -281,6 +293,6 @@ class MediaCollectionsTest {
         val context = RuntimeEnvironment.getApplication()
         val utilities = MediaCollections.utilities(context, emptyList(), emptyList())
         assertTrue(utilities.all { it.cover == null })
-        assertEquals(listOf(0, 0, 0, 0, MediaCollections.LockedCount), utilities.map { it.count })
+        assertEquals(listOf(0, 0, 0, 0, 0, 0, MediaCollections.LockedCount), utilities.map { it.count })
     }
 }
