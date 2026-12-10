@@ -29,6 +29,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.AlbumSettings
+import com.subhashh.lumen.data.AlbumStackStore
 import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.MediaActions
 import com.subhashh.lumen.data.MediaCollection
@@ -253,11 +254,30 @@ internal fun BoxScope.MainSelectionBars(
                     )
                 }
             } else if (albumSelection != null) {
-                // Whole albums: arrange them, move or copy their contents, or hide / exclude the folders.
+                // Whole albums: arrange them, move or copy their contents, or hide / exclude the
+                // folders. A stack has no album on disk behind it, so it only gets stack actions.
                 val chosen = folders.filter { it.key in albumSelection.orEmpty() }
-                listOf(
+                val stack = chosen.singleOrNull()?.let { CollectionKeys.stackId(it.key) }
+                    ?.let { id -> stacks.firstOrNull { it.id == id } }
+                val single = chosen.singleOrNull()
+                // An album already inside a stack: this takes it out again. Nothing is copied or
+                // moved on disk, so the album keeps every photo it had.
+                val bucketOf = CollectionKeys.folderId(single?.key)
+                val inStack = bucketOf?.let { id -> stacks.firstOrNull { id in it.bucketIds } }
+                if (stack != null) listOf(
+                    listOf(
+                        MenuItem(stringResource(R.string.main_stack_rename)) { stackNameRequest = stack },
+                        MenuItem(stringResource(R.string.main_stack_add)) {
+                            stackRequest = StackRequest(
+                                stack = stack,
+                                taken = stacks.filter { it.id != stack.id }.flatMapTo(HashSet()) { it.bucketIds },
+                            )
+                        },
+                    ),
+                    listOf(MenuItem(stringResource(R.string.main_stack_dissolve)) { dissolveRequest = stack }),
+                ) else listOfNotNull(
                     listOfNotNull(
-                        chosen.singleOrNull()?.let { album -> MenuItem(stringResource(R.string.main_rename_album_ellipsis)) { albumNameRequest = AlbumNameRequest(album) } },
+                        single?.let { album -> MenuItem(stringResource(R.string.main_rename_album_ellipsis)) { albumNameRequest = AlbumNameRequest(album) } },
                         if (chosen.isNotEmpty() && chosen.all { it.pinned }) {
                             MenuItem(stringResource(R.string.main_unpin)) {
                                 val paths = chosen.map { it.relativePath }.toSet()
@@ -278,6 +298,15 @@ internal fun BoxScope.MainSelectionBars(
                                 endSelection()
                             }
                         } else null,
+                        single?.let { album -> inStack?.let { owner ->
+                            MenuItem(stringResource(R.string.main_stack_remove)) {
+                                endSelection()
+                                scope.launch(Dispatchers.IO) {
+                                    AlbumStackStore.of(appContext).removeAlbum(owner.id, album.bucketId)
+                                    reloadStacks()
+                                }
+                            }
+                        } },
                     ),
                     listOf(
                         MenuItem(stringResource(R.string.main_move_to_album_ellipsis)) { albumRequest = AlbumRequest(move = true, items = selectedItems) },

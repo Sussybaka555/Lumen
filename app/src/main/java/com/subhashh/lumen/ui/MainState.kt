@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.subhashh.lumen.data.AlbumStack
+import com.subhashh.lumen.data.AlbumStackStore
 import com.subhashh.lumen.data.HiddenLockStore
 import com.subhashh.lumen.data.LibraryFilter
 import com.subhashh.lumen.data.LumenPrefs
@@ -27,6 +29,8 @@ import com.subhashh.lumen.ui.library.LibraryViewModel
 import com.subhashh.lumen.ui.library.ZoomLevel
 import com.subhashh.lumen.ui.people.MergeProposal
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Everything [MainScaffold] remembers: which tab, page and viewer are open, what is selected, which
@@ -155,6 +159,28 @@ internal class MainState(
     var pasteRequest by mutableStateOf<List<MediaItem>?>(null)
     /** Album name prompt: renaming [album], or making a new one when null. */
     var albumNameRequest by mutableStateOf<AlbumNameRequest?>(null)
+    /** Every album stack, as last read from its database; [reloadStacks] reads it again. */
+    var stacks by mutableStateOf(emptyList<AlbumStack>())
+        private set
+    /** Bumped after a stack is made, renamed, added to or dissolved: the list is read again. */
+    var stacksVersion by mutableIntStateOf(0)
+        private set
+    /** The stack whose name is being changed, or null. */
+    var stackNameRequest by mutableStateOf<AlbumStack?>(null)
+    /** Choosing albums for a stack: adding to the one at [stack], or a new one when it's null. */
+    var stackRequest by mutableStateOf<StackRequest?>(null)
+    /** The stack waiting for a yes before it's dissolved; null when nothing is asking. */
+    var dissolveRequest by mutableStateOf<AlbumStack?>(null)
+
+    /** Reads every stack again, off the main thread: the call blocks on SQLite. */
+    suspend fun loadStacks() {
+        stacks = withContext(Dispatchers.IO) { AlbumStackStore.of(appContext).all() }
+    }
+
+    /** Asks for the stacks to be read again: after a change. */
+    fun reloadStacks() {
+        stacksVersion++
+    }
     /** Choosing a folder inside Hidden: hiding photos into one, or moving hidden ones into one. */
     var hiddenFolderRequest by mutableStateOf<HiddenFolderRequest?>(null)
     /** Naming a folder inside Hidden: a new one, or renaming the one that's open. */

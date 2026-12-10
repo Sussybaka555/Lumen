@@ -293,7 +293,10 @@ internal fun BoxScope.MainTopControls(
                         updateAlbums { it.copy(sort = sort, reversed = current && !it.reversed) }
                     }
                 },
-                listOf(MenuItem(stringResource(R.string.main_new_album_ellipsis)) { albumNameRequest = AlbumNameRequest(album = null) }),
+                listOf(
+                    MenuItem(stringResource(R.string.main_new_album_ellipsis)) { albumNameRequest = AlbumNameRequest(album = null) },
+                    MenuItem(stringResource(R.string.main_stack_new)) { stackRequest = StackRequest() },
+                ),
             ),
             origin = TransformOrigin(1f, 0f),
             modifier = Modifier

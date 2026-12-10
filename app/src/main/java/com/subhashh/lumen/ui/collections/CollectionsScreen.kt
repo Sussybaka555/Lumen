@@ -400,6 +400,8 @@ private fun utilityColor(key: String): Color = when (key) {
     CollectionKeys.RecentlyDeleted -> Color(0xFF8E8E93)
     CollectionKeys.Hidden -> Color(0xFF5E5CE6)
     CollectionKeys.Documents -> Color(0xFFFF9F0A)
+    CollectionKeys.Duplicates -> Color(0xFFFF2D55)
+    CollectionKeys.ScreenshotClean -> Color(0xFF00C7BE)
     else -> Color(0xFF8E8E93)
 }
 
@@ -410,6 +412,8 @@ internal fun utilityIcon(key: String): ImageVector = when (key) {
     CollectionKeys.RecentlyDeleted -> LumenIcons.Delete
     CollectionKeys.Hidden -> LumenIcons.Lock
     CollectionKeys.Documents -> LumenIcons.Document
+    CollectionKeys.Duplicates -> LumenIcons.Collections
+    CollectionKeys.ScreenshotClean -> LumenIcons.SlideTransition
     else -> LumenIcons.Folder
 }
 
@@ -417,7 +421,13 @@ internal fun utilityIcon(key: String): ImageVector = when (key) {
 internal fun AlbumCard(
     collection: MediaCollection,
     onClick: () -> Unit,
-    subtitle: String = if (collection.count == 0) stringResource(R.string.main_album_empty) else collection.count.toString(),
+    subtitle: String = if (collection.stackAlbums > 0) {
+        stringResource(R.string.main_stack_albums, collection.stackAlbums)
+    } else if (collection.count == 0) {
+        stringResource(R.string.main_album_empty)
+    } else {
+        collection.count.toString()
+    },
     /** null when not selecting. */
     selected: Boolean? = null,
     /** On the square cover, e.g. for the open transition to find it. */
@@ -449,6 +459,22 @@ internal fun AlbumCard(
                     Cover(cover)
                 } else {
                     Icon(LumenIcons.Folder, contentDescription = null, tint = onBackground.copy(alpha = 0.3f))
+                }
+            }
+            if (collection.stackAlbums > 0) {
+                // Which cards are stacks: their photos come from several folders, nothing moved.
+                Row(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .clip(Lumen.shapes.button)
+                        .background(Color.Black.copy(alpha = 0.42f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(LumenIcons.Stack, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.main_stack_badge), color = Color.White, fontSize = 11.sp, fontWeight = Lumen.type.emphasis)
                 }
             }
             if (selected != null) SelectionMark(selected, Modifier.align(Alignment.BottomEnd).padding(8.dp))

@@ -27,6 +27,19 @@ object CollectionKeys {
     /** Every person found in photos (Collections → People → Open). */
     const val People = "people"
 
+    /** Exact copies and the same photo at other sizes (Collections → Utilities → Duplicates). */
+    const val Duplicates = "duplicates"
+
+    /** The swipe-through cleaner for screenshots (Collections → Utilities → Swipe Clean). */
+    const val ScreenshotClean = "shot-clean"
+
+    private const val StackPrefix = "stack:"
+
+    /** A virtual album stack: several device albums shown as one, files never moved. */
+    fun stack(id: Long) = "$StackPrefix$id"
+
+    fun stackId(key: String?): Long? = key?.takeIf { it.startsWith(StackPrefix) }?.removePrefix(StackPrefix)?.toLongOrNull()
+
     /** Lumen style: the kinds of paper Smart Search found (Utilities → Documents), each a card. */
     const val Documents = "documents"
 
@@ -54,6 +67,10 @@ object CollectionKeys {
     private const val FolderPrefix = "folder:"
 
     fun folder(bucketId: Long) = "$FolderPrefix$bucketId"
+
+    /** The folder an album key stands for; null for everything else. */
+    fun folderId(key: String?): Long? =
+        key?.takeIf { it.startsWith(FolderPrefix) }?.removePrefix(FolderPrefix)?.toLongOrNull()
 
     fun items(key: String, library: List<MediaItem>, trash: List<MediaItem>): List<MediaItem> = when {
         key == Library -> library
@@ -103,6 +120,10 @@ data class MediaCollection(
     val pinned: Boolean = false,
     /** The cover was chosen with Make Album Cover rather than being the newest item. */
     val customCover: Boolean = false,
+    /** Albums inside a virtual stack (0 for everything else): its subtitle. */
+    val stackAlbums: Int = 0,
+    /** The device folder this album is (0 for utilities, stacks and empty albums). */
+    val bucketId: Long = 0,
 )
 
 /** How the Albums section is ordered; pinned albums always come first. */
@@ -150,7 +171,23 @@ object MediaCollections {
         ).map { (key, title) ->
             val items = CollectionKeys.items(key, library, trash)
             MediaCollection(key, context.getString(title), items.lastOrNull(), items.size)
-        } + MediaCollection(CollectionKeys.Hidden, context.getString(R.string.data_hidden), cover = null, count = LockedCount)
+        } + listOf(
+            // Copies are counted without reading a byte: photos of the same size are the only
+            // ones a copy can be, and the count says how many of them are spare.
+            MediaCollection(
+                key = CollectionKeys.Duplicates,
+                title = context.getString(R.string.dup_title),
+                cover = null,
+                count = library.filter { !it.isVideo }.groupBy { it.size }.values.sumOf { it.size - 1 },
+            ),
+            MediaCollection(
+                key = CollectionKeys.ScreenshotClean,
+                title = context.getString(R.string.shot_swipe_clean),
+                cover = library.lastOrNull { it.isScreenshot },
+                count = library.count { it.isScreenshot },
+            ),
+            MediaCollection(CollectionKeys.Hidden, context.getString(R.string.data_hidden), cover = null, count = LockedCount),
+        )
 
     /** Count shown for Hidden, which stays unknown (and unshown) until unlocked. */
     const val LockedCount = -1
@@ -173,6 +210,7 @@ object MediaCollections {
                 latestAt = newest.takenAt,
                 pinned = path in settings.pinned,
                 customCover = chosen != null,
+                bucketId = bucketId,
             )
         }
         val paths = real.mapTo(HashSet()) { it.relativePath }
@@ -188,10 +226,44 @@ object MediaCollections {
                 pinned = path in settings.pinned,
             )
         }
+        return arrange(real + empty, settings)
+    }
+
+    /**
+     * [folders] plus one entry per virtual stack: the albums inside it shown as a single album,
+     * its photos gathered by folder and nothing moved on disk. Arranged with the rest, so a
+     * stack sorts like any album (by its newest photo) and dissolves out of the list when the
+     * albums inside it are gone.
+     */
+    fun withStacks(
+        folders: List<MediaCollection>,
+        stacks: List<AlbumStack>,
+        settings: AlbumSettings = AlbumSettings(),
+    ): List<MediaCollection> {
+        if (stacks.isEmpty()) return folders
+        val byKey = folders.associateBy { it.key }
+        val extra = stacks.mapNotNull { stack ->
+            val inside = stack.bucketIds.mapNotNull { byKey[CollectionKeys.folder(it)] }
+            if (inside.isEmpty()) return@mapNotNull null
+            MediaCollection(
+                key = CollectionKeys.stack(stack.id),
+                title = stack.title,
+                cover = inside.mapNotNull { it.cover }.maxByOrNull { it.latestAt },
+                count = inside.sumOf { it.count },
+                latestAt = inside.maxOfOrNull { it.latestAt } ?: 0L,
+                stackAlbums = inside.size,
+            )
+        }
+        if (extra.isEmpty()) return folders
+        return arrange(folders + extra, settings)
+    }
+
+    /** Pinned first (in pin order), then by [settings]'s sort. */
+    private fun arrange(albums: List<MediaCollection>, settings: AlbumSettings): List<MediaCollection> {
         val sorted = when (settings.sort) {
-            AlbumSort.Recent -> (real + empty).sortedByDescending { it.latestAt }
-            AlbumSort.Name -> (real + empty).sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-            AlbumSort.Count -> (real + empty).sortedByDescending { it.count }
+            AlbumSort.Recent -> albums.sortedByDescending { it.latestAt }
+            AlbumSort.Name -> albums.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+            AlbumSort.Count -> albums.sortedByDescending { it.count }
         }.let { if (settings.reversed) it.reversed() else it }
         val (pinned, rest) = sorted.partition { it.pinned }
         return pinned.sortedBy { settings.pinned.indexOf(it.relativePath) } + rest

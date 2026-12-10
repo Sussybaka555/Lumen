@@ -13,6 +13,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.subhashh.lumen.R
+import com.subhashh.lumen.data.AlbumStack
 import com.subhashh.lumen.data.FileResult
 import com.subhashh.lumen.data.ImageExport
 import com.subhashh.lumen.data.MediaCollection
@@ -69,6 +70,15 @@ internal data class HiddenFolderRequest(
 
 /** Naming a folder inside Hidden: a brand-new one in [parent], or renaming [folder]. */
 internal data class HiddenFolderNameRequest(val folder: String?, val parent: String = "")
+
+/**
+ * Choosing the albums of a stack: adding to the one already made when [stack] isn't null, or
+ * making a new one. [taken] are the albums other stacks already show, which can't be picked twice.
+ */
+internal data class StackRequest(
+    val stack: AlbumStack? = null,
+    val taken: Set<Long> = emptySet(),
+)
 
 /** "Not Chiara", or "Not This Person" before they're named. */
 @Composable

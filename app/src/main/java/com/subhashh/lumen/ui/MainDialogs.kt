@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.subhashh.lumen.R
 import com.subhashh.lumen.ai.HfTokenStore
 import com.subhashh.lumen.data.AlbumSettings
+import com.subhashh.lumen.data.AlbumStackStore
 import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaFiles
@@ -25,6 +26,7 @@ import com.subhashh.lumen.data.vault.VaultFolders
 import com.subhashh.lumen.data.vault.VaultPlain
 import com.subhashh.lumen.ui.albums.AlbumPicker
 import com.subhashh.lumen.ui.albums.AlbumTarget
+import com.subhashh.lumen.ui.albums.StackPicker
 import com.subhashh.lumen.ui.components.ConfirmDialog
 import com.subhashh.lumen.ui.components.Confirmation
 import com.subhashh.lumen.ui.components.RenameDialog
@@ -429,5 +431,69 @@ internal fun BoxScope.MainDialogs(
         PhotoReminderSheet(remindRequest, onClose = { remindRequest = null }, onSaved = { finish(it) })
 
         PasteEditSheet(pasteRequest, onClose = { pasteRequest = null }, withWriteAccess = withWriteAccess, toast = toast, finish = { finish(it) })
+
+        // Stacks live only in their own database: these dialogs change membership, never a file.
+        RenameDialog(
+            currentName = stackNameRequest?.title,
+            title = stringResource(R.string.main_stack_title),
+            confirm = stringResource(R.string.common_save),
+            keepExtension = false,
+            onRename = { name ->
+                val stack = stackNameRequest
+                stackNameRequest = null
+                val clean = name.trim()
+                if (stack != null && clean.isNotEmpty() && clean != stack.title) {
+                    scope.launch(Dispatchers.IO) {
+                        AlbumStackStore.of(appContext).rename(stack.id, clean)
+                        reloadStacks()
+                    }
+                }
+            },
+            onDismiss = { stackNameRequest = null },
+        )
+
+        ConfirmDialog(
+            confirmation = dissolveRequest?.let { stack ->
+                Confirmation(
+                    title = stringResource(R.string.main_stack_dissolve),
+                    message = stringResource(R.string.main_stack_dissolve_message),
+                    confirm = stringResource(R.string.main_stack_dissolve),
+                    destructive = true,
+                    onConfirm = {
+                        dissolveRequest = null
+                        scope.launch(Dispatchers.IO) {
+                            AlbumStackStore.of(appContext).dissolve(stack.id)
+                            reloadStacks()
+                        }
+                    },
+                )
+            },
+            onDismiss = { dissolveRequest = null },
+        )
+
+        StackPicker(
+            open = stackRequest != null,
+            title = stringResource(if (stackRequest?.stack == null) R.string.main_stack_new else R.string.main_stack_add),
+            albums = folders,
+            stack = stackRequest?.stack,
+            taken = stackRequest?.taken.orEmpty(),
+            onDone = { name, chosen ->
+                val request = stackRequest
+                stackRequest = null
+                if (request == null || chosen.isEmpty()) return@StackPicker
+                val ids = chosen.map { it.bucketId }
+                scope.launch(Dispatchers.IO) {
+                    val store = AlbumStackStore.of(appContext)
+                    val stack = request.stack
+                    if (stack == null) {
+                        store.create(name.ifEmpty { context.getString(R.string.main_stack_new) }, ids)
+                    } else {
+                        store.setAlbums(stack.id, stack.bucketIds + ids)
+                    }
+                    reloadStacks()
+                }
+            },
+            onDismiss = { stackRequest = null },
+        )
     }
 }

@@ -199,6 +199,7 @@ fun MaterialCollectionsScreen(
                     },
                     coverModifier = Modifier.coverCell(coverTransition, album.key),
                     pinned = album.pinned,
+                    stackAlbums = album.stackAlbums,
                 ) { gestures.click(album.key) { onOpen(album.key) } }
                 if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopStart).padding(12.dp))
             }
@@ -278,6 +279,8 @@ private fun CoverCard(
     modifier: Modifier = Modifier,
     coverModifier: Modifier = Modifier,
     pinned: Boolean = false,
+    /** Albums inside a stack (0 for a plain album): shown as a badge over the cover. */
+    stackAlbums: Int = 0,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -289,6 +292,22 @@ private fun CoverCard(
     ) {
         Box(coverModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (cover != null) Cover(cover) else Icon(LumenIcons.Folder, null, tint = scheme.onSurfaceVariant)
+        }
+        if (stackAlbums > 0) {
+            // Which cards are stacks: their photos come from several albums, nothing moved.
+            Row(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(LumenIcons.Stack, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.main_stack_badge), color = Color.White, fontSize = 11.sp)
+            }
         }
         // Darkens the photo under the name, wherever the photo is light.
         if (cover != null) {

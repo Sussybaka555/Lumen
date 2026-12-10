@@ -53,6 +53,7 @@ import com.subhashh.lumen.data.AlbumSettings
 import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.LibraryFilter
 import com.subhashh.lumen.data.LibrarySort
+import com.subhashh.lumen.data.MediaActions
 import com.subhashh.lumen.data.MediaCollections
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.ui.collections.heroSubtitle
@@ -210,7 +211,13 @@ private fun MainState.Scaffold(
         albumSettings = change(albumSettings)
         prefs.albumSettings = albumSettings
     }
-    val folders = remember(library, albumSettings) { MediaCollections.folders(library.orEmpty(), albumSettings) }
+    // Virtual album stacks: several device albums shown as one, reloaded whenever one is made,
+    // renamed, added to or dissolved. Nothing is moved on disk.
+    LaunchedEffect(stacksVersion) { loadStacks() }
+    val deviceFolders = remember(library, albumSettings) { MediaCollections.folders(library.orEmpty(), albumSettings) }
+    val folders = remember(deviceFolders, stacks, albumSettings) {
+        MediaCollections.withStacks(deviceFolders, stacks, albumSettings)
+    }
     // People (Settings → Smart Search → Faces), reloaded as the face pass finds them: at most
     // every couple of seconds, since it saves after every photo. Also when the library changes:
     // covers come only from photos it shows, so a deleted cover is replaced at once.
@@ -244,6 +251,7 @@ private fun MainState.Scaffold(
         when {
             key == null -> null
             CollectionKeys.isFolder(key) -> folders.firstOrNull { it.key == key }?.cover?.let { HeroCover(key, it) }
+            CollectionKeys.stackId(key) != null -> folders.firstOrNull { it.key == key }?.cover?.let { HeroCover(key, it) }
             else -> CollectionKeys.personId(key)?.let { id -> allPeople.firstOrNull { it.first.id == id } }?.let { (person, cover) ->
                 if (person.coverInVideo) HeroCover(key, cover, crop = com.subhashh.lumen.ai.FaceStore.cropFile(context, person.coverFaceId))
                 else HeroCover(key, cover, face = person.coverBox)
@@ -300,6 +308,13 @@ private fun MainState.Scaffold(
             } ?: CollectionKeys.hiddenFolderId(key)?.let { id ->
                 if (hiddenUnlocked) hidden.orEmpty().filter { it.bucketId == id } else emptyList()
             } ?: CollectionKeys.documentQuery(key)?.let { documentItems[it].orEmpty() }
+            ?: CollectionKeys.stackId(key)?.let { id ->
+                // A stack's photos: everything in the albums inside it, in the Library's sort,
+                // newest first under its cover like any other album.
+                val bucketIds = stacks.firstOrNull { it.id == id }?.bucketIds.orEmpty().toHashSet()
+                if (bucketIds.isEmpty()) emptyList()
+                else sort.apply(library.orEmpty().filter { it.bucketId in bucketIds }, coverPageDescending)
+            }
             ?: CollectionKeys.items(key, library.orEmpty(), trash).let {
                 // Recently Deleted stays in deletion order; albums follow the Library's sort,
                 // except that by date they read newest first, under their cover.
@@ -467,7 +482,7 @@ private fun MainState.Scaffold(
     // (no Back button). What that page is follows the same rules Back itself does.
     val backGesture = remember { com.subhashh.lumen.ui.components.BackGesture() }
     val pageBack = backGesture.takeIf { material }
-    val coverOpen = CollectionKeys.isFolder(openCollection) || CollectionKeys.personId(openCollection) != null
+    val coverOpen = CollectionKeys.isFolder(openCollection) || CollectionKeys.stackId(openCollection) != null || CollectionKeys.personId(openCollection) != null
     /** Where Back leads from an open collection: a folder inside Hidden steps back to Hidden's list, not out of it. */
     val collectionParent = { key: String? ->
         when {
@@ -475,6 +490,8 @@ private fun MainState.Scaffold(
             CollectionKeys.personId(key) != null && personFromPeople -> CollectionKeys.People
             // Lumen style: a kind of document was opened from the Documents page.
             CollectionKeys.documentQuery(key) != null && !material -> CollectionKeys.Documents
+            // A stack was opened from Collections: Back goes there, not into the pages behind.
+            CollectionKeys.stackId(key) != null -> null
             else -> null
         }
     }
@@ -591,6 +608,22 @@ private fun MainState.Scaffold(
             albums == null -> selection?.let { ids -> selectableItems.filter { it.id in ids } }.orEmpty()
             albumScope == CollectionKeys.Hidden -> hidden.orEmpty().filter { CollectionKeys.hiddenFolder(it.bucketId) in albums }
             else -> library.orEmpty().filter { CollectionKeys.folder(it.bucketId) in albums }
+        }
+    }
+    // The screens (Duplicates, Swipe Clean) ask for a deletion or a favourite through the system's
+    // own dialog, the same one the selection bar uses: recoverable, never a permanent delete.
+    val onTrashItems = { items: List<MediaItem> ->
+        if (items.isNotEmpty()) {
+            selectionLauncher.launch(
+                androidx.activity.result.IntentSenderRequest.Builder(MediaActions.trashRequest(context, items)).build(),
+            )
+        }
+    }
+    val onFavoriteItems = { items: List<MediaItem>, favorite: Boolean ->
+        if (items.isNotEmpty()) {
+            selectionLauncher.launch(
+                androidx.activity.result.IntentSenderRequest.Builder(MediaActions.favoriteRequest(context, items, favorite)).build(),
+            )
         }
     }
     BackHandler(enabled = menuOpen) { menuOpen = false }
@@ -717,7 +750,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage)
+            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }

@@ -28,4 +28,9 @@ data class MediaItem(
     val size: Long = 0,
     /** HDR video (PQ or HLG: HDR10, HDR10+, Dolby Vision's base layer, HLG). */
     val hdrVideo: Boolean = false,
+    /**
+     * The app that wrote the file (screenshots name their app); empty when MediaStore has none,
+     * which is every photo the camera took.
+     */
+    val ownerPackage: String = "",
 )

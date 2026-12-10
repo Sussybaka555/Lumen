@@ -35,9 +35,11 @@ import com.subhashh.lumen.data.LibrarySort
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.vault.Vault
+import com.subhashh.lumen.ui.collections.DuplicateScreen
 import com.subhashh.lumen.ui.collections.coverUnderlay
 import com.subhashh.lumen.ui.components.Confirmation
 import com.subhashh.lumen.ui.components.LumenTab
+import com.subhashh.lumen.ui.screenshots.ScreenshotSwipeScreen
 import com.subhashh.lumen.ui.hidden.HiddenFolder
 import com.subhashh.lumen.ui.hidden.HiddenLock
 import com.subhashh.lumen.ui.hidden.HiddenScreen
@@ -147,6 +149,9 @@ internal fun BoxScope.MainPages(
     keepBeneath: Boolean,
     back: com.subhashh.lumen.ui.components.BackGesture,
     documentsPage: @Composable (Modifier) -> Unit,
+    /** Deletes through the system's own dialog: recoverable, never a permanent delete. */
+    onTrash: (List<MediaItem>) -> Unit,
+    onFavorite: (List<MediaItem>, Boolean) -> Unit,
 ) {
     with(s) {
         // Its own lambda, as it was inside MainScaffold: a page's own changes rebuild only the page.
@@ -413,6 +418,18 @@ internal fun BoxScope.MainPages(
                     // A folder of one's own, to put photos in.
                     onNewFolder = { hiddenFolderNameRequest = HiddenFolderNameRequest(folder = null, parent = "") },
                 )
+                // Both work on the whole library, not on one album: found from Collections.
+                nav.openCollection == CollectionKeys.Duplicates && nav.settingsPage == null -> DuplicateScreen(
+                    library = library.orEmpty(),
+                    onBack = { openCollection = null },
+                    onTrash = onTrash,
+                )
+                nav.openCollection == CollectionKeys.ScreenshotClean && nav.settingsPage == null -> ScreenshotSwipeScreen(
+                    shots = itemsOf(CollectionKeys.Screenshots),
+                    onClose = { openCollection = null },
+                    onTrash = onTrash,
+                    onFavorite = onFavorite,
+                )
                 else -> {
                     // Collections and People keep one place here, under an album or person
                     // opened from them (see coverUnderlay): never rebuilt as its cover flies.
@@ -420,7 +437,7 @@ internal fun BoxScope.MainPages(
                     // beneath (a layer of its own, below), not drawn again here.
                     val key = nav.openCollection
                     val fromPeople = CollectionKeys.personId(key) != null && personFromPeople
-                    val coverPage = !material && key != null && (CollectionKeys.isFolder(key) || CollectionKeys.personId(key) != null)
+                    val coverPage = !material && key != null && (CollectionKeys.isFolder(key) || CollectionKeys.stackId(key) != null || CollectionKeys.personId(key) != null)
                     if (key == null || (coverPage && !fromPeople)) {
                         collectionsPage(if (key == null) Modifier else Modifier.coverUnderlay(coverTransition))
                     }

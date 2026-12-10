@@ -1842,4 +1842,45 @@
     <string name="keys_select_all">Select All</string>
     <string name="keys_more_columns">More Columns</string>
     <string name="keys_fewer_columns">Fewer Columns</string>
+
+    <!-- Duplicate & similar photos -->
+    <string name="dup_title">Duplicates &amp; Similar</string>
+    <string name="dup_exact">Exact copies</string>
+    <string name="dup_similar">Same photo, other sizes</string>
+    <string name="dup_keep_best">Keep Best</string>
+    <string name="dup_keep_selected">Keep Selected</string>
+    <string name="dup_keep_all">Keep All</string>
+    <string name="dup_best_badge">Best</string>
+    <string name="dup_none">No duplicates</string>
+    <string name="dup_none_detail">Every photo in your library is different. Nothing to clean up.</string>
+    <string name="dup_scanning">%1$d of %2$d</string>
+    <string name="dup_scanning_wait">Checking your library…</string>
+    <string name="dup_resolution">%1$d × %2$d</string>
+    <string name="dup_deleted">Removed %1$d</string>
+
+    <!-- Screenshot swipe cleaner -->
+    <string name="shot_swipe_keep">Keep</string>
+    <string name="shot_swipe_trash">Trash</string>
+    <string name="shot_swipe_favorite">Favourite</string>
+    <string name="shot_swipe_undo">Undo</string>
+    <string name="shot_swipe_done">All done</string>
+    <string name="shot_swipe_done_detail">%1$d kept · %2$d trashed · %3$s freed</string>
+    <string name="shot_swipe_kept">Kept</string>
+    <string name="shot_swipe_trashed">Trashed</string>
+    <string name="shot_swipe_freed">Freed</string>
+    <string name="shot_swipe_empty">No screenshots to sort</string>
+    <string name="shot_swipe_close">Done</string>
+    <string name="shot_swipe_clean">Swipe Clean</string>
+    <string name="shot_filter_all">All apps</string>
+
+    <!-- Album stacks -->
+    <string name="main_stack_albums">%1$d albums</string>
+    <string name="main_stack_badge">Stack</string>
+    <string name="main_stack_add">Add to Stack…</string>
+    <string name="main_stack_new">New Stack</string>
+    <string name="main_stack_rename">Rename Stack</string>
+    <string name="main_stack_dissolve">Dissolve Stack</string>
+    <string name="main_stack_remove">Remove from Stack</string>
+    <string name="main_stack_title">Stack name</string>
+    <string name="main_stack_dissolve_message">The albums stay where they are and nothing is deleted; they just stop being shown together.</string>
 </resources>

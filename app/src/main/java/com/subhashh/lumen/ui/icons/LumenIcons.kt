@@ -88,4 +88,5 @@ object LumenIcons {
     val Chevron: ImageVector get() = if (material) MaterialIcons.Chevron else FluentIcons.Back
     val Palette: ImageVector get() = if (material) MaterialIcons.Palette else FluentIcons.Filters
     val Sort: ImageVector get() = if (material) MaterialIcons.Sort else FluentIcons.Filter
+    val Stack: ImageVector get() = if (material) MaterialIcons.Stack else FluentIcons.Stack
 }
