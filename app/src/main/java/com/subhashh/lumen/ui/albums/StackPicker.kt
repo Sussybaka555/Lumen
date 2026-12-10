@@ -121,6 +121,8 @@ private fun Sheet(
     onDismiss: () -> Unit,
 ) {
     val colors = Lumen.colors
+    // Read here, not inside remember: LocalContext is itself a composable call.
+    val context = LocalContext.current
     val accent = colors.accent
     var name by remember(stack?.id) { mutableStateOf(stack?.title.orEmpty()) }
     // Albums are kept in the order they were ticked, not the grid's: that's the stack's order.
@@ -244,7 +246,7 @@ private fun Sheet(
                         album.cover?.let { cover ->
                             AsyncImage(
                                 model = remember(cover.version) {
-                                    ImageRequest.Builder(LocalContext.current)
+                                    ImageRequest.Builder(context)
                                         .data(MediaThumbnail(cover.uri))
                                         .size(ImageKeys.ThumbBuckets.first(), ImageKeys.ThumbBuckets.first())
                                         .memoryCacheKey(ImageKeys.thumb(cover, ImageKeys.ThumbBuckets.first()))

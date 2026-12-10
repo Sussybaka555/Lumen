@@ -138,7 +138,11 @@ fun DuplicateScreen(
                                 group = group,
                                 selected = selection[group.id].orEmpty(),
                                 onToggle = { id -> selection[group.id] = toggle(selection[group.id].orEmpty(), id) },
-                                onKeepBest = { extra -> deleted += extra.size; onTrash(extra) },
+                                onKeepBest = {
+                                    val extra = group.items.filterNot { it.id == group.best.id }
+                                    deleted += extra.size
+                                    onTrash(extra)
+                                },
                                 onKeepSelected = {
                                     val keep = selection[group.id].orEmpty()
                                     onTrash(group.items.filterNot { it.id in keep }.also { deleted += it.size })
@@ -155,7 +159,11 @@ fun DuplicateScreen(
                                 group = group,
                                 selected = selection[group.id].orEmpty(),
                                 onToggle = { id -> selection[group.id] = toggle(selection[group.id].orEmpty(), id) },
-                                onKeepBest = { extra -> deleted += extra.size; onTrash(extra) },
+                                onKeepBest = {
+                                    val extra = group.items.filterNot { it.id == group.best.id }
+                                    deleted += extra.size
+                                    onTrash(extra)
+                                },
                                 onKeepSelected = {
                                     val keep = selection[group.id].orEmpty()
                                     onTrash(group.items.filterNot { it.id in keep }.also { deleted += it.size })

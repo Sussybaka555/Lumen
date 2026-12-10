@@ -129,7 +129,7 @@ object DuplicateFinder {
 
     /** Where two hashes may sit and still be the same picture: same shape, few bits apart. */
     private fun similar(a: Long, b: Long, itemA: MediaItem, itemB: MediaItem): Boolean {
-        if (Long.bitCount(a xor b) > MaxDistance) return false
+        if (java.lang.Long.bitCount(a xor b) > MaxDistance) return false
         // A crop is not a copy: keeping the high-resolution one would throw away the other's
         // framing. Portrait and landscape are definitely different pictures.
         val ratioA = if (itemA.height == 0) 1f else itemA.width.toFloat() / itemA.height

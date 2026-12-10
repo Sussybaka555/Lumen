@@ -248,7 +248,7 @@ object MediaCollections {
             MediaCollection(
                 key = CollectionKeys.stack(stack.id),
                 title = stack.title,
-                cover = inside.mapNotNull { it.cover }.maxByOrNull { it.latestAt },
+                cover = inside.mapNotNull { it.cover }.maxByOrNull { it.takenAt },
                 count = inside.sumOf { it.count },
                 latestAt = inside.maxOfOrNull { it.latestAt } ?: 0L,
                 stackAlbums = inside.size,
