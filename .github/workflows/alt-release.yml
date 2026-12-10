@@ -2,9 +2,12 @@
 # (com.subhashh.lumen.alt), so it installs side by side with the official Lumen.
 #
 # Every push to main builds it; it can also be run by hand (Actions tab → "Alt Release" → Run
-# workflow). No secrets are needed. Without LUMEN_KEYSTORE_B64 / LUMEN_KEY_PASSWORD the release
-# build is signed with the default debug key, which is enough to install it on a phone; set both
-# secrets to sign with a real keystore instead.
+# workflow). Without LUMEN_KEYSTORE_B64 / LUMEN_KEY_PASSWORD the release build is signed with the
+# default debug key. That key is made fresh on every runner, so each such APK has a different
+# signature and Android refuses to install it over an earlier one ("signature mismatch"): set both
+# secrets so every build is signed with the same key and updates install straight over the previous.
+# The keystore is a PKCS12 with one key and certificate under the alias "lumen"; a backup of the
+# fork's own key is kept outside the repository (losing it means every user has to reinstall).
 #
 # app/build.gradle.kts is what decides that: release uses the "release" signing config when
 # LUMEN_KEY_PASSWORD is set and the debug key otherwise.
@@ -72,8 +75,10 @@ jobs:
           KEYSTORE: ${{ secrets.LUMEN_KEYSTORE_B64 }}
         run: |
           if [ -n "$KEYSTORE" ]; then
-            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/lumen-release.jks"
-            echo "LUMEN_KEYSTORE=$RUNNER_TEMP/lumen-release.jks" >> "$GITHUB_ENV"
+            # PKCS12: one key and certificate, alias "lumen" (LUMEN_KEYSTORE_B64 secret).
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/lumen-release.p12"
+            echo "LUMEN_KEYSTORE=$RUNNER_TEMP/lumen-release.p12" >> "$GITHUB_ENV"
+            echo "LUMEN_KEYSTORE_TYPE=PKCS12" >> "$GITHUB_ENV"
             echo "Signing with the keystore from the repository secrets." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "No LUMEN_KEYSTORE_B64 secret: signing with the default debug key." >> "$GITHUB_STEP_SUMMARY"

@@ -23,6 +23,9 @@ val releaseKeyPassword: String? = providers.environmentVariable("LUMEN_KEY_PASSW
     ?.takeIf { it.isNotBlank() }
 val releaseKeyStore: File = providers.environmentVariable("LUMEN_KEYSTORE").orNull?.let(::File)
     ?: File(System.getProperty("user.home"), ".lumen-signing/lumen-release.jks")
+/** PKCS12 or JKS, when the key comes from CI; left alone, Gradle reads a JKS as it always did. */
+val releaseKeyStoreType: String? = providers.environmentVariable("LUMEN_KEYSTORE_TYPE").orNull
+    ?.takeIf { it.isNotBlank() }
 
 /**
  * RAW photos (src/main/cpp: LibRaw as libraw.so, and Lumen's wrapper liblumen_raw.so). Where
@@ -94,6 +97,7 @@ android {
                 storePassword = releaseKeyPassword
                 keyAlias = "lumen"
                 keyPassword = releaseKeyPassword
+                if (releaseKeyStoreType != null) storeType = releaseKeyStoreType
             }
         }
     }
