@@ -24,11 +24,18 @@ import kotlinx.coroutines.withContext
  */
 object MediaActions {
 
-    fun share(context: Context, item: MediaItem) = share(context, listOf(item))
+    fun share(context: Context, item: MediaItem, clean: Boolean? = null) = share(context, listOf(item), clean)
 
-    fun share(context: Context, items: List<MediaItem>) {
+    /**
+     * [clean]: true always sends a stripped copy, false never does, null (the usual) follows the
+     * Settings toggle. A photo that can't be cleaned is shared as it is, so a share never fails.
+     */
+    fun share(context: Context, items: List<MediaItem>, clean: Boolean? = null) {
         if (items.isEmpty()) return
-        val uris = items.map { shareableUri(context, it) }
+        val strip = clean ?: LumenPrefs(context).stripShareMetadata
+        val uris = items.map { item ->
+            (if (strip) ShareClean.cleanCopy(context, item) else null) ?: shareableUri(context, item)
+        }
         val send = if (items.size == 1) {
             Intent(Intent.ACTION_SEND).apply {
                 type = items[0].mimeType

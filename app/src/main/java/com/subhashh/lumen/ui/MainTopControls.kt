@@ -131,7 +131,7 @@ internal fun BoxScope.MainTopControls(
                     Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(end = com.subhashh.lumen.ui.components.SideRail)
+                        .padding(start = com.subhashh.lumen.ui.components.SideRail)
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                         .widthIn(max = com.subhashh.lumen.ui.components.ReadableWidth)
                 } else if (material) {
@@ -443,14 +443,15 @@ internal fun BoxScope.MainTopControls(
         // Material: an arrow at the top left of every page below the tabs. It goes back as the
         // back gesture does (through Android's back dispatcher), so the same page preview or cover
         // flight plays.
-        if (material && (inCollection || inSettings || searching) && !viewerOpen && !selecting && pick == null) {
+        if (material && (inCollection || inSettings || searching) && !viewerOpen && !selecting && pick == null && CollectionKeys.stackId(openCollection) == null) {
             val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
             MaterialBackButton(
                 onClick = { dispatcher?.onBackPressed() },
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    // A wide window's rail stands on the left; the arrow starts past it.
+                    .padding(start = if (com.subhashh.lumen.ui.components.isWideWindow()) com.subhashh.lumen.ui.components.SideRail + 8.dp else 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
                     .graphicsLayer {
                         val c = if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f
                         alpha = c
@@ -459,7 +460,7 @@ internal fun BoxScope.MainTopControls(
         }
 
         // Lumen's Back button (Material's is above).
-        if ((inCollection || inSettings) && !viewerOpen && !material) {
+        if ((inCollection || inSettings) && !viewerOpen && !material && CollectionKeys.stackId(openCollection) == null) {
             GlassIconButton(
                 backdrop = backdrop,
                 icon = LumenIcons.Back,
@@ -473,13 +474,16 @@ internal fun BoxScope.MainTopControls(
                         }
                         CollectionKeys.hiddenFolderId(openCollection.orEmpty()) != null -> openCollection = CollectionKeys.Hidden
                         CollectionKeys.personId(openCollection) != null && personFromPeople -> closeCollection(CollectionKeys.People)
+                        // An album opened from a stack's page goes back to it.
+                        stackOrigin != null && CollectionKeys.isFolder(openCollection) -> closeCollection(CollectionKeys.stack(stackOrigin!!))
                         else -> closeCollection(null)
                     }
                 },
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    // A wide window's rail stands on the left; the button starts past it.
+                    .padding(start = if (com.subhashh.lumen.ui.components.isWideWindow()) com.subhashh.lumen.ui.components.SideRail + 16.dp else 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
                     // Collections has no Back: it comes and goes with an album's or person's flight.
                     .graphicsLayer {
                         val c = if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f

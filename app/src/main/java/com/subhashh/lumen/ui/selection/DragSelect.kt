@@ -125,19 +125,15 @@ fun <T : Any> Modifier.dragToSelect(
                             onStart()
                             // Near the top or bottom the grid scrolls on, as with a finger.
                             scope.launch {
-                                val maxStep = 28.dp.toPx()
+                                var last = 0L
                                 while (going) {
-                                    val step = when {
-                                        pointer.y < edgeTop -> -maxStep * ((edgeTop - pointer.y) / edgeTop).coerceIn(0.15f, 1f)
-                                        pointer.y > size.height - edgeBottom ->
-                                            maxStep * ((pointer.y - (size.height - edgeBottom)) / edgeBottom).coerceIn(0.15f, 1f)
-                                        else -> 0f
-                                    }
+                                    val frame = withFrameNanos { it }
+                                    val step = edgeScrollStep(pointer.y, size.height.toFloat(), edgeTop, edgeBottom, 28.dp.toPx()) * framesSince(frame, last)
+                                    last = frame
                                     if (step != 0f) {
                                         scrolled += gridState.scrollBy(step)
                                         if (going) update()
                                     }
-                                    withFrameNanos { }
                                 }
                             }
                         }
@@ -169,7 +165,9 @@ fun <T : Any> Modifier.dragToSelect(
 
             fun track(position: Offset) {
                 pointer = position
-                val index = gridState.itemIndexAt(position) ?: return
+                // Between two cells the exact hit is nothing; the nearest one keeps the range
+                // growing instead of stalling at every gutter.
+                val index = gridState.itemIndexAt(position) ?: gridState.nearestItemIndex(position) ?: return
                 if (index != current) {
                     current = index
                     apply()
@@ -190,20 +188,15 @@ fun <T : Any> Modifier.dragToSelect(
                     onStart()
                     apply()
                     launch {
-                        val maxStep = 28.dp.toPx()
+                        var last = 0L
                         while (dragging) {
-                            // Faster the deeper the finger is in the edge zone.
-                            val step = when {
-                                pointer.y < edgeTop -> -maxStep * ((edgeTop - pointer.y) / edgeTop).coerceIn(0.15f, 1f)
-                                pointer.y > size.height - edgeBottom ->
-                                    maxStep * ((pointer.y - (size.height - edgeBottom)) / edgeBottom).coerceIn(0.15f, 1f)
-                                else -> 0f
-                            }
+                            val frame = withFrameNanos { it }
+                            val step = edgeScrollStep(pointer.y, size.height.toFloat(), edgeTop, edgeBottom, 28.dp.toPx()) * framesSince(frame, last)
+                            last = frame
                             if (step != 0f) {
                                 gridState.scrollBy(step)
                                 track(pointer)
                             }
-                            withFrameNanos { }
                         }
                     }
                 },
@@ -216,6 +209,57 @@ fun <T : Any> Modifier.dragToSelect(
             )
         }
     }
+}
+
+/**
+ * The visible cell closest to [position], for a pointer that sits in a gutter, a margin or past
+ * the grid's edge: a drag keeps selecting instead of stalling between two cells.
+ */
+internal fun LazyGridState.nearestItemIndex(position: Offset): Int? {
+    val info = layoutInfo
+    val y = position.y + info.viewportStartOffset
+    var best: Int? = null
+    var bestD = Float.MAX_VALUE
+    for (item in info.visibleItemsInfo) {
+        val dx = when {
+            position.x < item.offset.x -> item.offset.x - position.x
+            position.x > item.offset.x + item.size.width -> position.x - (item.offset.x + item.size.width)
+            else -> 0f
+        }
+        val dy = when {
+            y < item.offset.y -> item.offset.y - y
+            y > item.offset.y + item.size.height -> y - (item.offset.y + item.size.height)
+            else -> 0f
+        }
+        val d = dx * dx + dy * dy
+        if (d < bestD) {
+            bestD = d
+            best = item.index
+        }
+    }
+    return best
+}
+
+/**
+ * How far the grid scrolls one frame, px: nothing away from the edges, and faster the deeper the
+ * pointer sits in the edge zone, easing in so a finger parked just inside it creeps rather than
+ * jumps.
+ */
+private fun edgeScrollStep(pointerY: Float, height: Float, edgeTop: Float, edgeBottom: Float, maxStep: Float): Float {
+    val bottomEdge = height - edgeBottom
+    val depth = when {
+        pointerY < edgeTop -> -((edgeTop - pointerY) / edgeTop)
+        pointerY > bottomEdge -> (pointerY - bottomEdge) / edgeBottom
+        else -> 0f
+    }
+    val f = depth.coerceIn(-1f, 1f)
+    return maxStep * f * (0.12f + 0.88f * kotlin.math.abs(f))
+}
+
+/** Frames elapsed since [last] (a 60 Hz frame when unknown), so the scroll speed doesn't ride the display's frame rate. */
+private fun framesSince(frame: Long, last: Long): Float {
+    if (last == 0L) return 1f
+    return (((frame - last) / 1_000_000f) / 16.666f).coerceIn(0.25f, 4f)
 }
 
 /**

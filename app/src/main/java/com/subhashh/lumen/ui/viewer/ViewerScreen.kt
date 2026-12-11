@@ -179,6 +179,10 @@ fun ViewerScreen(
     onExcludeFolder: (MediaItem) -> Unit = {},
     onHide: (MediaItem) -> Unit = {},
     onHideFolder: (MediaItem) -> Unit = {},
+    /** Hides straight into the folder used last, with no sheet in the way. */
+    onHideQuick: (MediaItem) -> Unit = {},
+    /** That folder's name, shown on the button ("Hide to Trip 2024"); "" leaves the button out. */
+    quickHideFolder: String = "",
     /** Start a slideshow right away, limited to these ids (from a selection); null = don't. */
     slideshowOf: Set<Long>? = null,
     /** Opened by another app: Share and Info, and ⋯ with only what works on someone else's file. */
@@ -1050,6 +1054,8 @@ fun ViewerScreen(
                     onExcludeFolder = onExcludeFolder,
                     onHide = onHide,
                     onHideFolder = onHideFolder,
+                    onHideQuick = onHideQuick,
+                    quickHideFolder = quickHideFolder,
                     onSlideshow = { slideshow = true },
                     onMakeCover = onMakeCover,
                     coverLabel = coverLabel,
@@ -1177,6 +1183,8 @@ private fun viewerMenu(
     onExcludeFolder: (MediaItem) -> Unit,
     onHide: (MediaItem) -> Unit,
     onHideFolder: (MediaItem) -> Unit,
+    onHideQuick: (MediaItem) -> Unit,
+    quickHideFolder: String,
     onSlideshow: () -> Unit,
     onMakeCover: ((MediaItem) -> Unit)?,
     coverLabel: String,
@@ -1218,9 +1226,17 @@ private fun viewerMenu(
             if (notPerson == null) onMakeCover?.let { MenuItem(coverLabel) { it(item) } } else null,
         ),
         // Folder actions live on albums (Collections → long-press), not on a single photo.
-        listOf(MenuItem(context.getString(R.string.common_hide)) { onHide(item) }),
+        listOfNotNull(
+            MenuItem(context.getString(R.string.common_hide)) { onHide(item) },
+            // One tap into the folder used last: the second choice, once Hide offers a sheet.
+            quickHideFolder.takeIf { it.isNotEmpty() }?.let { name ->
+                MenuItem(context.getString(R.string.common_hide_to_folder, name)) { onHideQuick(item) }
+            },
+        ),
         listOfNotNull(
             MenuItem(context.getString(R.string.viewer_open_with)) { MediaActions.openWith(context, item) },
+            // One-off: this share leaves location and camera details behind, whatever Settings says.
+            if (photo) MenuItem(context.getString(R.string.main_share_without_details)) { MediaActions.share(context, item, clean = true) } else null,
             if (photo) MenuItem(context.getString(R.string.viewer_set_wallpaper)) { onSetWallpaper(item) } else null,
             if (photo) MenuItem(context.getString(R.string.viewer_set_as)) { MediaActions.setAs(context, item) } else null,
             MenuItem(context.getString(R.string.viewer_copy_to_clipboard)) { MediaActions.copyToClipboard(context, item) },

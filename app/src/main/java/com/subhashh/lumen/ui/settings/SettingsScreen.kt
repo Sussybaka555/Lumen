@@ -934,6 +934,22 @@ private fun ColumnScope.PrivacyPage(
             )
         }
     }
+    Group(stringResource(R.string.settings_sharing)) {
+        var strip by remember { mutableStateOf(prefs.stripShareMetadata) }
+        Anchor("strip-metadata", highlight) {
+            ToggleRow(
+                title = stringResource(R.string.settings_strip_metadata),
+                subtitle = stringResource(R.string.settings_strip_metadata_subtitle),
+                checked = strip,
+                onCheckedChange = {
+                    strip = it
+                    prefs.stripShareMetadata = it
+                },
+                icon = LumenIcons.Shield,
+                iconColor = Teal,
+            )
+        }
+    }
 }
 
 @Composable

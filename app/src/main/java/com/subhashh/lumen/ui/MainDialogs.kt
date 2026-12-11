@@ -56,6 +56,8 @@ internal fun BoxScope.MainDialogs(
     pick: PickRequest?,
     library: List<MediaItem>?,
     folders: List<MediaCollection>,
+    /** Every album on the device, stacks included: a stack's members must stay pickable. */
+    deviceFolders: List<MediaCollection>,
     allPeople: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     coverTransition: CoverTransition,
     viewerOpen: Boolean,
@@ -112,7 +114,7 @@ internal fun BoxScope.MainDialogs(
         AlbumPicker(
             open = albumRequest != null,
             title = stringResource(if (albumRequest?.move == true) R.string.main_move_to_album else R.string.main_copy_to_album),
-            albums = folders,
+            albums = deviceFolders,
             onPick = { target ->
                 albumRequest?.let { toAlbum(it, target) }
                 albumRequest = null
@@ -124,7 +126,7 @@ internal fun BoxScope.MainDialogs(
         AlbumPicker(
             open = excludePicker,
             title = stringResource(R.string.main_exclude_folder),
-            albums = folders,
+            albums = deviceFolders,
             onPick = { target ->
                 excludePicker = false
                 viewModel.exclude(listOf(target.relativePath))
@@ -341,7 +343,7 @@ internal fun BoxScope.MainDialogs(
                 if (album == null) {
                     // New albums go in Pictures/, where any app may add photos without All files access.
                     val path = MediaFiles.newAlbumPath(clean)
-                    if (folders.any { it.relativePath.equals(path, ignoreCase = true) }) {
+                    if (deviceFolders.any { it.relativePath.equals(path, ignoreCase = true) }) {
                         toast(context.getString(R.string.main_album_exists, clean))
                     } else {
                         updateAlbums { it.copy(created = it.created + path) }
@@ -352,7 +354,7 @@ internal fun BoxScope.MainDialogs(
                     val parent = album.relativePath.trimEnd('/').substringBeforeLast('/', "")
                     val newPath = (if (parent.isEmpty()) "" else "$parent/") + clean + "/"
                     when {
-                        folders.any { it.relativePath.equals(newPath, ignoreCase = true) } ->
+                        deviceFolders.any { it.relativePath.equals(newPath, ignoreCase = true) } ->
                             toast(context.getString(R.string.main_album_exists_there, clean))
                         album.count == 0 -> {
                             updateAlbums { it.renamed(album.relativePath, newPath) }
@@ -474,7 +476,7 @@ internal fun BoxScope.MainDialogs(
         StackPicker(
             open = stackRequest != null,
             title = stringResource(if (stackRequest?.stack == null) R.string.main_stack_new else R.string.main_stack_add),
-            albums = folders,
+            albums = deviceFolders,
             stack = stackRequest?.stack,
             taken = stackRequest?.taken.orEmpty(),
             onDone = { name, chosen ->

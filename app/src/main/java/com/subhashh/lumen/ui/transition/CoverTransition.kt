@@ -484,10 +484,17 @@ val SplitPersonSide = 200.dp
 /** The cover's top in [SplitWidth]'s column: below the back button. */
 fun splitCoverTop(statusTop: androidx.compose.ui.unit.Dp) = statusTop + 72.dp
 
-/** Where [CoverSplitImage] sits on screen: what the cover flies to in a wide window. */
-fun splitCoverRect(density: androidx.compose.ui.unit.Density, statusTop: androidx.compose.ui.unit.Dp): Rect = with(density) {
+/**
+ * Where [CoverSplitImage] sits on screen: what the cover flies to in a wide window. [rail] is the
+ * wide window's left navigation rail, which the column stands clear of.
+ */
+fun splitCoverRect(
+    density: androidx.compose.ui.unit.Density,
+    statusTop: androidx.compose.ui.unit.Dp,
+    rail: androidx.compose.ui.unit.Dp = 0.dp,
+): Rect = with(density) {
     val side = (SplitWidth - SplitInset * 2).toPx()
-    Rect(Offset(SplitInset.toPx(), splitCoverTop(statusTop).toPx()), Size(side, side))
+    Rect(Offset((SplitInset + rail).toPx(), splitCoverTop(statusTop).toPx()), Size(side, side))
 }
 
 /**

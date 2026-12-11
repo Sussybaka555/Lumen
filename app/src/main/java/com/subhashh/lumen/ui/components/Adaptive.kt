@@ -41,7 +41,7 @@ fun scaledColumns(phoneColumns: Int, besides: Dp = 0.dp): Int {
 }
 
 /**
- * The page's own width: in a wide window the right edge is the side bar's column, and [besides]
+ * The page's own width: in a wide window the left edge is the navigation rail's column, and [besides]
  * is anything else standing beside the page's content (an album's details column).
  */
 @Composable
@@ -58,7 +58,7 @@ fun splitPages(): Boolean = pageWidth() >= 800.dp
 fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth().widthIn(max = ReadableWidth).fillMaxWidth()
 
 /**
- * A wide window (tablet, desktop mode, an unfolded phone): the tab bar stands on the right edge,
+ * A wide window (tablet, desktop mode, an unfolded phone): a rail stands on the left edge,
  * its page buttons stack down the top of that edge, and the viewer's actions sit there too.
  */
 @Composable
@@ -94,5 +94,5 @@ class LayoutSetting(val current: DeviceLayout, val onChange: (DeviceLayout) -> U
 
 val LocalLayout = staticCompositionLocalOf { LayoutSetting(DeviceLayout.Auto) {} }
 
-/** A wide window's right-hand column (page buttons, side bar): pages stop short of it. */
+/** A wide window's left-hand navigation rail: pages start clear of it. */
 val SideRail: Dp = 108.dp

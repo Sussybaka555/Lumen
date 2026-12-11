@@ -266,6 +266,11 @@ internal fun BoxScope.MainSelectionBars(
                 val inStack = bucketOf?.let { id -> stacks.firstOrNull { id in it.bucketIds } }
                 if (stack != null) listOf(
                     listOf(
+                        // The stack's own page, where its albums are arranged.
+                        MenuItem(stringResource(R.string.main_stack_open)) {
+                            endSelection()
+                            openCollection = CollectionKeys.stack(stack.id)
+                        },
                         MenuItem(stringResource(R.string.main_stack_rename)) { stackNameRequest = stack },
                         MenuItem(stringResource(R.string.main_stack_add)) {
                             stackRequest = StackRequest(
@@ -344,6 +349,15 @@ internal fun BoxScope.MainSelectionBars(
                     MenuItem(stringResource(R.string.main_adjust_date_time_ellipsis)) { dateRequest = selectedItems },
                     if (selectedItems.any { !it.isVideo }) MenuItem(stringResource(R.string.main_resize_or_convert_ellipsis)) {
                         resizeRequest = selectedItems.filterNot { it.isVideo }
+                    } else null,
+                ),
+                // One-off: this share leaves location and camera details behind, whatever Settings says.
+                listOfNotNull(
+                    if (selectedItems.any { !it.isVideo }) {
+                        MenuItem(stringResource(R.string.main_share_without_details)) {
+                            MediaActions.share(context, selectedItems.filterNot { it.isVideo }, clean = true)
+                            endSelection()
+                        }
                     } else null,
                 ),
                 listOf(MenuItem(stringResource(if (hiddenFolders.isNotEmpty()) R.string.main_hide_to_folder else R.string.common_hide)) { hide(selectedItems) }),

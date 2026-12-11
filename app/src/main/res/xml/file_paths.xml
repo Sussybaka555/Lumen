@@ -6,4 +6,6 @@
     <cache-path name="vault_share" path="vault-share/" />
     <!-- Files Lumen makes to share, like exported subtitles. -->
     <cache-path name="exports" path="exports/" />
+    <!-- Photos stripped of GPS and camera details before sharing (Settings → Sharing). -->
+    <cache-path name="shared_clean" path="shared_clean/" />
 </paths>

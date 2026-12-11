@@ -200,6 +200,7 @@ fun MaterialCollectionsScreen(
                     coverModifier = Modifier.coverCell(coverTransition, album.key),
                     pinned = album.pinned,
                     stackAlbums = album.stackAlbums,
+                    stackCovers = album.stackCovers,
                 ) { gestures.click(album.key) { onOpen(album.key) } }
                 if (selected != null) SelectionMark(selected, Modifier.align(Alignment.TopStart).padding(12.dp))
             }
@@ -281,6 +282,8 @@ private fun CoverCard(
     pinned: Boolean = false,
     /** Albums inside a stack (0 for a plain album): shown as a badge over the cover. */
     stackAlbums: Int = 0,
+    /** A stack's albums' covers: drawn as a collage instead of the one cover. */
+    stackCovers: List<MediaItem> = emptyList(),
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -291,7 +294,11 @@ private fun CoverCard(
             .background(scheme.surfaceContainer),
     ) {
         Box(coverModifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (cover != null) Cover(cover) else Icon(LumenIcons.Folder, null, tint = scheme.onSurfaceVariant)
+            when {
+                stackAlbums > 0 -> StackCollage(stackCovers, stackAlbums)
+                cover != null -> Cover(cover)
+                else -> Icon(LumenIcons.Folder, null, tint = scheme.onSurfaceVariant)
+            }
         }
         if (stackAlbums > 0) {
             // Which cards are stacks: their photos come from several albums, nothing moved.

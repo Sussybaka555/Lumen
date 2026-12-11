@@ -250,8 +250,9 @@ private fun MainState.Scaffold(
     val heroOf = { key: String? ->
         when {
             key == null -> null
-            CollectionKeys.isFolder(key) -> folders.firstOrNull { it.key == key }?.cover?.let { HeroCover(key, it) }
-            CollectionKeys.stackId(key) != null -> folders.firstOrNull { it.key == key }?.cover?.let { HeroCover(key, it) }
+            // deviceFolders, not folders: an album opened from a stack's page is still an album,
+            // and folders only lists the albums that stand on their own in the grid.
+            CollectionKeys.isFolder(key) -> deviceFolders.firstOrNull { it.key == key }?.cover?.let { HeroCover(key, it) }
             else -> CollectionKeys.personId(key)?.let { id -> allPeople.firstOrNull { it.first.id == id } }?.let { (person, cover) ->
                 if (person.coverInVideo) HeroCover(key, cover, crop = com.subhashh.lumen.ai.FaceStore.cropFile(context, person.coverFaceId))
                 else HeroCover(key, cover, face = person.coverBox)
@@ -299,6 +300,9 @@ private fun MainState.Scaffold(
             CollectionKeys.Library -> libraryItems
             CollectionKeys.Search -> searchSections?.firstOrNull { it.id == searchSection }?.ordered()?.items.orEmpty()
             CollectionKeys.Hidden -> if (hiddenUnlocked) hidden.orEmpty() else emptyList()
+            // A stack has a page of its own, listing its albums (StackAlbumsScreen): nothing here
+            // is photos, so it opens like any other page, with no cover to fly.
+            CollectionKeys.stackId(key) != null -> emptyList()
             else -> personOf(key)?.let { person ->
                 // A person's page has its own Show and Sort (its ⋯ menu).
                 personSort.apply(
@@ -308,13 +312,6 @@ private fun MainState.Scaffold(
             } ?: CollectionKeys.hiddenFolderId(key)?.let { id ->
                 if (hiddenUnlocked) hidden.orEmpty().filter { it.bucketId == id } else emptyList()
             } ?: CollectionKeys.documentQuery(key)?.let { documentItems[it].orEmpty() }
-            ?: CollectionKeys.stackId(key)?.let { id ->
-                // A stack's photos: everything in the albums inside it, in the Library's sort,
-                // newest first under its cover like any other album.
-                val bucketIds = stacks.firstOrNull { it.id == id }?.bucketIds.orEmpty().toHashSet()
-                if (bucketIds.isEmpty()) emptyList()
-                else sort.apply(library.orEmpty().filter { it.bucketId in bucketIds }, coverPageDescending)
-            }
             ?: CollectionKeys.items(key, library.orEmpty(), trash).let {
                 // Recently Deleted stays in deletion order; albums follow the Library's sort,
                 // except that by date they read newest first, under their cover.
@@ -365,8 +362,8 @@ private fun MainState.Scaffold(
     val splitPages = com.subhashh.lumen.ui.components.splitPages()
     androidx.compose.runtime.SideEffect { coverTransition.split = splitPages }
     val heroRect = {
-        if (splitPages) com.subhashh.lumen.ui.transition.splitCoverRect(density, statusInset)
-        else androidx.compose.ui.geometry.Rect(0f, 0f, screenSize.width - railPx, screenSize.height * heroShare)
+        if (splitPages) com.subhashh.lumen.ui.transition.splitCoverRect(density, statusInset, rail = if (wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp)
+        else androidx.compose.ui.geometry.Rect(railPx, 0f, screenSize.width, screenSize.height * heroShare)
     }
     /** Opens [key], growing its cover out of its card when it has one on screen. */
     val openCollectionFromCard: (key: String) -> Unit = open@{ key ->
@@ -452,6 +449,10 @@ private fun MainState.Scaffold(
     }
 
     val viewerOpen = viewerSource != null && viewerReturn == null
+    // Only an album open from a stack's page goes back there; anywhere else forgets it.
+    LaunchedEffect(openCollection) {
+        if (!CollectionKeys.isFolder(openCollection)) stackOrigin = null
+    }
     // Gone somewhere else from the person opened in the viewer: the parked viewer isn't coming back.
     LaunchedEffect(tab, openCollection, searching) {
         val back = viewerReturn ?: return@LaunchedEffect
@@ -482,7 +483,8 @@ private fun MainState.Scaffold(
     // (no Back button). What that page is follows the same rules Back itself does.
     val backGesture = remember { com.subhashh.lumen.ui.components.BackGesture() }
     val pageBack = backGesture.takeIf { material }
-    val coverOpen = CollectionKeys.isFolder(openCollection) || CollectionKeys.stackId(openCollection) != null || CollectionKeys.personId(openCollection) != null
+    // A stack's page has no cover of its own to fly: it lists its albums.
+    val coverOpen = CollectionKeys.isFolder(openCollection) || CollectionKeys.personId(openCollection) != null
     /** Where Back leads from an open collection: a folder inside Hidden steps back to Hidden's list, not out of it. */
     val collectionParent = { key: String? ->
         when {
@@ -492,6 +494,8 @@ private fun MainState.Scaffold(
             CollectionKeys.documentQuery(key) != null && !material -> CollectionKeys.Documents
             // A stack was opened from Collections: Back goes there, not into the pages behind.
             CollectionKeys.stackId(key) != null -> null
+            // An album opened from a stack's page: Back returns to that stack.
+            stackOrigin != null && CollectionKeys.isFolder(key) -> CollectionKeys.stack(stackOrigin!!)
             else -> null
         }
     }
@@ -699,7 +703,7 @@ private fun MainState.Scaffold(
         index >= 0
     }
 
-    val collectionPages = collectionPages(pick, library, utilities, folders, people, allPeople, statusTop, navBottom, collectionsGrid, peopleGrid, coverTransition, personOf, onAlbumColumns, openHidden, openCollectionFromCard)
+    val collectionPages = collectionPages(pick, library, utilities, folders, deviceFolders, people, allPeople, statusTop, navBottom, collectionsGrid, peopleGrid, coverTransition, personOf, onAlbumColumns, openHidden, openCollectionFromCard)
     val peoplePage = collectionPages.peoplePage
     val collectionsPage = collectionPages.collectionsPage
     val documentsPage = collectionPages.documentsPage
@@ -740,9 +744,9 @@ private fun MainState.Scaffold(
                 }
             }
             Box(
-                // Wide windows: the right edge is a column of its own (page buttons, side bar),
+                // Wide windows: the left edge is the navigation rail's column,
                 // so nothing on the page sits under them.
-                Modifier.fillMaxSize().padding(end = if (wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp).graphicsLayer {
+                Modifier.fillMaxSize().padding(start = if (wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp).graphicsLayer {
                     val a = arrival.value
                     if (a != 1f) {
                         alpha = a.coerceIn(0f, 1f)
@@ -750,7 +754,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
+            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }
@@ -773,17 +777,53 @@ private fun MainState.Scaffold(
             animationSpec = if (tabBarHidden) snap() else tween(durationMillis = 220),
             label = "tabBarAlpha",
         )
-        // Wide windows: the bar stands on the right edge, low, where a thumb rests.
+        // Wide windows: a rail stands on the left edge, the near thumb's reach, with every place
+        // worth reaching on it.
         if (com.subhashh.lumen.ui.components.isWideWindow()) {
-            com.subhashh.lumen.ui.components.GlassSideBar(
+            val railWhere = when {
+                searching || settingsPage != null -> null
+                openCollection == CollectionKeys.Hidden -> com.subhashh.lumen.ui.components.RailDestination.Hidden
+                openCollection == CollectionKeys.Screenshots -> com.subhashh.lumen.ui.components.RailDestination.Screenshots
+                openCollection == CollectionKeys.Duplicates -> com.subhashh.lumen.ui.components.RailDestination.Duplicates
+                tab == LumenTab.Library -> com.subhashh.lumen.ui.components.RailDestination.Library
+                openCollection == null -> com.subhashh.lumen.ui.components.RailDestination.Collections
+                else -> null
+            }
+            com.subhashh.lumen.ui.components.GlassNavRail(
                 backdrop = backdrop,
                 enabled = !tabBarHidden,
-                selected = tab.takeUnless { searching },
-                onSelect = { selected ->
-                    if (selected == tab && !searching) openCollection = null
+                selected = railWhere,
+                onDestination = { dest ->
                     settingsPage = null
-                    tab = selected
                     searching = false
+                    when (dest) {
+                        com.subhashh.lumen.ui.components.RailDestination.Library -> {
+                            tab = LumenTab.Library
+                            openCollection = null
+                        }
+                        com.subhashh.lumen.ui.components.RailDestination.Collections -> {
+                            tab = LumenTab.Collections
+                            openCollection = null
+                        }
+                        com.subhashh.lumen.ui.components.RailDestination.Albums -> {
+                            tab = LumenTab.Collections
+                            openCollection = null
+                            // The albums sit below the dashboard block.
+                            scope.launch { collectionsGrid.animateScrollToItem(3) }
+                        }
+                        com.subhashh.lumen.ui.components.RailDestination.Screenshots -> {
+                            tab = LumenTab.Collections
+                            openCollection = CollectionKeys.Screenshots
+                        }
+                        com.subhashh.lumen.ui.components.RailDestination.Duplicates -> {
+                            tab = LumenTab.Collections
+                            openCollection = CollectionKeys.Duplicates
+                        }
+                        com.subhashh.lumen.ui.components.RailDestination.Hidden -> {
+                            tab = LumenTab.Collections
+                            if (hiddenUnlocked) openCollection = CollectionKeys.Hidden else openHidden()
+                        }
+                    }
                 },
                 searchSelected = searching,
                 onSearch = {
@@ -792,11 +832,11 @@ private fun MainState.Scaffold(
                 },
                 zoomLevel = zoomLevel.takeIf { tab == LumenTab.Library && !searching },
                 onZoomLevel = { zoomLevel = it },
-                showZoom = zoomable && (zoomBar || zoomLevel != ZoomLevel.All),
+                showZoom = zoomable && (zoomBar || zoomLevel != ZoomLevel.All) && tab == LumenTab.Library && !searching,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.CenterStart)
                     .graphicsLayer { alpha = tabBarAlpha }
-                    .padding(end = 16.dp, bottom = navBottom + 16.dp),
+                    .padding(start = 12.dp),
             )
         } else run {
             GlassTabBar(
@@ -865,9 +905,9 @@ private fun MainState.Scaffold(
 
         MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, hiddenActions.deleteFolder)
 
-        MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete)
+        MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, hiddenActions.hideToLastFolder, hiddenActions.lastHiddenFolder, unhide, shareHidden, deleteHidden, confirmDelete)
 
-        MainDialogs(this@Scaffold, pick, library, folders, allPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden, hidden, hiddenActions.hideInto, hiddenActions.moveToFolder, hiddenActions.createFolder, hiddenActions.renameFolder)
+        MainDialogs(this@Scaffold, pick, library, folders, deviceFolders, allPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden, hidden, hiddenActions.hideInto, hiddenActions.moveToFolder, hiddenActions.createFolder, hiddenActions.renameFolder)
 
         PhotoTransitionOverlay(transition)
         entrance?.let { exit ->

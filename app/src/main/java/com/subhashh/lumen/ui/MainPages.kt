@@ -96,6 +96,8 @@ internal fun BoxScope.MainPages(
     hiddenFolderList: List<HiddenFolder>?,
     utilities: List<MediaCollection>,
     folders: List<MediaCollection>,
+    /** Every album on the device, stacks or not: a stack's page shows its own members from here. */
+    deviceFolders: List<MediaCollection>,
     libraryItems: List<MediaItem>,
     librarySections: GridSections,
     openItems: List<MediaItem>?,
@@ -430,6 +432,46 @@ internal fun BoxScope.MainPages(
                     onTrash = onTrash,
                     onFavorite = onFavorite,
                 )
+                // A stack: its albums as a grid of their own, with its own top bar (see the screen).
+                CollectionKeys.stackId(nav.openCollection.orEmpty()) != null && nav.settingsPage == null -> {
+                    val id = CollectionKeys.stackId(nav.openCollection.orEmpty())
+                    val stack = stacks.firstOrNull { it.id == id }
+                    if (stack == null) {
+                        // Dissolved while it was open: there's no page left to show.
+                        androidx.compose.runtime.LaunchedEffect(id) { openCollection = null }
+                    } else {
+                        com.subhashh.lumen.ui.collections.StackAlbumsScreen(
+                            stack = stack,
+                            albums = com.subhashh.lumen.data.MediaCollections.stackAlbums(deviceFolders, stack),
+                            gridState = collectionGrid,
+                            contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+                            columns = albumColumns,
+                            onColumnsChange = onAlbumColumns,
+                            coverTransition = coverTransition,
+                            // Back from an album opened here returns to the stack, not to Collections.
+                            onOpen = { key ->
+                                stackOrigin = stack.id
+                                openCollection = key
+                            },
+                            onBack = { openCollection = null },
+                            // The same dialogs as a stack's menu in Collections: one place each.
+                            onAddAlbums = {
+                                // Only albums in other stacks are off limits; this stack's own
+                                // albums show as already in it.
+                                stackRequest = StackRequest(
+                                    stack = stack,
+                                    taken = stacks.filter { it.id != stack.id }.flatMapTo(HashSet()) { it.bucketIds },
+                                )
+                            },
+                            onRename = { stackNameRequest = stack },
+                            onDissolve = { dissolveRequest = stack },
+                            onRemoveAlbum = { album ->
+                                com.subhashh.lumen.data.AlbumStackStore.of(appContext).removeAlbum(stack.id, album.bucketId)
+                                reloadStacks()
+                            },
+                        )
+                    }
+                }
                 else -> {
                     // Collections and People keep one place here, under an album or person
                     // opened from them (see coverUnderlay): never rebuilt as its cover flies.
@@ -463,7 +505,8 @@ internal fun BoxScope.MainPages(
                                 ?: CollectionKeys.documentQuery(key)?.let { query ->
                                     com.subhashh.lumen.ui.collections.DocumentKinds.firstOrNull { it.second == query }?.let { stringResource(it.first) }
                                 }
-                                ?: (utilities + folders).firstOrNull { it.key == key }?.title
+                                // deviceFolders: a stack's member album is not in folders.
+                                ?: (utilities + deviceFolders).firstOrNull { it.key == key }?.title
                                 ?: hiddenFolderList?.firstOrNull { it.collection.key == key }?.collection?.title.orEmpty(),
                             selection = if (pick?.multiple == true) picked.keys else selection,
                             onSelectionChange = {
@@ -506,7 +549,7 @@ internal fun BoxScope.MainPages(
                                         cover = c,
                                         items = items,
                                         person = person,
-                                        folder = folders.firstOrNull { it.key == key }?.relativePath.orEmpty(),
+                                        folder = deviceFolders.firstOrNull { it.key == key }?.relativePath.orEmpty(),
                                         together = together,
                                         onRename = { personNameRequest = person },
                                         onMerge = {

@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.HorizontalDivider
 import com.subhashh.lumen.ui.settings.groupColors
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -432,6 +434,8 @@ internal fun AlbumCard(
     selected: Boolean? = null,
     /** On the square cover, e.g. for the open transition to find it. */
     coverModifier: Modifier = Modifier,
+    /** Holding the card: its own menu, where the grid has one (a stack's albums). */
+    onLongClick: (() -> Unit)? = null,
 ) {
     val onBackground = MaterialTheme.colorScheme.onBackground
     // Selected covers shrink a little inside their slot, like photos in the grid.
@@ -441,7 +445,7 @@ internal fun AlbumCard(
         label = "selectScale",
     )
     // The ripple follows the cover's corners at the top; square-ish below, where the name sits.
-    Column(Modifier.pressable(onClick, pressedScale = 0.96f, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp))) {
+    Column(Modifier.pressable(onClick, pressedScale = 0.96f, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 4.dp, bottomEnd = 4.dp), onLongClick = onLongClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             Box(
                 coverModifier
@@ -455,26 +459,13 @@ internal fun AlbumCard(
                 contentAlignment = Alignment.Center,
             ) {
                 val cover = collection.cover
-                if (cover != null) {
+                if (collection.stackAlbums > 0) {
+                    // A stack: its albums' covers as a collage, so several albums show as one.
+                    StackCollage(collection.stackCovers, collection.stackAlbums)
+                } else if (cover != null) {
                     Cover(cover)
                 } else {
                     Icon(LumenIcons.Folder, contentDescription = null, tint = onBackground.copy(alpha = 0.3f))
-                }
-            }
-            if (collection.stackAlbums > 0) {
-                // Which cards are stacks: their photos come from several folders, nothing moved.
-                Row(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .clip(Lumen.shapes.button)
-                        .background(Color.Black.copy(alpha = 0.42f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(LumenIcons.Stack, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.main_stack_badge), color = Color.White, fontSize = 11.sp, fontWeight = Lumen.type.emphasis)
                 }
             }
             if (selected != null) SelectionMark(selected, Modifier.align(Alignment.BottomEnd).padding(8.dp))
@@ -526,6 +517,58 @@ internal fun Cover(item: MediaItem) {
         modifier = Modifier.fillMaxSize(),
     )
 }
+
+/**
+ * A stack's cover: up to four of its albums' covers, two by two, so a stack reads as several
+ * albums at a glance rather than as one album's photo. Beyond four, the last tile carries "+N".
+ * One album shows full size; two split the card in half; three leave the bottom-right empty.
+ */
+@Composable
+internal fun StackCollage(covers: List<MediaItem>, albums: Int) {
+    val tiles = covers.take(4)
+    val extra = albums - tiles.size
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val gap = 2.dp
+        val w = (maxWidth - gap) / 2
+        val h = (maxHeight - gap) / 2
+        val newest = tiles.firstOrNull()
+        when {
+            // Nothing to show yet: a stack of empty albums.
+            newest == null -> Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.12f)))
+            tiles.size == 1 -> Cover(newest)
+            tiles.size == 2 -> {
+                Tile(newest, w, h, Modifier.offset(0.dp, 0.dp))
+                tiles.getOrNull(1)?.let { Tile(it, w, h, Modifier.offset(w + gap, 0.dp)) }
+                // The bottom half is one wide strip of the newest cover, so nothing looks cut off.
+                Box(Modifier.offset(0.dp, h + gap).size(maxWidth, h).clip(TileShape)) { Cover(newest) }
+            }
+            else -> {
+                Tile(newest, w, h, Modifier.offset(0.dp, 0.dp))
+                tiles.getOrNull(1)?.let { Tile(it, w, h, Modifier.offset(w + gap, 0.dp)) }
+                tiles.getOrNull(2)?.let { Tile(it, w, h, Modifier.offset(0.dp, h + gap)) }
+                // The fourth tile says how many albums are left out when there are more than four.
+                tiles.getOrNull(3)?.let {
+                    Tile(it, w, h, Modifier.offset(w + gap, h + gap), extra = if (extra > 0) extra else null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Tile(item: MediaItem, w: Dp, h: Dp, modifier: Modifier, extra: Int? = null) {
+    Box(modifier.size(w, h).clip(TileShape)) {
+        Cover(item)
+        if (extra != null) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                Text("+$extra", color = Color.White, fontSize = 20.sp, fontWeight = Lumen.type.strong)
+            }
+        }
+    }
+}
+
+/** The little gaps between a collage's tiles. */
+private val TileShape = RoundedCornerShape(2.dp)
 
 /**
  * Wide windows: People in a card (up to two rows of faces) beside Utilities as tiles with big

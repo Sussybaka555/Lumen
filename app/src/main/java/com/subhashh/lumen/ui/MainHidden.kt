@@ -45,6 +45,14 @@ internal class HiddenActions(
     val hide: (List<MediaItem>) -> Unit,
     /** Hides photos into the private vault, into [folder] ("" is the vault's root). */
     val hideInto: (List<MediaItem>, String) -> Unit,
+    /**
+     * Hides photos into the folder used last, with no sheet in the way: the one-tap hiding for
+     * people who always file photos in the same place. A folder that has since been deleted falls
+     * back to the vault's root.
+     */
+    val hideToLastFolder: (List<MediaItem>) -> Unit,
+    /** The folder [hideToLastFolder] would use, or "" when there is none to offer. */
+    val lastHiddenFolder: () -> String,
     val hideFolders: (List<MediaItem>) -> Unit,
     val runEncryption: (Boolean, String?) -> Unit,
     val shareHidden: (List<MediaItem>) -> Unit,
@@ -159,6 +167,8 @@ internal fun MainState.hiddenActions(
                     n++
                 }
             }
+            // Remembered so the next one-tap hide has somewhere to go.
+            if (items.isNotEmpty()) prefs.lastHiddenFolder = folder
             afterHiddenChange(
                 when {
                     n != items.size -> context.getString(R.string.main_hid_n_of, n, items.size)
@@ -167,6 +177,14 @@ internal fun MainState.hiddenActions(
                 },
             )
         }
+    }
+    // The folder the one-tap hide uses: the one used last, while it still exists.
+    val lastHiddenFolder: () -> String = {
+        val remembered = prefs.lastHiddenFolder
+        if (remembered.isNotEmpty() && remembered !in VaultFolders.folders(appContext)) "" else remembered
+    }
+    val hideToLastFolder: (List<MediaItem>) -> Unit = { items ->
+        if (!needsAllFiles()) hideInto(items, lastHiddenFolder())
     }
     val unhide: (List<MediaItem>) -> Unit = unhide@{ all ->
         // Three kinds of hidden item: encrypted in the vault, plain in the vault, and the old
@@ -459,7 +477,8 @@ internal fun MainState.hiddenActions(
     }
 
     return HiddenActions(
-        needsAllFiles, openHidden, showHidden, resetLock, unhide, hide, hideInto, hideFolders, runEncryption,
-        shareHidden, deleteHidden, confirmDelete, createFolder, renameFolder, deleteFolder, moveToFolder,
+        needsAllFiles, openHidden, showHidden, resetLock, unhide, hide, hideInto, hideToLastFolder, lastHiddenFolder,
+        hideFolders, runEncryption, shareHidden, deleteHidden, confirmDelete, createFolder, renameFolder,
+        deleteFolder, moveToFolder,
     )
 }

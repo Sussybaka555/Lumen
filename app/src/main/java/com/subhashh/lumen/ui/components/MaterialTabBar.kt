@@ -54,7 +54,7 @@ internal fun MaterialTabBar(
     onSearch: () -> Unit,
     modifier: Modifier,
     enabled: Boolean,
-    /** Wide windows: a rail standing on the right edge, tabs stacked, search below. */
+    /** Wide windows: a rail standing on the left edge, tabs stacked, search below. */
     vertical: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme

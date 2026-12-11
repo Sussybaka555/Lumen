@@ -198,6 +198,19 @@ class LumenPrefs(context: Context) {
         get() = prefs.getBoolean(KeySlideShuffle, false)
         set(value) = prefs.edit { putBoolean(KeySlideShuffle, value) }
 
+    /**
+     * Sharing sends a cleaned copy: no GPS, no camera make or model, no serials, no timestamps.
+     * Off by default, since it costs a copy of every shared photo.
+     */
+    var stripShareMetadata: Boolean
+        get() = prefs.getBoolean(KeyStripShareMetadata, false)
+        set(value) = prefs.edit { putBoolean(KeyStripShareMetadata, value) }
+
+    /** The folder Hidden's "hide to..." one-tap action last used; empty means the vault root. */
+    var lastHiddenFolder: String
+        get() = prefs.getString(KeyLastHiddenFolder, "").orEmpty()
+        set(value) = prefs.edit { putString(KeyLastHiddenFolder, value) }
+
     /** Slideshow starts over at the end instead of stopping. */
     var slideshowRepeat: Boolean
         get() = prefs.getBoolean(KeySlideRepeat, false)
@@ -500,6 +513,8 @@ class LumenPrefs(context: Context) {
         const val KeyShowMaps = "show_maps"
         const val KeyMapStyle = "map_style"
         const val KeySwipeUpDetails = "swipe_up_details"
+        const val KeyStripShareMetadata = "strip_share_metadata"
+        const val KeyLastHiddenFolder = "last_hidden_folder"
         const val KeyTextVideoVersion = "text_video_version"
         const val KeyOnboardingDone = "onboarding_done"
         const val KeyAnnouncedUpdate = "announced_update"

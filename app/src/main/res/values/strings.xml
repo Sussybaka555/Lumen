@@ -42,6 +42,7 @@
     <!-- Search -->
     <string name="main_people">People</string>
     <string name="main_albums">Albums</string>
+    <string name="main_duplicates">Duplicates</string>
     <string name="main_add_name">Add Name</string>
     <string name="main_search_looking_inside">Looking inside photos…</string>
     <plurals name="main_search_results">
@@ -873,6 +874,11 @@
     <string name="settings_encrypt_weak_lock">Your encrypted items are protected by your PIN or pattern. If someone copies Lumen’s vault folder off this phone, a PIN or pattern can be guessed with enough computing power. For stronger protection, use Change Lumen Lock above and choose a password.</string>
     <string name="settings_hidden_screenshots">Allow Screenshots</string>
     <string name="settings_hidden_screenshots_subtitle">Off: Hidden can’t be screenshotted or recorded, and is blank in recent apps</string>
+    <string name="settings_sharing">Sharing</string>
+    <string name="main_share_without_details">Share without details</string>
+    <string name="settings_strip_metadata">Strip details when sharing</string>
+    <string name="settings_strip_metadata_subtitle">Shares a cleaned copy without location, camera model, serial numbers or the date taken. Photos you share stay untouched; videos are shared as they are.</string>
+    <string name="common_hide_to_folder">Hide to %1$s</string>
     <string name="settings_kw_hidden_screenshots">screenshot screen recording recents secure hidden privacy</string>
 
     <!-- Settings: Permissions -->
@@ -1883,4 +1889,8 @@
     <string name="main_stack_remove">Remove from Stack</string>
     <string name="main_stack_title">Stack name</string>
     <string name="main_stack_dissolve_message">The albums stay where they are and nothing is deleted; they just stop being shown together.</string>
+    <string name="main_stack_empty">No albums in this stack</string>
+    <string name="main_stack_empty_hint">Add albums with ⋯ → Add to Stack…</string>
+    <string name="main_stack_manage">Manage Stack</string>
+    <string name="main_stack_open">Open Stack</string>
 </resources>

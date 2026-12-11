@@ -5,6 +5,8 @@ import com.subhashh.lumen.ui.theme.LocalMotion
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,9 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.lerp
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -401,16 +403,42 @@ private val PillInset = 4.dp
 /** How much taller than the bar the pill stands while lifted. */
 private val PillLift = 12.dp
 
+/** A destination on a wide window's rail. */
+enum class RailDestination(@StringRes val label: Int, val icon: ImageVector) {
+    Library(R.string.main_library, LumenIcons.Library),
+    Collections(R.string.main_collections, LumenIcons.Collections),
+    Albums(R.string.main_albums, LumenIcons.Folder),
+    Screenshots(R.string.data_filter_screenshots, LumenIcons.Screenshot),
+    Duplicates(R.string.main_duplicates, LumenIcons.Stack),
+    Hidden(R.string.main_hidden, LumenIcons.Lock);
+
+    /** The filled twin, where one exists: the selected destination reads at a glance. */
+    val selectedIcon: ImageVector
+        get() = when (this) {
+            Library -> LumenIcons.LibraryFilled
+            Collections -> LumenIcons.CollectionsFilled
+            Albums -> LumenIcons.FolderOpen
+            else -> icon
+        }
+}
+
+/** A rail destination's cell: six of them still fit a tablet's height. */
+internal val RailItem = 66.dp
+/** A zoom cell on the rail: shorter, since its labels are one word. */
+internal val RailZoomItem = 52.dp
+
 /**
- * Wide windows (tablet, desktop mode, an unfolded phone): the bar stands on the right edge, low,
- * where a thumb rests holding the device. Years / Months / All (while shown) above the tabs,
- * search below them; the same glass and liquid pill as [GlassTabBar], moving up and down.
+ * Wide windows (tablet, desktop mode, an unfolded phone): a rail stands on the left edge, the
+ * thumb's reach on a held device being the near edge, and every place worth reaching sits on it:
+ * Library, Collections, Albums, Screenshots, Duplicates, Hidden. Years / Months / All (while
+ * shown) above them, search below; the same glass and liquid pill as [GlassTabBar], moving up
+ * and down.
  */
 @Composable
-fun GlassSideBar(
+fun GlassNavRail(
     backdrop: Backdrop,
-    selected: LumenTab?,
-    onSelect: (LumenTab) -> Unit,
+    selected: RailDestination?,
+    onDestination: (RailDestination) -> Unit,
     searchSelected: Boolean,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
@@ -419,14 +447,64 @@ fun GlassSideBar(
     onZoomLevel: (ZoomLevel) -> Unit = {},
     showZoom: Boolean = false,
 ) {
-    if (com.subhashh.lumen.ui.theme.Lumen.material) {
-        if (enabled) MaterialTabBar(selected, onSelect, searchSelected, onSearch, modifier, enabled, vertical = true)
-        return
-    }
     val haptics = LocalHapticFeedback.current
     val colors = LocalGlassColors.current
+    val pick: (RailDestination) -> Unit = { dest ->
+        if (dest != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onDestination(dest)
+    }
+    if (com.subhashh.lumen.ui.theme.Lumen.material) {
+        Column(
+            // A short wide window (a folded phone) can't hold the whole rail: it scrolls instead.
+            modifier.verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Gap),
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(SideWidth)
+                    .materialSurface(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(32.dp))
+                    .clip(RoundedCornerShape(32.dp))
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                RailDestination.entries.forEach { dest ->
+                    val current = dest == selected
+                    Column(
+                        modifier = Modifier
+                            .width(SideWidth - 16.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .pressable(onClick = { pick(dest) }, enabled = enabled, pressedScale = 0.95f)
+                            .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(if (current) dest.selectedIcon else dest.icon, contentDescription = null, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.height(3.dp))
+                        Text(stringResource(dest.label), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(Bar)
+                    .materialSurface(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(50))
+                    .clip(RoundedCornerShape(50))
+                    .pressable(onClick = { if (!searchSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onSearch() }, enabled = enabled),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (searchSelected) LumenIcons.SearchFilled else LumenIcons.Search,
+                    contentDescription = stringResource(R.string.common_search),
+                )
+            }
+        }
+        return
+    }
     Column(
-        modifier,
+        // A short wide window (a folded phone) can't hold the whole rail: it scrolls instead.
+        modifier.verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Gap),
     ) {
@@ -440,7 +518,7 @@ fun GlassSideBar(
                 count = ZoomLevel.entries.size,
                 selected = zoomLevel?.ordinal,
                 enabled = enabled,
-                itemHeight = SideZoomItem,
+                itemHeight = RailZoomItem,
                 onSelect = { i ->
                     val level = ZoomLevel.entries[i]
                     if (level != zoomLevel) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -448,33 +526,29 @@ fun GlassSideBar(
                 },
             ) { i, onClick ->
                 val level = ZoomLevel.entries[i]
-                val tint by animateColorAsState(if (level == zoomLevel) colors.content else colors.contentSecondary, label = "sideZoomTint")
+                val tint by animateColorAsState(if (level == zoomLevel) colors.content else colors.contentSecondary, label = "railZoomTint")
                 Box(Modifier.fillMaxSize().pressable(onClick, enabled, pressedScale = 0.9f), contentAlignment = Alignment.Center) {
-                    Text(stringResource(level.label), color = tint, fontSize = 13.sp, fontWeight = if (level == zoomLevel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                    Text(stringResource(level.label), color = tint, fontSize = 12.sp, fontWeight = if (level == zoomLevel) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
                 }
             }
         }
         VerticalPillGroup(
             backdrop = backdrop,
-            count = LumenTab.entries.size,
+            count = RailDestination.entries.size,
             selected = selected?.ordinal,
             enabled = enabled,
-            itemHeight = SideTabItem,
-            onSelect = { i ->
-                val tab = LumenTab.entries[i]
-                if (tab != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onSelect(tab)
-            },
+            itemHeight = RailItem,
+            onSelect = { i -> pick(RailDestination.entries[i]) },
         ) { i, onClick ->
-            val tab = LumenTab.entries[i]
+            val dest = RailDestination.entries[i]
             Column(
                 Modifier.fillMaxSize().pressable(onClick, enabled, pressedScale = 0.9f),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Icon(if (tab == selected) tab.selectedIcon else tab.icon, contentDescription = null, tint = colors.content, modifier = Modifier.size(24.dp))
+                Icon(if (dest == selected) dest.selectedIcon else dest.icon, contentDescription = null, tint = colors.content, modifier = Modifier.size(23.dp))
                 Spacer(Modifier.height(2.dp))
-                Text(stringResource(tab.label), color = colors.content, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(stringResource(dest.label), color = colors.content, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
         Box(
@@ -501,7 +575,7 @@ fun GlassSideBar(
 
 /** A tall glass capsule of [count] items, one [Bar] wide, with the liquid pill on [selected]. */
 @Composable
-private fun VerticalPillGroup(
+internal fun VerticalPillGroup(
     backdrop: Backdrop,
     count: Int,
     selected: Int?,
@@ -564,9 +638,5 @@ private fun VerticalPillGroup(
     }
 }
 
-/** The side bar's width: "Collections" fits on one line under its icon. */
-private val SideWidth = 84.dp
-/** A tall tab: an easy target at the edge of a big screen. */
-private val SideTabItem = 100.dp
-/** Years / Months / All in the side bar: each as tall as the bar is wide, so its highlight is round like the tabs'. */
-private val SideZoomItem = SideWidth - PillInset * 2
+/** The rail's width: "Collections" fits on one line under its icon. */
+internal val SideWidth = 84.dp

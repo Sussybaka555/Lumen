@@ -44,6 +44,8 @@ internal fun MainState.collectionPages(
     library: List<MediaItem>?,
     utilities: List<MediaCollection>,
     folders: List<MediaCollection>,
+    /** Every album on the device, stacks included: a stack's card is one. */
+    deviceFolders: List<MediaCollection>,
     people: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     allPeople: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     statusTop: Dp,

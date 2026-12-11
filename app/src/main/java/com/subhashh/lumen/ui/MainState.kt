@@ -171,6 +171,8 @@ internal class MainState(
     var stackRequest by mutableStateOf<StackRequest?>(null)
     /** The stack waiting for a yes before it's dissolved; null when nothing is asking. */
     var dissolveRequest by mutableStateOf<AlbumStack?>(null)
+    /** The stack whose album is open, so Back from that album returns to the stack's page. */
+    var stackOrigin by mutableStateOf<Long?>(null)
 
     /** Reads every stack again, off the main thread: the call blocks on SQLite. */
     suspend fun loadStacks() {

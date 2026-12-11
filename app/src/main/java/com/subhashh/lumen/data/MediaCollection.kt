@@ -124,6 +124,8 @@ data class MediaCollection(
     val stackAlbums: Int = 0,
     /** The device folder this album is (0 for utilities, stacks and empty albums). */
     val bucketId: Long = 0,
+    /** A stack's albums' covers, newest first: the tiles of its 2×2 collage. */
+    val stackCovers: List<MediaItem> = emptyList(),
 )
 
 /** How the Albums section is ordered; pinned albums always come first. */
@@ -238,6 +240,10 @@ object MediaCollections {
      * its photos gathered by folder and nothing moved on disk. Arranged with the rest, so a
      * stack sorts like any album (by its newest photo) and dissolves out of the list when the
      * albums inside it are gone.
+     *
+     * The albums *inside* a stack are left out: they're reached through the stack's own page,
+     * so the grid shows each album once. [folders] itself is untouched — callers that need
+     * every album (the stack picker, Hidden's folders) pass their own unfiltered list.
      */
     fun withStacks(
         folders: List<MediaCollection>,
@@ -245,21 +251,37 @@ object MediaCollections {
         settings: AlbumSettings = AlbumSettings(),
     ): List<MediaCollection> {
         if (stacks.isEmpty()) return folders
+        // Every album that lives inside some stack, by the folder it is.
         val byKey = folders.associateBy { it.key }
         val extra = stacks.mapNotNull { stack ->
             val inside = stack.bucketIds.mapNotNull { byKey[CollectionKeys.folder(it)] }
             if (inside.isEmpty()) return@mapNotNull null
+            val covers = inside.mapNotNull { it.cover }
             MediaCollection(
                 key = CollectionKeys.stack(stack.id),
                 title = stack.title,
-                cover = inside.mapNotNull { it.cover }.maxByOrNull { it.takenAt },
+                cover = covers.maxByOrNull { it.takenAt },
                 count = inside.sumOf { it.count },
                 latestAt = inside.maxOfOrNull { it.latestAt } ?: 0L,
                 stackAlbums = inside.size,
+                // The collage's four tiles: each album's cover, newest first.
+                stackCovers = covers.sortedByDescending { it.takenAt },
             )
         }
         if (extra.isEmpty()) return folders
-        return arrange(folders + extra, settings)
+        // Albums inside a stack aren't shown on their own; the stack stands for them.
+        val stacked = stacks.flatMapTo(HashSet()) { it.bucketIds }
+        val top = folders.filterNot { it.bucketId in stacked }
+        return arrange(top + extra, settings)
+    }
+
+    /** The albums of a stack, in the order the stack lists them, from every device album. */
+    fun stackAlbums(
+        folders: List<MediaCollection>,
+        stack: AlbumStack,
+    ): List<MediaCollection> {
+        val byKey = folders.associateBy { it.key }
+        return stack.bucketIds.mapNotNull { byKey[CollectionKeys.folder(it)] }
     }
 
     /** Pinned first (in pin order), then by [settings]'s sort. */
