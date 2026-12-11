@@ -208,4 +208,5 @@
     <string name="main_people_circles">Cercuri</string>
     <string name="main_people_squares">Pătrate</string>
     <string name="main_view_mosaic">Mozaic</string>
+    <string name="settings_kw_strip_metadata">eliminare metadate exif locație confidențialitate partajare detalii cameră</string>
 </resources>

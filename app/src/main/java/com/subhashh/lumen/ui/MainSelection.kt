@@ -317,6 +317,21 @@ internal fun BoxScope.MainSelectionBars(
                         MenuItem(stringResource(R.string.main_move_to_album_ellipsis)) { albumRequest = AlbumRequest(move = true, items = selectedItems) },
                         MenuItem(stringResource(R.string.main_copy_to_album_ellipsis)) { albumRequest = AlbumRequest(move = false, items = selectedItems) },
                     ),
+                    chosen.filter { CollectionKeys.stackId(it.key) == null && it.bucketId != 0L }
+                        .takeIf { it.isNotEmpty() }
+                        ?.let { nonStack ->
+                            listOf(
+                                MenuItem(stringResource(R.string.main_stack_add)) {
+                                    val ids = nonStack.map { it.bucketId }
+                                    endSelection()
+                                    if (stacks.isEmpty()) {
+                                        stackRequest = StackRequest(preselected = ids)
+                                    } else {
+                                        stackChoiceRequest = ids
+                                    }
+                                },
+                            )
+                        },
                     listOf(
                         MenuItem(stringResource(if (albumSelection.orEmpty().size > 1) R.string.main_hide_folders else R.string.main_hide_folder)) { hideFolders(selectedItems) },
                         MenuItem(stringResource(if (albumSelection.orEmpty().size > 1) R.string.main_exclude_folders else R.string.main_exclude_folder)) {

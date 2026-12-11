@@ -1035,4 +1035,5 @@
     <string name="settings_reminder_no_note">无描述</string>
     <string name="settings_reminder_cancel_title">取消此提醒？</string>
     <string name="settings_reminder_cancel">取消提醒</string>
+    <string name="settings_kw_strip_metadata">清除元数据 exif 位置 隐私 分享 详情 相机</string>
 </resources>

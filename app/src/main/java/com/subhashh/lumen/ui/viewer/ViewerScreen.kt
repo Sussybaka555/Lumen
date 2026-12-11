@@ -96,7 +96,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.pointer.pointerInput
@@ -243,12 +242,6 @@ fun ViewerScreen(
         ViewerMotion(scope, flingVelocity, onSheetSnap = {
             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }).apply { swipeUpOpens = com.subhashh.lumen.data.LumenPrefs(context).swipeUpForDetails }
-    }
-    var preloadNeighbors by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        withFrameNanos { }
-        preloadNeighbors = true
     }
     val sheetVisible by remember { derivedStateOf { motion.reveal > 0f } }
     // Settings → Photos & Videos → Maps, read each time the viewer opens.
@@ -748,9 +741,7 @@ fun ViewerScreen(
             HorizontalPager(
                 state = pager,
                 key = { pages.value.getOrNull(it)?.id ?: -1L - it },
-                // Neighbors come a couple of frames after the first page, so the viewer's first
-                // frame builds one page instead of three.
-                beyondViewportPageCount = if (preloadNeighbors) 1 else 0,
+                beyondViewportPageCount = 1,
                 userScrollEnabled = !zoomed && !motion.dragging && atRest && !panelTouch,
                 modifier = Modifier
                     .fillMaxSize()

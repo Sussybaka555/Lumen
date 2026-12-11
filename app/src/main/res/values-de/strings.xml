@@ -214,4 +214,5 @@
     <string name="settings_grid_footer">Die Überschriften werden angezeigt, wenn die Fotos nach Datum sortiert sind.</string>
     <string name="data_sort_date">Datum</string>
     <string name="data_sort_a_z">A bis Z</string>
+    <string name="settings_kw_strip_metadata">Metadaten entfernen exif Standort Datenschutz Teilen Details Kamera</string>
 </resources>

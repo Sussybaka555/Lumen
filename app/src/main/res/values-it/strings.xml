@@ -148,4 +148,5 @@
         <item quantity="many">Nascondere %1$d cartelle?</item>
         <item quantity="other">Nascondere %1$d cartelle?</item>
     </plurals>
+    <string name="settings_kw_strip_metadata">rimuovi metadati exif posizione privacy condivisione dettagli fotocamera</string>
 </resources>

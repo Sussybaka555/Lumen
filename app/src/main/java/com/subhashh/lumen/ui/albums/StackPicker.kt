@@ -79,6 +79,8 @@ fun StackPicker(
     stack: AlbumStack? = null,
     /** Albums other stacks already show: a tick would put them in two. */
     taken: Set<Long> = emptySet(),
+    /** Album bucket IDs pre-selected when opening from multi-select. */
+    preselected: List<Long> = emptyList(),
     onDone: (name: String, albums: List<MediaCollection>) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -104,6 +106,7 @@ fun StackPicker(
                 albums = albums,
                 stack = stack,
                 taken = taken,
+                preselected = preselected,
                 onDone = onDone,
                 onDismiss = onDismiss,
             )
@@ -117,6 +120,7 @@ private fun Sheet(
     albums: List<MediaCollection>,
     stack: AlbumStack?,
     taken: Set<Long>,
+    preselected: List<Long>,
     onDone: (name: String, albums: List<MediaCollection>) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -126,11 +130,13 @@ private fun Sheet(
     val accent = colors.accent
     var name by remember(stack?.id) { mutableStateOf(stack?.title.orEmpty()) }
     // Albums are kept in the order they were ticked, not the grid's: that's the stack's order.
-    var picked by remember(stack?.id) {
+    var picked by remember(stack?.id, preselected) {
         val start = stack?.bucketIds.orEmpty()
+        val pre = preselected.filter { it !in start && it !in taken }
+        val combined = start + pre
         mutableStateOf(
-            albums.filter { it.bucketId != 0L && it.bucketId in start }
-                .sortedBy { start.indexOf(it.bucketId) },
+            albums.filter { it.bucketId != 0L && it.bucketId in combined }
+                .sortedBy { combined.indexOf(it.bucketId) },
         )
     }
     val focus = remember { FocusRequester() }

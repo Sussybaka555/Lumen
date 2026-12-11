@@ -996,4 +996,5 @@
         <item quantity="other">%1$d fichiers cachés</item>
     </plurals>
     <string name="licenses_used_backdrop">Le Liquid Glass que vous voyez partout dans Lumen</string>
+    <string name="settings_kw_strip_metadata">supprimer métadonnées exif localisation confidentialité partage détails appareil photo</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,9 +72,10 @@ fun FilmStrip(items: List<MediaItem>, pager: PagerState, height: Dp, modifier: M
     var skim by remember { mutableStateOf<Float?>(null) }
     var skimJob by remember { mutableStateOf<Job?>(null) }
 
-    val position = { skim ?: (pager.currentPage + pager.currentPageOffsetFraction) }
-    // Which thumbnails exist: a screenful either side of the photo shown (recomposes per page).
-    val centre = (skim?.roundToInt() ?: pager.currentPage).coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    val settled by remember(pager) { derivedStateOf { pager.settledPage } }
+    val position = { skim ?: settled.toFloat() }
+    // Which thumbnails exist: a screenful either side of the settled photo (recomposes per settled page).
+    val centre = (skim?.roundToInt() ?: settled).coerceIn(0, (items.size - 1).coerceAtLeast(0))
     val reach = (LocalConfiguration.current.screenWidthDp / (sliceDp + GapDp) / 2f).toInt() + 3
     val window = (centre - reach).coerceAtLeast(0)..(centre + reach).coerceAtMost(items.lastIndex)
 

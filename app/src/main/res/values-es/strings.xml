@@ -384,4 +384,5 @@
     <string name="main_select_items">Seleccionar Elementos</string>
     <string name="main_metadata_removed">Eliminado %1$s</string>
     <string name="main_metadata_failed">no se pudo cambiar %1$s</string>
+    <string name="settings_kw_strip_metadata">eliminar metadatos exif ubicación privacidad compartir detalles cámara</string>
 </resources>

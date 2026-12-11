@@ -78,6 +78,7 @@ internal data class HiddenFolderNameRequest(val folder: String?, val parent: Str
 internal data class StackRequest(
     val stack: AlbumStack? = null,
     val taken: Set<Long> = emptySet(),
+    val preselected: List<Long> = emptyList(),
 )
 
 /** "Not Chiara", or "Not This Person" before they're named. */

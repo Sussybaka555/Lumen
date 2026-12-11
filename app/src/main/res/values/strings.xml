@@ -878,6 +878,7 @@
     <string name="main_share_without_details">Share without details</string>
     <string name="settings_strip_metadata">Strip details when sharing</string>
     <string name="settings_strip_metadata_subtitle">Shares a cleaned copy without location, camera model, serial numbers or the date taken. Photos you share stay untouched; videos are shared as they are.</string>
+    <string name="settings_kw_strip_metadata">strip metadata exif location privacy sharing details camera</string>
     <string name="common_hide_to_folder">Hide to %1$s</string>
     <string name="settings_kw_hidden_screenshots">screenshot screen recording recents secure hidden privacy</string>
 

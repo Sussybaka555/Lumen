@@ -21,8 +21,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import coil3.request.ImageRequest
+import coil3.size.Precision
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.ui.images.versioned
 import com.subhashh.lumen.ui.images.version
@@ -53,6 +56,10 @@ fun PhotoPage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val density = LocalDensity.current
+    val screenW = with(density) { config.screenWidthDp.dp.roundToPx().coerceAtLeast(1) }
+    val screenH = with(density) { config.screenHeightDp.dp.roundToPx().coerceAtLeast(1) }
     val state = rememberZoomableImageState(
         rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 8f)),
     )
@@ -101,10 +108,12 @@ fun PhotoPage(
         }
     }
     ZoomableAsyncImage(
-        model = remember(item.version) {
+        model = remember(item.version, screenW, screenH) {
             ImageRequest.Builder(context)
                 .data(item.uri)
                 .versioned(item)
+                .size(screenW, screenH)
+                .precision(Precision.INEXACT)
                 // Sharp from the first frame when the open transition already decoded it at
                 // screen size; neighbors not decoded yet start from the grid thumbnail.
                 .placeholderMemoryCacheKey(bestPlaceholderKey(SingletonImageLoader.get(context), item))

@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,10 +31,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.AlbumStack
 import com.subhashh.lumen.data.MediaCollection
@@ -40,6 +45,9 @@ import com.subhashh.lumen.ui.components.DialogAction
 import com.subhashh.lumen.ui.components.DialogActionList
 import com.subhashh.lumen.ui.components.DialogScrim
 import com.subhashh.lumen.ui.components.DialogTitle
+import com.subhashh.lumen.ui.components.GlassMenu
+import com.subhashh.lumen.ui.components.MenuItem
+import com.subhashh.lumen.ui.components.dialogAlignment
 import com.subhashh.lumen.ui.components.dialogCard
 import com.subhashh.lumen.ui.components.dialogWidth
 import com.subhashh.lumen.ui.components.pinchColumns
@@ -79,10 +87,12 @@ fun StackAlbumsScreen(
     var menuOpen by remember(stack.id) { mutableStateOf(false) }
     var removing by remember(stack.id) { mutableStateOf<MediaCollection?>(null) }
     val colors = Lumen.colors
+    val backdrop = rememberLayerBackdrop()
     // Pinch to change columns only: a long press here is what takes an album out of the stack,
     // so it must not also start a drag that selects albums.
     val pinch = Modifier.pinchColumns(StackColumnSteps, columns, onColumnsChange)
-    Column(modifier.fillMaxSize().background(colors.groupedPage)) {
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().layerBackdrop(backdrop).background(colors.groupedPage)) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -163,38 +173,42 @@ fun StackAlbumsScreen(
                 )
             }
         }
-    }
-    DialogScrim(open = menuOpen, onDismiss = { menuOpen = false })
-    if (menuOpen) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(Modifier.width(dialogWidth(320.dp)).dialogCard()) {
-                DialogTitle(stack.title, oneLine = true)
-                DialogActionList(
-                    listOf(
-                        DialogAction(stringResource(R.string.main_stack_add)) {
-                            menuOpen = false
-                            onAddAlbums()
-                        },
-                        DialogAction(stringResource(R.string.main_stack_rename)) {
-                            menuOpen = false
-                            onRename()
-                        },
-                        DialogAction(stringResource(R.string.main_stack_dissolve)) {
-                            menuOpen = false
-                            onDissolve()
-                        },
-                        DialogAction(stringResource(R.string.common_cancel)) { menuOpen = false },
-                    ),
-                )
-            }
-        }
+        BackHandler(enabled = menuOpen) { menuOpen = false }
+        GlassMenu(
+            backdrop = backdrop,
+            open = menuOpen,
+            onDismiss = { menuOpen = false },
+            sections = listOf(
+                listOf(
+                    MenuItem(stringResource(R.string.main_stack_add)) { onAddAlbums() },
+                    MenuItem(stringResource(R.string.main_stack_rename)) { onRename() },
+                ),
+                listOf(
+                    MenuItem(stringResource(R.string.main_stack_dissolve), destructive = true) { onDissolve() },
+                ),
+            ),
+            origin = TransformOrigin(1f, 0f),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 56.dp, end = 16.dp),
+        )
     }
     val gone = removing
+    if (gone != null) BackHandler(onBack = { removing = null })
     DialogScrim(open = gone != null, onDismiss = { removing = null })
     if (gone != null) {
+        val material = Lumen.material
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(Modifier.width(dialogWidth(320.dp)).dialogCard()) {
+            Column(
+                Modifier
+                    .width(dialogWidth(320.dp))
+                    .dialogCard()
+                    .padding(top = if (material) 24.dp else 20.dp),
+                horizontalAlignment = dialogAlignment,
+            ) {
                 DialogTitle(gone.title, oneLine = true)
+                Spacer(Modifier.height(if (material) 18.dp else 14.dp))
                 DialogActionList(
                     listOf(
                         DialogAction(stringResource(R.string.main_stack_remove)) {

@@ -1568,4 +1568,5 @@
     <string name="smart_search_delete_data">Также удалить индекс</string>
     <string name="smart_text_delete_data">Также удалить найденный текст</string>
     <string name="smart_faces_delete_data">Также удалить людей</string>
+    <string name="settings_kw_strip_metadata">удалить метаданные exif геолокация конфиденциальность отправка детали камера</string>
 </resources>

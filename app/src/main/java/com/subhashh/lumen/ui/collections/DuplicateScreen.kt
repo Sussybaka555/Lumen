@@ -1,5 +1,6 @@
 package com.subhashh.lumen.ui.collections
 
+import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -380,6 +381,16 @@ private fun ThumbCell(item: MediaItem, isBest: Boolean, selected: Boolean, onCli
         Spacer(Modifier.height(4.dp))
         Text(
             stringResource(R.string.dup_resolution, item.width, item.height),
+            fontSize = 10.sp,
+            color = colors.secondary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(ThumbSize),
+        )
+        val sizeText = remember(item.size) { Formatter.formatShortFileSize(context, item.size) }
+        Text(
+            sizeText,
             fontSize = 10.sp,
             color = colors.secondary,
             textAlign = TextAlign.Center,

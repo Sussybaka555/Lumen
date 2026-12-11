@@ -79,4 +79,5 @@
     <string name="main_unlock_lumen">فتح Lumen</string>
     <string name="main_pick_choose_photos">اختر الصور</string>
     <string name="main_pick_choose_a_photo">اخار صورة</string>
+    <string name="settings_kw_strip_metadata">مسح البيانات الوصفية exif الموقع الخصوصية المشاركة التفاصيل الكاميرا</string>
 </resources>

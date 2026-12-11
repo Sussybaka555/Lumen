@@ -3,15 +3,26 @@ package com.subhashh.lumen.ui
 import android.app.Activity
 import android.os.Environment
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.subhashh.lumen.R
 import com.subhashh.lumen.ai.HfTokenStore
@@ -29,7 +40,14 @@ import com.subhashh.lumen.ui.albums.AlbumTarget
 import com.subhashh.lumen.ui.albums.StackPicker
 import com.subhashh.lumen.ui.components.ConfirmDialog
 import com.subhashh.lumen.ui.components.Confirmation
+import com.subhashh.lumen.ui.components.DialogAction
+import com.subhashh.lumen.ui.components.DialogActionList
+import com.subhashh.lumen.ui.components.DialogScrim
+import com.subhashh.lumen.ui.components.DialogTitle
 import com.subhashh.lumen.ui.components.RenameDialog
+import com.subhashh.lumen.ui.components.dialogAlignment
+import com.subhashh.lumen.ui.components.dialogCard
+import com.subhashh.lumen.ui.components.dialogWidth
 import com.subhashh.lumen.ui.hidden.HiddenFolderPicker
 import com.subhashh.lumen.ui.hidden.HiddenLockScreen
 import com.subhashh.lumen.ui.hidden.LockFlow
@@ -473,12 +491,58 @@ internal fun BoxScope.MainDialogs(
             onDismiss = { dissolveRequest = null },
         )
 
+        val stackChoice = stackChoiceRequest
+        if (stackChoice != null) BackHandler(onBack = { stackChoiceRequest = null })
+        DialogScrim(open = stackChoice != null, onDismiss = { stackChoiceRequest = null })
+        if (stackChoice != null) {
+            val material = com.subhashh.lumen.ui.theme.Lumen.material
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier
+                        .width(dialogWidth(320.dp))
+                        .dialogCard()
+                        .padding(top = if (material) 24.dp else 20.dp),
+                    horizontalAlignment = dialogAlignment,
+                ) {
+                    DialogTitle(stringResource(R.string.main_stack_add), oneLine = true)
+                    Spacer(Modifier.height(if (material) 18.dp else 14.dp))
+                    DialogActionList(
+                        buildList {
+                            add(
+                                DialogAction(stringResource(R.string.main_stack_new), primary = true) {
+                                    stackChoiceRequest = null
+                                    stackRequest = StackRequest(
+                                        taken = stacks.flatMapTo(HashSet()) { it.bucketIds },
+                                        preselected = stackChoice,
+                                    )
+                                },
+                            )
+                            for (existing in stacks) {
+                                add(
+                                    DialogAction(existing.title) {
+                                        stackChoiceRequest = null
+                                        stackRequest = StackRequest(
+                                            stack = existing,
+                                            taken = stacks.filter { it.id != existing.id }.flatMapTo(HashSet()) { it.bucketIds },
+                                            preselected = stackChoice,
+                                        )
+                                    },
+                                )
+                            }
+                            add(DialogAction(stringResource(R.string.common_cancel)) { stackChoiceRequest = null })
+                        },
+                    )
+                }
+            }
+        }
+
         StackPicker(
             open = stackRequest != null,
             title = stringResource(if (stackRequest?.stack == null) R.string.main_stack_new else R.string.main_stack_add),
             albums = deviceFolders,
             stack = stackRequest?.stack,
             taken = stackRequest?.taken.orEmpty(),
+            preselected = stackRequest?.preselected.orEmpty(),
             onDone = { name, chosen ->
                 val request = stackRequest
                 stackRequest = null

@@ -169,6 +169,8 @@ internal class MainState(
     var stackNameRequest by mutableStateOf<AlbumStack?>(null)
     /** Choosing albums for a stack: adding to the one at [stack], or a new one when it's null. */
     var stackRequest by mutableStateOf<StackRequest?>(null)
+    /** Folder bucket IDs waiting to be added to a new or existing stack, or null. */
+    var stackChoiceRequest by mutableStateOf<List<Long>?>(null)
     /** The stack waiting for a yes before it's dissolved; null when nothing is asking. */
     var dissolveRequest by mutableStateOf<AlbumStack?>(null)
     /** The stack whose album is open, so Back from that album returns to the stack's page. */
