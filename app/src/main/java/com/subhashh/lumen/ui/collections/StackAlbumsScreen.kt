@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -166,7 +167,7 @@ fun StackAlbumsScreen(
     DialogScrim(open = menuOpen, onDismiss = { menuOpen = false })
     if (menuOpen) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(Modifier.dialogWidth(320.dp).dialogCard()) {
+            Column(Modifier.width(dialogWidth(320.dp)).dialogCard()) {
                 DialogTitle(stack.title, oneLine = true)
                 DialogActionList(
                     listOf(
@@ -192,7 +193,7 @@ fun StackAlbumsScreen(
     DialogScrim(open = gone != null, onDismiss = { removing = null })
     if (gone != null) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(Modifier.dialogWidth(320.dp).dialogCard()) {
+            Column(Modifier.width(dialogWidth(320.dp)).dialogCard()) {
                 DialogTitle(gone.title, oneLine = true)
                 DialogActionList(
                     listOf(

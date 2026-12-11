@@ -296,13 +296,12 @@ private fun MainState.Scaffold(
     // photos come first, right under it.
     val coverPageDescending = sort == LibrarySort.Date || sortDescending
     val itemsOf = { key: String ->
-        when (key) {
+        // A stack has a page of its own, listing its albums (StackAlbumsScreen): nothing here
+        // is photos, so it opens like any other page, with no cover to fly.
+        if (CollectionKeys.stackId(key) != null) emptyList() else when (key) {
             CollectionKeys.Library -> libraryItems
             CollectionKeys.Search -> searchSections?.firstOrNull { it.id == searchSection }?.ordered()?.items.orEmpty()
             CollectionKeys.Hidden -> if (hiddenUnlocked) hidden.orEmpty() else emptyList()
-            // A stack has a page of its own, listing its albums (StackAlbumsScreen): nothing here
-            // is photos, so it opens like any other page, with no cover to fly.
-            CollectionKeys.stackId(key) != null -> emptyList()
             else -> personOf(key)?.let { person ->
                 // A person's page has its own Show and Sort (its ⋯ menu).
                 personSort.apply(
@@ -363,7 +362,7 @@ private fun MainState.Scaffold(
     androidx.compose.runtime.SideEffect { coverTransition.split = splitPages }
     val heroRect = {
         if (splitPages) com.subhashh.lumen.ui.transition.splitCoverRect(density, statusInset, rail = if (wideWindow) com.subhashh.lumen.ui.components.SideRail else 0.dp)
-        else androidx.compose.ui.geometry.Rect(railPx, 0f, screenSize.width, screenSize.height * heroShare)
+        else androidx.compose.ui.geometry.Rect(railPx, 0f, screenSize.width.toFloat(), screenSize.height * heroShare)
     }
     /** Opens [key], growing its cover out of its card when it has one on screen. */
     val openCollectionFromCard: (key: String) -> Unit = open@{ key ->
