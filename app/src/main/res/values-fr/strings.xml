@@ -1000,7 +1000,7 @@
     <string name="hidden_tab_media">Médias</string>
     <string name="hidden_tab_folders">Dossiers</string>
     <string name="hidden_tab_people">Personnes</string>
-    <string name="hidden_people_empty">Aucune personne trouvée dans Masqué pour l'instant</string>
+    <string name="hidden_people_empty">Aucune personne trouvée dans Masqué pour l\'instant</string>
     <string name="hidden_add_title">Masquer photos et vidéos</string>
     <string name="hidden_add_action">Masquer (%1$d)</string>
     <string name="hidden_add_empty">Aucune photo ou vidéo visible à masquer</string>

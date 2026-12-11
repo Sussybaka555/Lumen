@@ -251,11 +251,12 @@ private fun MainState.Scaffold(
     }
     val hiddenFaceVersion by com.subhashh.lumen.data.HiddenFaceStore.changes.collectAsState()
     val hiddenPeople by produceState(emptyList<Pair<com.subhashh.lumen.data.HiddenPerson, MediaItem>>(), hiddenUnlocked, hidden, hiddenFaceVersion) {
-        value = if (!hiddenUnlocked || hidden.isNullOrEmpty()) {
+        val currentHidden = hidden
+        value = if (!hiddenUnlocked || currentHidden.isNullOrEmpty()) {
             emptyList()
         } else {
             withContext(Dispatchers.IO) {
-                val byId = hidden.associateBy { it.id }
+                val byId = currentHidden.associateBy { it.id }
                 com.subhashh.lumen.data.HiddenFaceStore.of(context).people(byId.keys)
                     .mapNotNull { hp -> byId[hp.coverMediaId]?.let { hp to it } }
             }

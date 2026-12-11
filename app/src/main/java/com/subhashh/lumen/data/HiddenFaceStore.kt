@@ -342,7 +342,18 @@ class HiddenFaceStore private constructor(context: Context) :
     private fun decodeForDetection(item: MediaItem): Bitmap? {
         val optsBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         val bytes = if (Vault.isVault(item)) {
-            Vault.reader(item)?.use { it.readBytes() }
+            Vault.reader(item)?.use { reader ->
+                val len = item.size.toInt().coerceAtLeast(0)
+                if (len == 0) return@use null
+                val buf = ByteArray(len)
+                var pos = 0
+                while (pos < len) {
+                    val n = reader.read(pos.toLong(), buf, pos, len - pos)
+                    if (n <= 0) break
+                    pos += n
+                }
+                if (pos == 0) null else buf.copyOf(pos)
+            }
         } else {
             item.uri.path?.let { File(it).takeIf(File::exists)?.readBytes() }
         } ?: return null

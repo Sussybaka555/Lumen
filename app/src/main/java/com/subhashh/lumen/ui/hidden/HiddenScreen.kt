@@ -70,6 +70,7 @@ import com.subhashh.lumen.ui.collections.rememberAlbumGridGestures
 import com.subhashh.lumen.ui.components.pressable
 import com.subhashh.lumen.ui.icons.LumenIcons
 import com.subhashh.lumen.ui.images.ImageKeys
+import com.subhashh.lumen.ui.images.version
 
 /** A folder in Hidden: hidden as a whole, or a normal folder holding some hidden files. */
 @Immutable

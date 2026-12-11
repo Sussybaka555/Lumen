@@ -58,6 +58,7 @@ import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.ui.components.pressable
 import com.subhashh.lumen.ui.icons.LumenIcons
 import com.subhashh.lumen.ui.images.ImageKeys
+import com.subhashh.lumen.ui.images.version
 import com.subhashh.lumen.ui.theme.Lumen
 
 /**

@@ -60,6 +60,7 @@ import com.subhashh.lumen.ui.components.dialogCard
 import com.subhashh.lumen.ui.components.dialogWidth
 import com.subhashh.lumen.ui.icons.LumenIcons
 import com.subhashh.lumen.ui.images.ImageKeys
+import com.subhashh.lumen.ui.images.version
 import com.subhashh.lumen.ui.theme.Lumen
 
 /** One existing person cluster shown in [PersonPickerDialog], scoped to visible or hidden. */
