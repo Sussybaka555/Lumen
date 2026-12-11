@@ -173,6 +173,7 @@ fun StackAlbumsScreen(
                 )
             }
         }
+        }
         BackHandler(enabled = menuOpen) { menuOpen = false }
         GlassMenu(
             backdrop = backdrop,
