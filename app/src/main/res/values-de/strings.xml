@@ -215,4 +215,18 @@
     <string name="data_sort_date">Datum</string>
     <string name="data_sort_a_z">A bis Z</string>
     <string name="settings_kw_strip_metadata">Metadaten entfernen exif Standort Datenschutz Teilen Details Kamera</string>
+    <string name="hidden_tab_media">Medien</string>
+    <string name="hidden_tab_folders">Ordner</string>
+    <string name="hidden_tab_people">Personen</string>
+    <string name="hidden_people_empty">Noch keine Personen in Ausgeblendet gefunden</string>
+    <string name="hidden_add_title">Fotos &amp; Videos ausblenden</string>
+    <string name="hidden_add_action">Ausblenden (%1$d)</string>
+    <string name="hidden_add_empty">Keine sichtbaren Fotos oder Videos zum Ausblenden</string>
+    <string name="main_assign_to_person">Person zuweisen…</string>
+    <string name="main_remove_from_person">Von Person entfernen</string>
+    <string name="main_person_picker_hint">Suchen oder neuen Namen eingeben</string>
+    <string name="main_person_create">„%1$s“ erstellen</string>
+    <string name="main_person_picker_empty">Noch keine Personen — Namen oben eingeben</string>
+    <string name="main_unnamed_person">Unbenannt</string>
+    <string name="main_assigned_to_person">%1$s zugewiesen</string>
 </resources>

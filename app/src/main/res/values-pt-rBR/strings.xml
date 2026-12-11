@@ -73,4 +73,18 @@
     <string name="main_selected">Selecionado</string>
     <string name="main_new_album_ellipsis">Novo Álbum…</string>
     <string name="settings_kw_strip_metadata">remover metadados exif localização privacidade compartilhar detalhes câmera</string>
+    <string name="hidden_tab_media">Mídia</string>
+    <string name="hidden_tab_folders">Pastas</string>
+    <string name="hidden_tab_people">Pessoas</string>
+    <string name="hidden_people_empty">Nenhuma pessoa encontrada em Oculto ainda</string>
+    <string name="hidden_add_title">Ocultar fotos e vídeos</string>
+    <string name="hidden_add_action">Ocultar (%1$d)</string>
+    <string name="hidden_add_empty">Nenhuma foto ou vídeo visível para ocultar</string>
+    <string name="main_assign_to_person">Atribuir a pessoa…</string>
+    <string name="main_remove_from_person">Remover da pessoa</string>
+    <string name="main_person_picker_hint">Pesquisar ou digitar um novo nome</string>
+    <string name="main_person_create">Criar "%1$s"</string>
+    <string name="main_person_picker_empty">Nenhuma pessoa ainda — digite um nome acima</string>
+    <string name="main_unnamed_person">Sem nome</string>
+    <string name="main_assigned_to_person">Atribuído a %1$s</string>
 </resources>

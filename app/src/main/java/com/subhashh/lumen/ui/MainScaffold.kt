@@ -235,17 +235,56 @@ private fun MainState.Scaffold(
         @OptIn(kotlinx.coroutines.FlowPreview::class)
         com.subhashh.lumen.ai.FaceStore.changes.drop(1).debounce(1_500).collect { value = load() }
     }
+    val assignmentVersion by com.subhashh.lumen.data.PersonAssignmentStore.changes.collectAsState()
+    val additions by produceState(emptyMap<Long, Set<Long>>(), assignmentVersion) {
+        value = withContext(Dispatchers.IO) { com.subhashh.lumen.data.PersonAssignmentStore.of(context).additions() }
+    }
+    val removals by produceState(emptyMap<Long, Set<Long>>(), assignmentVersion) {
+        value = withContext(Dispatchers.IO) { com.subhashh.lumen.data.PersonAssignmentStore.of(context).removals() }
+    }
+    val customPeople by produceState(emptyList<Pair<com.subhashh.lumen.data.CustomPerson, MediaItem>>(), library, assignmentVersion) {
+        value = withContext(Dispatchers.IO) {
+            val byId = library.orEmpty().associateBy { it.id }
+            com.subhashh.lumen.data.PersonAssignmentStore.of(context).customPeople(byId.keys)
+                .mapNotNull { cp -> byId[cp.coverMediaId]?.let { cp to it } }
+        }
+    }
+    val hiddenFaceVersion by com.subhashh.lumen.data.HiddenFaceStore.changes.collectAsState()
+    val hiddenPeople by produceState(emptyList<Pair<com.subhashh.lumen.data.HiddenPerson, MediaItem>>(), hiddenUnlocked, hidden, hiddenFaceVersion) {
+        value = if (!hiddenUnlocked || hidden.isNullOrEmpty()) {
+            emptyList()
+        } else {
+            withContext(Dispatchers.IO) {
+                val byId = hidden.associateBy { it.id }
+                com.subhashh.lumen.data.HiddenFaceStore.of(context).people(byId.keys)
+                    .mapNotNull { hp -> byId[hp.coverMediaId]?.let { hp to it } }
+            }
+        }
+    }
     // Only photos the library shows (no excluded folders, Hidden or trash); named people first.
-    val allPeople = remember(peopleRows, library) {
+    val allPeople = remember(peopleRows, library, additions, removals) {
         val byId = library.orEmpty().associateBy { it.id }
         peopleRows.asSequence()
-            .mapNotNull { p -> byId[p.coverMediaId]?.let { p.copy(mediaIds = p.mediaIds.filterTo(HashSet()) { it in byId }) to it } }
-            .filter { it.first.mediaIds.isNotEmpty() }
+            .mapNotNull { p ->
+                val added = additions[p.id].orEmpty()
+                val removed = removals[p.id].orEmpty()
+                val ids = ((p.mediaIds - removed) + added).filterTo(HashSet()) { it in byId }
+                if (ids.isEmpty()) return@mapNotNull null
+                val cover = byId[p.coverMediaId]?.takeIf { p.coverMediaId in ids } ?: byId[ids.first()] ?: return@mapNotNull null
+                p.copy(mediaIds = ids, coverMediaId = cover.id) to cover
+            }
             .sortedWith(compareBy<Pair<com.subhashh.lumen.ai.Person, MediaItem>> { it.first.name == null }.thenByDescending { it.first.mediaIds.size })
             .toList()
     }
     val people = remember(allPeople) { allPeople.filterNot { it.first.hidden } }
     val personOf = { key: String? -> CollectionKeys.personId(key)?.let { id -> allPeople.firstOrNull { it.first.id == id }?.first } }
+    val customPersonOf = { key: String? ->
+        CollectionKeys.personId(key)?.takeIf { it < 0L }?.let { id -> customPeople.firstOrNull { it.first.id == id }?.first }
+    }
+    val hiddenPersonOf = { key: String? ->
+        if (!hiddenUnlocked) null
+        else CollectionKeys.hiddenPersonId(key)?.let { id -> hiddenPeople.firstOrNull { it.first.id == id }?.first }
+    }
     /** The photo across the top of an album's or person's page; null for pages without one. */
     val heroOf = { key: String? ->
         when {
@@ -264,10 +303,18 @@ private fun MainState.Scaffold(
     LaunchedEffect(CollectionKeys.personId(openCollection)) { personFilter = LibraryFilter.All }
     val peopleGrid = rememberLazyGridState()
     // A person who's gone (merged away, last photo taken out) can't stay open.
-    LaunchedEffect(openCollection, peopleRows) {
+    LaunchedEffect(openCollection, peopleRows, customPeople) {
         val id = CollectionKeys.personId(openCollection) ?: return@LaunchedEffect
-        if (peopleRows.isNotEmpty() && peopleRows.none { it.id == id }) {
+        if (id > 0L && peopleRows.isNotEmpty() && peopleRows.none { it.id == id }) {
             openCollection = if (personFromPeople) CollectionKeys.People else null
+        } else if (id < 0L && customPeople.none { it.first.id == id }) {
+            openCollection = if (personFromPeople) CollectionKeys.People else null
+        }
+    }
+    LaunchedEffect(openCollection, hiddenPeople, hiddenUnlocked) {
+        val id = CollectionKeys.hiddenPersonId(openCollection) ?: return@LaunchedEffect
+        if (hiddenUnlocked && hiddenPeople.none { it.first.id == id }) {
+            openCollection = CollectionKeys.Hidden
         }
     }
     // A new album stops being "created" once something is in it: it's a real folder then.
@@ -308,6 +355,13 @@ private fun MainState.Scaffold(
                     library.orEmpty().filter { it.id in person.mediaIds && (personFilter == LibraryFilter.All || personFilter.matches(it)) },
                     personSortDescending,
                 )
+            } ?: customPersonOf(key)?.let { cp ->
+                personSort.apply(
+                    library.orEmpty().filter { it.id in cp.mediaIds && (personFilter == LibraryFilter.All || personFilter.matches(it)) },
+                    personSortDescending,
+                )
+            } ?: hiddenPersonOf(key)?.let { hp ->
+                if (hiddenUnlocked) hidden.orEmpty().filter { it.id in hp.mediaIds } else emptyList()
             } ?: CollectionKeys.hiddenFolderId(key)?.let { id ->
                 if (hiddenUnlocked) hidden.orEmpty().filter { it.bucketId == id } else emptyList()
             } ?: CollectionKeys.documentQuery(key)?.let { documentItems[it].orEmpty() }
@@ -487,7 +541,7 @@ private fun MainState.Scaffold(
     /** Where Back leads from an open collection: a folder inside Hidden steps back to Hidden's list, not out of it. */
     val collectionParent = { key: String? ->
         when {
-            CollectionKeys.hiddenFolderId(key.orEmpty()) != null -> CollectionKeys.Hidden
+            CollectionKeys.hiddenFolderId(key.orEmpty()) != null || CollectionKeys.hiddenPersonId(key) != null -> CollectionKeys.Hidden
             CollectionKeys.personId(key) != null && personFromPeople -> CollectionKeys.People
             // Lumen style: a kind of document was opened from the Documents page.
             CollectionKeys.documentQuery(key) != null && !material -> CollectionKeys.Documents
@@ -753,7 +807,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
+            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, customPersonOf, hiddenPeople, hiddenPersonOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }
@@ -902,11 +956,11 @@ private fun MainState.Scaffold(
                 .padding(top = 64.dp, end = 16.dp),
         )
 
-        MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, hiddenActions.deleteFolder)
+        MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, customPersonOf, hiddenPersonOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, hiddenActions.deleteFolder)
 
-        MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, hiddenActions.hideToLastFolder, hiddenActions.lastHiddenFolder, unhide, shareHidden, deleteHidden, confirmDelete)
+        MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, customPersonOf, hiddenPersonOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, hiddenActions.hideToLastFolder, hiddenActions.lastHiddenFolder, unhide, shareHidden, deleteHidden, confirmDelete)
 
-        MainDialogs(this@Scaffold, pick, library, folders, deviceFolders, allPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden, hidden, hiddenActions.hideInto, hiddenActions.moveToFolder, hiddenActions.createFolder, hiddenActions.renameFolder)
+        MainDialogs(this@Scaffold, pick, library, folders, deviceFolders, allPeople, customPeople, hiddenPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden, hidden, hiddenActions.hideInto, hiddenActions.moveToFolder, hiddenActions.createFolder, hiddenActions.renameFolder)
 
         PhotoTransitionOverlay(transition)
         entrance?.let { exit ->

@@ -1,17 +1,26 @@
 package com.subhashh.lumen.ui.hidden
 
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.ui.components.Spinner
+import com.subhashh.lumen.ui.components.glass
+import com.subhashh.lumen.ui.theme.LocalGlassColors
 import com.subhashh.lumen.ui.theme.Lumen
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +33,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,15 +45,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.CollectionKeys
+import com.subhashh.lumen.data.GridThumbnail
 import com.subhashh.lumen.data.HiddenMedia
+import com.subhashh.lumen.data.HiddenPerson
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.vault.VaultFolders
@@ -51,6 +69,7 @@ import com.subhashh.lumen.ui.collections.ScreenTitle
 import com.subhashh.lumen.ui.collections.rememberAlbumGridGestures
 import com.subhashh.lumen.ui.components.pressable
 import com.subhashh.lumen.ui.icons.LumenIcons
+import com.subhashh.lumen.ui.images.ImageKeys
 
 /** A folder in Hidden: hidden as a whole, or a normal folder holding some hidden files. */
 @Immutable
@@ -92,11 +111,14 @@ fun hiddenFolders(items: List<MediaItem>, vaultFolders: List<String> = emptyList
     return (groups + empty).sortedByDescending { it.collection.cover?.takenAt ?: 0L }
 }
 
+/** View modes inside the Hidden vault. */
+enum class HiddenTab { Media, Folders, People }
+
 /**
- * Hidden's top level: every folder with hidden content as an album. Whole hidden folders
- * (.nomedia, dot-names) show everything in them; normal folders like Download show only their
- * hidden files. [folders] is null while the storage scan runs.
+ * Hidden's top level: Media, Folders, and isolated People views, plus a floating `+` button to
+ * hide visible photos/videos directly into the vault. [folders] is null while the storage scan runs.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HiddenScreen(
     folders: List<HiddenFolder>?,
@@ -114,81 +136,393 @@ fun HiddenScreen(
     onNewFolder: () -> Unit = {},
     /** Encrypt Hidden is on: loading means unlocking the vault, and says so. */
     encrypted: Boolean = false,
+    items: List<MediaItem> = emptyList(),
+    mediaSelection: Set<Long>? = null,
+    onMediaSelectionChange: (Set<Long>?) -> Unit = {},
+    onOpenMedia: (Int) -> Unit = {},
+    hiddenPeople: List<Pair<HiddenPerson, MediaItem>> = emptyList(),
+    onOpenPerson: (Long) -> Unit = {},
+    onAddMedia: () -> Unit = {},
+    activeTab: HiddenTab = HiddenTab.Folders,
+    onTabChange: (HiddenTab) -> Unit = {},
+    navBottom: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    // Grid order: title, then the folders.
+    val lumenColors = Lumen.colors
+    val backdrop = rememberLayerBackdrop()
+    val context = LocalContext.current
+    // Grid order: title, switcher, then the folders.
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
-        keys = { listOf<String?>(null) + folders.orEmpty().map { it.collection.key } },
+        keys = { listOf<String?>(null, null) + folders.orEmpty().map { it.collection.key } },
         columns = columns,
         onColumnsChange = onColumnsChange,
         selection = selection,
         onSelectionChange = onSelectionChange,
         contentPadding = contentPadding,
     )
-    when {
-        folders == null -> Column(
-            modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (encrypted) {
-                UnlockingVault()
-                Spacer(Modifier.height(18.dp))
-                Text(stringResource(R.string.hidden_unlocking_vault), color = colors.onBackground, fontSize = 16.sp, fontWeight = Lumen.type.emphasis)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.hidden_unlocking_vault_detail), color = colors.onBackground.copy(alpha = 0.55f), fontSize = 13.sp)
-            } else {
-                Spinner(Modifier.size(if (Lumen.material) 40.dp else 28.dp), strokeWidth = 2.5.dp)
-                Spacer(Modifier.height(14.dp))
-                Text(stringResource(R.string.hidden_scanning), color = colors.onBackground.copy(alpha = 0.6f), fontSize = 15.sp)
+    Box(modifier.fillMaxSize()) {
+        when {
+            folders == null -> Column(
+                Modifier.fillMaxSize().layerBackdrop(backdrop),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (encrypted) {
+                    UnlockingVault()
+                    Spacer(Modifier.height(18.dp))
+                    Text(stringResource(R.string.hidden_unlocking_vault), color = colors.onBackground, fontSize = 16.sp, fontWeight = Lumen.type.emphasis)
+                    Spacer(Modifier.height(4.dp))
+                    Text(stringResource(R.string.hidden_unlocking_vault_detail), color = colors.onBackground.copy(alpha = 0.55f), fontSize = 13.sp)
+                } else {
+                    Spinner(Modifier.size(if (Lumen.material) 40.dp else 28.dp), strokeWidth = 2.5.dp)
+                    Spacer(Modifier.height(14.dp))
+                    Text(stringResource(R.string.hidden_scanning), color = colors.onBackground.copy(alpha = 0.6f), fontSize = 15.sp)
+                }
+            }
+            activeTab == HiddenTab.Folders -> {
+                if (folders.isEmpty()) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                            .padding(contentPadding)
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        ScreenTitle(title)
+                        Spacer(Modifier.height(8.dp))
+                        HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    stringResource(R.string.hidden_empty),
+                                    color = colors.onBackground.copy(alpha = 0.6f),
+                                    fontSize = 15.sp,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.height(18.dp))
+                                Text(
+                                    stringResource(R.string.main_hidden_new_folder),
+                                    color = colors.onBackground,
+                                    fontSize = 15.sp,
+                                    fontWeight = Lumen.type.emphasis,
+                                    modifier = Modifier.clickable(onClick = onNewFolder),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(com.subhashh.lumen.ui.components.scaledColumns(columns)),
+                        state = gridState,
+                        contentPadding = contentPadding,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                            .padding(horizontal = 16.dp)
+                            .then(gestures.modifier),
+                    ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        }
+                        items(folders, key = { it.collection.key }) { folder ->
+                            val n = folder.collection.count
+                            AlbumCard(
+                                collection = folder.collection,
+                                selected = selection?.let { folder.collection.key in it },
+                                onClick = { gestures.click(folder.collection.key) { onOpen(folder.collection.key) } },
+                                subtitle = if (folder.wholeFolder) stringResource(R.string.hidden_folder_count, n) else pluralStringResource(R.plurals.hidden_file_count, n, n),
+                            )
+                        }
+                        // A folder of one's own, to put photos in.
+                        item {
+                            NewFolderCard(onClick = onNewFolder)
+                        }
+                    }
+                }
+            }
+            activeTab == HiddenTab.Media -> {
+                if (items.isEmpty()) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                            .padding(contentPadding)
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        ScreenTitle(title)
+                        Spacer(Modifier.height(8.dp))
+                        HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                stringResource(R.string.hidden_empty),
+                                color = colors.onBackground.copy(alpha = 0.6f),
+                                fontSize = 15.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(com.subhashh.lumen.ui.components.scaledColumns(columns.coerceAtLeast(3))),
+                        contentPadding = contentPadding,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(Modifier.padding(bottom = 9.dp)) {
+                                HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                            }
+                        }
+                        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                            val selected = mediaSelection?.let { item.id in it } == true
+                            Box(
+                                Modifier
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(lumenColors.field)
+                                    .then(if (selected) Modifier.border(2.5.dp, lumenColors.accent, RoundedCornerShape(4.dp)) else Modifier)
+                                    .combinedClickable(
+                                        onClick = {
+                                            val sel = mediaSelection
+                                            if (sel != null) {
+                                                val next = if (item.id in sel) sel - item.id else sel + item.id
+                                                onMediaSelectionChange(next.ifEmpty { null })
+                                            } else {
+                                                onOpenMedia(index)
+                                            }
+                                        },
+                                        onLongClick = {
+                                            val sel = mediaSelection
+                                            onMediaSelectionChange(if (sel == null) setOf(item.id) else sel + item.id)
+                                        },
+                                    ),
+                            ) {
+                                AsyncImage(
+                                    model = remember(item.version) {
+                                        ImageRequest.Builder(context)
+                                            .data(GridThumbnail(item, 256))
+                                            .size(256, 256)
+                                            .memoryCacheKey(ImageKeys.thumb(item, 256))
+                                            .build()
+                                    },
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                if (selected) {
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(5.dp)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(lumenColors.accent),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            LumenIcons.Check,
+                                            contentDescription = null,
+                                            tint = lumenColors.onAccent,
+                                            modifier = Modifier.size(13.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else -> {
+                if (hiddenPeople.isEmpty()) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                            .padding(contentPadding)
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        ScreenTitle(title)
+                        Spacer(Modifier.height(8.dp))
+                        HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                stringResource(R.string.hidden_people_empty),
+                                color = colors.onBackground.copy(alpha = 0.6f),
+                                fontSize = 15.sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(com.subhashh.lumen.ui.components.scaledColumns(columns.coerceAtLeast(3))),
+                        contentPadding = contentPadding,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .layerBackdrop(backdrop)
+                            .padding(horizontal = 16.dp),
+                    ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        }
+                        items(hiddenPeople, key = { it.first.id }) { (person, cover) ->
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .pressable({ onOpenPerson(person.id) }, pressedScale = 0.96f, shape = RoundedCornerShape(16.dp))
+                                    .padding(4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                AsyncImage(
+                                    model = remember(cover.version) {
+                                        ImageRequest.Builder(context)
+                                            .data(GridThumbnail(cover, 256))
+                                            .size(256, 256)
+                                            .memoryCacheKey(ImageKeys.thumb(cover, 256))
+                                            .build()
+                                    },
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f)
+                                        .clip(CircleShape)
+                                        .background(lumenColors.field),
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    person.name ?: stringResource(R.string.main_unnamed_person),
+                                    color = lumenColors.text,
+                                    fontSize = 13.sp,
+                                    fontWeight = Lumen.type.emphasis,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    pluralStringResource(R.plurals.main_person_photo_count, person.mediaIds.size, person.mediaIds.size),
+                                    color = lumenColors.secondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
-        folders.isEmpty() -> Box(modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (folders != null && selection == null && mediaSelection == null) {
+            HiddenAddFab(
+                backdrop = backdrop,
+                onClick = onAddMedia,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 20.dp, bottom = navBottom + 20.dp),
+            )
+        }
+    }
+}
+
+/** Theme-aware Media / Folders / People pill switcher inside the Hidden vault. */
+@Composable
+private fun HiddenTabSwitcher(
+    active: HiddenTab,
+    onSelect: (HiddenTab) -> Unit,
+    backdrop: Backdrop,
+) {
+    val lumenColors = Lumen.colors
+    val glass = LocalGlassColors.current
+    val material = Lumen.material
+    val tabs = listOf(
+        HiddenTab.Media to R.string.hidden_tab_media,
+        HiddenTab.Folders to R.string.hidden_tab_folders,
+        HiddenTab.People to R.string.hidden_tab_people,
+    )
+    Row(
+        Modifier
+            .then(
+                if (material) {
+                    Modifier.clip(CircleShape).background(lumenColors.panel)
+                } else {
+                    Modifier.glass(backdrop, shape = CircleShape, blurRadius = 14.dp, tint = glass.fallbackTint.copy(alpha = 0.72f))
+                },
+            )
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        for ((tab, label) in tabs) {
+            val selected = tab == active
+            Box(
+                Modifier
+                    .clip(CircleShape)
+                    .background(
+                        when {
+                            selected && material -> lumenColors.accent
+                            selected -> glass.content.copy(alpha = 0.18f)
+                            else -> androidx.compose.ui.graphics.Color.Transparent
+                        },
+                    )
+                    .clickable { onSelect(tab) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
                 Text(
-                    stringResource(R.string.hidden_empty),
-                    color = colors.onBackground.copy(alpha = 0.6f),
-                    fontSize = 15.sp,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(18.dp))
-                Text(
-                    stringResource(R.string.main_hidden_new_folder),
-                    color = colors.onBackground,
-                    fontSize = 15.sp,
-                    fontWeight = Lumen.type.emphasis,
-                    modifier = Modifier.clickable(onClick = onNewFolder),
+                    stringResource(label),
+                    color = when {
+                        selected && material -> lumenColors.onAccent
+                        selected -> glass.content
+                        material -> lumenColors.secondary
+                        else -> glass.contentSecondary
+                    },
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) Lumen.type.strong else Lumen.type.emphasis,
+                    maxLines = 1,
                 )
             }
         }
-        else -> LazyVerticalGrid(
-            columns = GridCells.Fixed(com.subhashh.lumen.ui.components.scaledColumns(columns)),
-            state = gridState,
-            contentPadding = contentPadding,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-                .then(gestures.modifier),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
-            items(folders, key = { it.collection.key }) { folder ->
-                val n = folder.collection.count
-                AlbumCard(
-                    collection = folder.collection,
-                    selected = selection?.let { folder.collection.key in it },
-                    onClick = { gestures.click(folder.collection.key) { onOpen(folder.collection.key) } },
-                    subtitle = if (folder.wholeFolder) stringResource(R.string.hidden_folder_count, n) else pluralStringResource(R.plurals.hidden_file_count, n, n),
-                )
-            }
-            // A folder of one's own, to put photos in.
-            item {
-                NewFolderCard(onClick = onNewFolder)
-            }
-        }
+    }
+}
+
+/** Floating `+` button for adding visible media directly into the Hidden vault. */
+@Composable
+fun HiddenAddFab(
+    backdrop: Backdrop,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = Lumen.colors
+    val material = Lumen.material
+    Box(
+        modifier
+            .size(56.dp)
+            .then(
+                if (material) {
+                    Modifier.clip(RoundedCornerShape(16.dp)).background(colors.accent)
+                } else {
+                    Modifier.glass(backdrop, shape = CircleShape, blurRadius = 16.dp, tint = colors.accent.copy(alpha = 0.88f))
+                },
+            )
+            .pressable(onClick, shape = if (material) RoundedCornerShape(16.dp) else CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            LumenIcons.Add,
+            contentDescription = stringResource(R.string.hidden_add_title),
+            tint = colors.onAccent,
+            modifier = Modifier.size(24.dp),
+        )
     }
 }
 

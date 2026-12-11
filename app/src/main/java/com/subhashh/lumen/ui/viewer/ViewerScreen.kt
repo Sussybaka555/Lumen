@@ -201,6 +201,8 @@ fun ViewerScreen(
     /** Copy Edit / Paste Edit in ⋯; null leaves them out. */
     onCopyEdit: ((MediaItem) -> Unit)? = null,
     onPasteEdit: ((MediaItem) -> Unit)? = null,
+    /** Assign this item to an existing or new person cluster; null leaves it out. */
+    onAssignToPerson: ((MediaItem) -> Unit)? = null,
     /** Hidden's Share: encrypted items need a decrypted copy first. */
     onShareHidden: (MediaItem) -> Unit = {},
     /** Everyone Faces found, with cover photos: the details sheet shows who's in this one. */
@@ -1057,6 +1059,7 @@ fun ViewerScreen(
                     onRemind = onRemind,
                     onCopyEdit = onCopyEdit,
                     onPasteEdit = onPasteEdit,
+                    onAssignToPerson = onAssignToPerson,
                 ),
                 origin = if (moreAt != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f),
                 modifier = moreAt?.let { at -> Modifier.placedAt(at, margin = 24) } ?: Modifier
@@ -1186,6 +1189,7 @@ private fun viewerMenu(
     onRemind: ((MediaItem) -> Unit)?,
     onCopyEdit: ((MediaItem) -> Unit)?,
     onPasteEdit: ((MediaItem) -> Unit)?,
+    onAssignToPerson: ((MediaItem) -> Unit)?,
 ): List<List<MenuItem>> {
     val photo = !item.isVideo
     val editable = photo && com.subhashh.lumen.data.edit.PhotoEditSaver.canEdit(item)
@@ -1197,9 +1201,10 @@ private fun viewerMenu(
                 MenuItem(label) { action(item) },
             )
         },
-        listOf(
+        listOfNotNull(
             MenuItem(context.getString(R.string.viewer_move_to_album)) { onMoveToAlbum(item) },
             MenuItem(context.getString(R.string.viewer_copy_to_album)) { onCopyToAlbum(item) },
+            onAssignToPerson?.let { assign -> MenuItem(context.getString(R.string.main_assign_to_person)) { assign(item) } },
         ),
         listOfNotNull(
             MenuItem(context.getString(R.string.viewer_rename_ellipsis)) { onRename(item) },

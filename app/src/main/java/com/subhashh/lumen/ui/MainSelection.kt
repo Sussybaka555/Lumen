@@ -66,6 +66,8 @@ internal fun BoxScope.MainSelectionBars(
     hidden: List<MediaItem>?,
     selectionLauncher: androidx.activity.compose.ManagedActivityResultLauncher<IntentSenderRequest, androidx.activity.result.ActivityResult>,
     personOf: (String?) -> com.subhashh.lumen.ai.Person?,
+    customPersonOf: (String?) -> com.subhashh.lumen.data.CustomPerson?,
+    hiddenPersonOf: (String?) -> com.subhashh.lumen.data.HiddenPerson?,
     toast: (String) -> Unit,
     endSelection: () -> Unit,
     updateAlbums: ((AlbumSettings) -> AlbumSettings) -> Unit,
@@ -246,10 +248,26 @@ internal fun BoxScope.MainSelectionBars(
                     // Photos inside Hidden: they can be moved to another folder of the vault.
                     // A folder made from here goes inside the folder these photos are in.
                     val current = selectionScope?.let { CollectionKeys.hiddenFolderId(it) }?.let(vaultFolder) ?: ""
-                    listOf(
-                        listOf(MenuItem(stringResource(R.string.main_hidden_move_to_folder)) {
-                            hiddenFolderRequest = HiddenFolderRequest(HiddenFolderRequest.Mode.Move, selectedItems, current)
-                        }),
+                    listOfNotNull(
+                        hiddenPersonOf(selectableKey)?.let { hp ->
+                            listOf(
+                                MenuItem(stringResource(R.string.main_remove_from_person)) {
+                                    val ids = selectedItems.map { it.id }
+                                    endSelection()
+                                    scope.launch(Dispatchers.IO) {
+                                        com.subhashh.lumen.data.HiddenFaceStore.of(context).remove(hp.id, ids)
+                                    }
+                                },
+                            )
+                        },
+                        listOf(
+                            MenuItem(stringResource(R.string.main_hidden_move_to_folder)) {
+                                hiddenFolderRequest = HiddenFolderRequest(HiddenFolderRequest.Mode.Move, selectedItems, current)
+                            },
+                            MenuItem(stringResource(R.string.main_assign_to_person)) {
+                                assignPersonRequest = AssignPersonRequest(items = selectedItems, hidden = true)
+                            },
+                        ),
                         listOf(MenuItem(stringResource(if (many) R.string.main_exclude_folders else R.string.main_exclude_folder)) { excludeFromHidden(selectedItems) }),
                     )
                 }
@@ -343,10 +361,11 @@ internal fun BoxScope.MainSelectionBars(
                 // In a person's album: these photos aren't them.
                 personOf(selectableKey)?.let { person ->
                     listOf(
-                        MenuItem(notPersonLabel(person)) {
+                        MenuItem(stringResource(R.string.main_remove_from_person)) {
                             val ids = selectedItems.map { it.id }
                             endSelection()
                             scope.launch(Dispatchers.IO) {
+                                com.subhashh.lumen.data.PersonAssignmentStore.of(context).remove(person.id, ids)
                                 com.subhashh.lumen.ai.FaceStore.of(context).notThisPerson(person.id, ids)
                                 // The faces let go are grouped again now (with others like them, as
                                 // someone new), not at the next background pass or restart.
@@ -354,10 +373,23 @@ internal fun BoxScope.MainSelectionBars(
                             }
                         },
                     )
+                } ?: customPersonOf(selectableKey)?.let { cp ->
+                    listOf(
+                        MenuItem(stringResource(R.string.main_remove_from_person)) {
+                            val ids = selectedItems.map { it.id }
+                            endSelection()
+                            scope.launch(Dispatchers.IO) {
+                                com.subhashh.lumen.data.PersonAssignmentStore.of(context).remove(cp.id, ids)
+                            }
+                        },
+                    )
                 },
                 listOf(
                     MenuItem(stringResource(R.string.main_move_to_album_ellipsis)) { albumRequest = AlbumRequest(move = true, items = selectedItems) },
                     MenuItem(stringResource(R.string.main_copy_to_album_ellipsis)) { albumRequest = AlbumRequest(move = false, items = selectedItems) },
+                    MenuItem(stringResource(R.string.main_assign_to_person)) {
+                        assignPersonRequest = AssignPersonRequest(items = selectedItems, hidden = false)
+                    },
                 ),
                 listOfNotNull(
                     if (selectedItems.any(MediaFiles::canRotate)) rotateMenu { rotate(selectedItems, it) } else null,

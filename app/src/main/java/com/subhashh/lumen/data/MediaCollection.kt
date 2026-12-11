@@ -24,6 +24,14 @@ object CollectionKeys {
     fun hiddenFolderId(key: String): Long? = key.removePrefix(HiddenFolderPrefix).toLongOrNull()
         .takeIf { key.startsWith(HiddenFolderPrefix) }
 
+    private const val HiddenPersonPrefix = "hidden-person:"
+
+    /** One person inside Hidden: their hidden files only. */
+    fun hiddenPerson(id: Long) = "$HiddenPersonPrefix$id"
+
+    fun hiddenPersonId(key: String?): Long? =
+        key?.takeIf { it.startsWith(HiddenPersonPrefix) }?.removePrefix(HiddenPersonPrefix)?.toLongOrNull()
+
     /** Every person found in photos (Collections → People → Open). */
     const val People = "people"
 
@@ -63,7 +71,7 @@ object CollectionKeys {
     fun isFolder(key: String?) = key?.startsWith(FolderPrefix) == true
 
     /** Hidden itself or a folder inside it: everything that must stay behind the lock. */
-    fun isHidden(key: String?) = key == Hidden || key?.startsWith(HiddenFolderPrefix) == true
+    fun isHidden(key: String?) = key == Hidden || key?.startsWith(HiddenFolderPrefix) == true || key?.startsWith(HiddenPersonPrefix) == true
     private const val FolderPrefix = "folder:"
 
     fun folder(bucketId: Long) = "$FolderPrefix$bucketId"

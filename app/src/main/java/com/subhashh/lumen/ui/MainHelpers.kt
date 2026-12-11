@@ -81,6 +81,12 @@ internal data class StackRequest(
     val preselected: List<Long> = emptyList(),
 )
 
+/** Picking or creating a person cluster to assign [items] to, scoped to [hidden] vs visible. */
+internal data class AssignPersonRequest(
+    val items: List<MediaItem>,
+    val hidden: Boolean,
+)
+
 /** "Not Chiara", or "Not This Person" before they're named. */
 @Composable
 internal fun notPersonLabel(person: com.subhashh.lumen.ai.Person) =

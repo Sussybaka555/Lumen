@@ -1569,4 +1569,18 @@
     <string name="smart_text_delete_data">Также удалить найденный текст</string>
     <string name="smart_faces_delete_data">Также удалить людей</string>
     <string name="settings_kw_strip_metadata">удалить метаданные exif геолокация конфиденциальность отправка детали камера</string>
+    <string name="hidden_tab_media">Медиа</string>
+    <string name="hidden_tab_folders">Папки</string>
+    <string name="hidden_tab_people">Люди</string>
+    <string name="hidden_people_empty">В скрытом пока не найдено людей</string>
+    <string name="hidden_add_title">Скрыть фото и видео</string>
+    <string name="hidden_add_action">Скрыть (%1$d)</string>
+    <string name="hidden_add_empty">Нет видимых фото или видео для скрытия</string>
+    <string name="main_assign_to_person">Назначить человеку…</string>
+    <string name="main_remove_from_person">Убрать у человека</string>
+    <string name="main_person_picker_hint">Поиск или новое имя</string>
+    <string name="main_person_create">Создать «%1$s»</string>
+    <string name="main_person_picker_empty">Людей пока нет — введите имя выше</string>
+    <string name="main_unnamed_person">Без имени</string>
+    <string name="main_assigned_to_person">Назначено: %1$s</string>
 </resources>

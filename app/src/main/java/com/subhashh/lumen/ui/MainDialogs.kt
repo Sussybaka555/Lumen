@@ -51,8 +51,11 @@ import com.subhashh.lumen.ui.components.dialogWidth
 import com.subhashh.lumen.ui.hidden.HiddenFolderPicker
 import com.subhashh.lumen.ui.hidden.HiddenLockScreen
 import com.subhashh.lumen.ui.hidden.LockFlow
+import com.subhashh.lumen.ui.hidden.HiddenAddPicker
 import com.subhashh.lumen.ui.hidden.VaultProgressScreen
 import com.subhashh.lumen.ui.people.MergePeopleDialog
+import com.subhashh.lumen.ui.people.PersonPickOption
+import com.subhashh.lumen.ui.people.PersonPickerDialog
 import com.subhashh.lumen.ui.settings.SettingsCategory
 import com.subhashh.lumen.ui.settings.UpdateSession
 import com.subhashh.lumen.ui.transition.CoverTransition
@@ -77,6 +80,8 @@ internal fun BoxScope.MainDialogs(
     /** Every album on the device, stacks included: a stack's members must stay pickable. */
     deviceFolders: List<MediaCollection>,
     allPeople: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
+    customPeople: List<Pair<com.subhashh.lumen.data.CustomPerson, MediaItem>>,
+    hiddenPeople: List<Pair<com.subhashh.lumen.data.HiddenPerson, MediaItem>>,
     coverTransition: CoverTransition,
     viewerOpen: Boolean,
     selecting: Boolean,
@@ -560,6 +565,71 @@ internal fun BoxScope.MainDialogs(
                 }
             },
             onDismiss = { stackRequest = null },
+        )
+
+        val addTarget = hiddenAddTargetFolder
+        HiddenAddPicker(
+            open = addTarget != null,
+            items = library.orEmpty(),
+            onConfirm = { chosen ->
+                hiddenAddTargetFolder = null
+                if (addTarget != null && chosen.isNotEmpty()) {
+                    hideInto(chosen, addTarget)
+                }
+            },
+            onDismiss = { hiddenAddTargetFolder = null },
+        )
+
+        val assignReq = assignPersonRequest
+        val pickerOptions = remember(assignReq, allPeople, customPeople, hiddenPeople) {
+            when {
+                assignReq == null -> emptyList()
+                assignReq.hidden -> hiddenPeople.map { (hp, cover) ->
+                    PersonPickOption(id = hp.id, name = hp.name, count = hp.mediaIds.size, cover = cover)
+                }
+                else -> allPeople.map { (p, cover) ->
+                    PersonPickOption(id = p.id, name = p.name, count = p.mediaIds.size, cover = cover)
+                } + customPeople.map { (cp, cover) ->
+                    PersonPickOption(id = cp.id, name = cp.name, count = cp.mediaIds.size, cover = cover)
+                }
+            }
+        }
+        PersonPickerDialog(
+            open = assignReq != null,
+            options = pickerOptions,
+            onPickExisting = { option ->
+                val req = assignPersonRequest
+                assignPersonRequest = null
+                if (req != null && req.items.isNotEmpty()) {
+                    val ids = req.items.map { it.id }
+                    scope.launch(Dispatchers.IO) {
+                        if (req.hidden) {
+                            com.subhashh.lumen.data.HiddenFaceStore.of(appContext).assign(option.id, ids)
+                        } else {
+                            com.subhashh.lumen.data.PersonAssignmentStore.of(appContext).assign(option.id, ids)
+                        }
+                    }
+                    endSelection()
+                    toast(context.getString(R.string.main_assigned_to_person, option.name ?: context.getString(R.string.main_unnamed_person)))
+                }
+            },
+            onCreateNew = { newName ->
+                val req = assignPersonRequest
+                assignPersonRequest = null
+                if (req != null && req.items.isNotEmpty()) {
+                    val ids = req.items.map { it.id }
+                    scope.launch(Dispatchers.IO) {
+                        if (req.hidden) {
+                            com.subhashh.lumen.data.HiddenFaceStore.of(appContext).createAndAssign(newName, ids)
+                        } else {
+                            com.subhashh.lumen.data.PersonAssignmentStore.of(appContext).createAndAssign(newName, ids)
+                        }
+                    }
+                    endSelection()
+                    toast(context.getString(R.string.main_assigned_to_person, newName))
+                }
+            },
+            onDismiss = { assignPersonRequest = null },
         )
     }
 }

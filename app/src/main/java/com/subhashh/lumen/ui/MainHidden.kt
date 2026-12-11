@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.CollectionKeys
+import com.subhashh.lumen.data.HiddenFaceStore
 import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.MediaActions
 import com.subhashh.lumen.data.MediaFiles
@@ -195,6 +196,9 @@ internal fun MainState.hiddenActions(
             scope.launch {
                 val n = vaulted.count { Vault.restore(context, it, hidden = false) != null } +
                     plain.count { VaultPlain.restore(context, it) != null }
+                withContext(Dispatchers.IO) {
+                    HiddenFaceStore.of(appContext).purgeMedia((vaulted + plain).map { it.id })
+                }
                 afterHiddenChange(
                     if (n == vaulted.size + plain.size) context.getString(R.string.main_unhidden)
                     else context.getString(R.string.main_unhide_failed_count, vaulted.size + plain.size - n),
@@ -209,7 +213,15 @@ internal fun MainState.hiddenActions(
             toast(context.getString(R.string.main_unhide_dot_folder, folder))
             return@unhide
         }
-        val run = { scope.launch { afterHiddenChange(context.getString(if (HiddenMedia.unhide(context, doable) > 0) R.string.main_unhidden else R.string.main_unhide_failed)) } }
+        val run = {
+            scope.launch {
+                val count = HiddenMedia.unhide(context, doable)
+                withContext(Dispatchers.IO) {
+                    HiddenFaceStore.of(appContext).purgeMedia(legacy.map { it.id })
+                }
+                afterHiddenChange(context.getString(if (count > 0) R.string.main_unhidden else R.string.main_unhide_failed))
+            }
+        }
         val folders = doable.filterIsInstance<HiddenMedia.Unhide.Folder>()
         if (folders.isEmpty()) {
             run()
@@ -385,6 +397,9 @@ internal fun MainState.hiddenActions(
                 val (vaulted, rest) = items.partition(Vault::isVault)
                 val (plain, legacy) = rest.partition(VaultPlain::isPlain)
                 val deleted = HiddenMedia.delete(legacy) + plain.count(VaultPlain::delete) + vaulted.count(Vault::delete)
+                withContext(Dispatchers.IO) {
+                    HiddenFaceStore.of(appContext).purgeMedia(items.map { it.id })
+                }
                 afterHiddenChange(if (deleted == n) context.getString(R.string.main_deleted) else context.getString(R.string.main_delete_failed, n - deleted, n))
             }
         }
@@ -474,6 +489,12 @@ internal fun MainState.hiddenActions(
     // After a restart, never land inside Hidden without unlocking (its list is empty until then).
     LaunchedEffect(openCollection, hiddenUnlocked) {
         if (CollectionKeys.isHidden(openCollection) && !hiddenUnlocked) openCollection = null
+    }
+    // Index hidden photos strictly on Dispatchers.IO inside HiddenFaceStore, isolated from FaceStore.
+    LaunchedEffect(hiddenUnlocked, hidden) {
+        if (hiddenUnlocked && !hidden.isNullOrEmpty()) {
+            HiddenFaceStore.of(appContext).indexHidden(hidden)
+        }
     }
 
     return HiddenActions(

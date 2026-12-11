@@ -245,4 +245,18 @@
     <string name="main_merge_many_message_named">これらの写真は、%1$sという名前の1人の人物として表示されます。</string>
     <string name="main_merge_many_message_named_others">彼らの写真は、%1$s という名前の 1 人の人物として表示されます。他の名前 (%2$s) は、次のようになります。</string>
     <string name="settings_kw_strip_metadata">メタデータ削除 exif 位置情報 プライバシー 共有 詳細 カメラ</string>
+    <string name="hidden_tab_media">メディア</string>
+    <string name="hidden_tab_folders">フォルダ</string>
+    <string name="hidden_tab_people">人物</string>
+    <string name="hidden_people_empty">非表示内に人物はまだ見つかりません</string>
+    <string name="hidden_add_title">写真と動画を非表示にする</string>
+    <string name="hidden_add_action">非表示にする (%1$d)</string>
+    <string name="hidden_add_empty">非表示にできる表示中の写真や動画がありません</string>
+    <string name="main_assign_to_person">人物に割り当て…</string>
+    <string name="main_remove_from_person">人物から削除</string>
+    <string name="main_person_picker_hint">検索または新しい名前を入力</string>
+    <string name="main_person_create">「%1$s」を作成</string>
+    <string name="main_person_picker_empty">人物がいません — 上に名前を入力して作成</string>
+    <string name="main_unnamed_person">名前なし</string>
+    <string name="main_assigned_to_person">%1$s に割り当てました</string>
 </resources>

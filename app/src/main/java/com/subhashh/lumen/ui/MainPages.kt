@@ -133,6 +133,9 @@ internal fun BoxScope.MainPages(
     importLauncher: androidx.activity.compose.ManagedActivityResultLauncher<Array<String>, android.net.Uri?>,
     itemsOf: (String) -> List<MediaItem>,
     personOf: (String?) -> com.subhashh.lumen.ai.Person?,
+    customPersonOf: (String?) -> com.subhashh.lumen.data.CustomPerson?,
+    hiddenPeople: List<Pair<com.subhashh.lumen.data.HiddenPerson, MediaItem>>,
+    hiddenPersonOf: (String?) -> com.subhashh.lumen.data.HiddenPerson?,
     heroWithLabel: (String?) -> HeroCover?,
     setPicked: (Set<Long>?, List<MediaItem>) -> Unit,
     onGridColumns: (Int) -> Unit,
@@ -405,12 +408,14 @@ internal fun BoxScope.MainPages(
                         }
                     }
                 } }
-                nav.openCollection == CollectionKeys.Hidden -> HiddenScreen(
+                nav.openCollection == CollectionKeys.Hidden -> com.subhashh.lumen.ui.hidden.HiddenScreen(
                     encrypted = encryptHidden,
                     folders = hiddenFolderList,
                     gridState = hiddenGrid,
                     // Material's selection bar says how many; the page keeps its name.
-                    title = albumSelection?.takeIf { !material }?.let { albumSelectionTitle(it.size, folders = true) } ?: stringResource(R.string.main_hidden),
+                    title = selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }
+                        ?: albumSelection?.takeIf { !material }?.let { albumSelectionTitle(it.size, folders = true) }
+                        ?: stringResource(R.string.main_hidden),
                     columns = albumColumns,
                     onColumnsChange = onAlbumColumns,
                     selection = albumSelection,
@@ -419,6 +424,16 @@ internal fun BoxScope.MainPages(
                     onOpen = { openCollection = it },
                     // A folder of one's own, to put photos in.
                     onNewFolder = { hiddenFolderNameRequest = HiddenFolderNameRequest(folder = null, parent = "") },
+                    items = hidden.orEmpty(),
+                    mediaSelection = selection,
+                    onMediaSelectionChange = { if (pick == null) selection = it },
+                    onOpenMedia = { index -> openViewer(CollectionKeys.Hidden, index) },
+                    hiddenPeople = hiddenPeople,
+                    onOpenPerson = { id -> openCollection = CollectionKeys.hiddenPerson(id) },
+                    onAddMedia = { hiddenAddTargetFolder = "" },
+                    activeTab = hiddenTab,
+                    onTabChange = { hiddenTab = it },
+                    navBottom = navBottom,
                 )
                 // Both work on the whole library, not on one album: found from Collections.
                 nav.openCollection == CollectionKeys.Duplicates && nav.settingsPage == null -> DuplicateScreen(
@@ -502,6 +517,8 @@ internal fun BoxScope.MainPages(
                             keyboard = keysHere && isOpen,
                             title = pickTitle(pick, picked.size) ?: selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }
                                 ?: personOf(key)?.let { it.name ?: stringResource(R.string.main_add_name) }
+                                ?: customPersonOf(key)?.name
+                                ?: hiddenPersonOf(key)?.let { it.name ?: stringResource(R.string.main_unnamed_person) }
                                 ?: CollectionKeys.documentQuery(key)?.let { query ->
                                     com.subhashh.lumen.ui.collections.DocumentKinds.firstOrNull { it.second == query }?.let { stringResource(it.first) }
                                 }
@@ -572,6 +589,18 @@ internal fun BoxScope.MainPages(
                             transition = transition,
                             onOpen = { index -> openViewer(key, index) },
                         )
+                        if (CollectionKeys.hiddenFolderId(key) != null && selection == null) {
+                            val fabBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+                            com.subhashh.lumen.ui.hidden.HiddenAddFab(
+                                backdrop = fabBackdrop,
+                                onClick = {
+                                    hiddenAddTargetFolder = hiddenFolderList?.firstOrNull { it.collection.key == key }?.collection?.relativePath.orEmpty()
+                                },
+                                modifier = Modifier
+                                    .align(androidx.compose.ui.Alignment.BottomEnd)
+                                    .padding(end = 20.dp, bottom = navBottom + 20.dp),
+                            )
+                        }
                     }
                 }
             }

@@ -1894,4 +1894,18 @@
     <string name="main_stack_empty_hint">Add albums with ⋯ → Add to Stack…</string>
     <string name="main_stack_manage">Manage Stack</string>
     <string name="main_stack_open">Open Stack</string>
+    <string name="hidden_tab_media">Media</string>
+    <string name="hidden_tab_folders">Folders</string>
+    <string name="hidden_tab_people">People</string>
+    <string name="hidden_people_empty">No people found in Hidden yet</string>
+    <string name="hidden_add_title">Hide photos &amp; videos</string>
+    <string name="hidden_add_action">Hide (%1$d)</string>
+    <string name="hidden_add_empty">No visible photos or videos to hide</string>
+    <string name="main_assign_to_person">Assign to person…</string>
+    <string name="main_remove_from_person">Remove from person</string>
+    <string name="main_person_picker_hint">Search or type a new name</string>
+    <string name="main_person_create">Create "%1$s"</string>
+    <string name="main_person_picker_empty">No people yet — type a name above to create one</string>
+    <string name="main_unnamed_person">Unnamed</string>
+    <string name="main_assigned_to_person">Assigned to %1$s</string>
 </resources>

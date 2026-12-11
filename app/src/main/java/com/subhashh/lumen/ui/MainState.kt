@@ -191,6 +191,12 @@ internal class MainState(
     var hiddenFolderNameRequest by mutableStateOf<HiddenFolderNameRequest?>(null)
     /** The folders inside Hidden (the private vault), by their path in it ("Trip 2024/"). */
     var hiddenFolders by mutableStateOf<List<String>>(emptyList())
+    /** Active tab inside the Hidden vault (Media, Folders, People). */
+    var hiddenTab by mutableStateOf(com.subhashh.lumen.ui.hidden.HiddenTab.Folders)
+    /** Non-null when the `+` picker is open to hide visible items into this vault folder. */
+    var hiddenAddTargetFolder by mutableStateOf<String?>(null)
+    /** Active "Assign to person" picker request, scoped to visible or hidden. */
+    var assignPersonRequest by mutableStateOf<AssignPersonRequest?>(null)
     /** Sections opened with See All; closed again for each new search. */
     var searchExpanded by mutableStateOf(emptySet<String>())
     /** What "Add Name" from Search fills in: the search, as a name. */

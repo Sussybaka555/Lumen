@@ -80,4 +80,18 @@
     <string name="main_pick_choose_photos">اختر الصور</string>
     <string name="main_pick_choose_a_photo">اخار صورة</string>
     <string name="settings_kw_strip_metadata">مسح البيانات الوصفية exif الموقع الخصوصية المشاركة التفاصيل الكاميرا</string>
+    <string name="hidden_tab_media">الوسائط</string>
+    <string name="hidden_tab_folders">المجلدات</string>
+    <string name="hidden_tab_people">الناس</string>
+    <string name="hidden_people_empty">مفيش أشخاص في المخفي لسه</string>
+    <string name="hidden_add_title">إخفاء صور وفيديوهات</string>
+    <string name="hidden_add_action">إخفاء (%1$d)</string>
+    <string name="hidden_add_empty">مفيش صور أو فيديوهات ظاهرة لإخفائها</string>
+    <string name="main_assign_to_person">تعيين لشخص…</string>
+    <string name="main_remove_from_person">شيل من الشخص</string>
+    <string name="main_person_picker_hint">دور أو اكتب اسم جديد</string>
+    <string name="main_person_create">إنشاء "%1$s"</string>
+    <string name="main_person_picker_empty">مفيش ناس لسه — اكتب اسم فوق للإنشاء</string>
+    <string name="main_unnamed_person">بدون اسم</string>
+    <string name="main_assigned_to_person">اتعين لـ %1$s</string>
 </resources>

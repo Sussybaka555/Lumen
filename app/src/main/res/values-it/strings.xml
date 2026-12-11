@@ -149,4 +149,18 @@
         <item quantity="other">Nascondere %1$d cartelle?</item>
     </plurals>
     <string name="settings_kw_strip_metadata">rimuovi metadati exif posizione privacy condivisione dettagli fotocamera</string>
+    <string name="hidden_tab_media">Media</string>
+    <string name="hidden_tab_folders">Cartelle</string>
+    <string name="hidden_tab_people">Persone</string>
+    <string name="hidden_people_empty">Nessuna persona trovata in Nascosti</string>
+    <string name="hidden_add_title">Nascondi foto e video</string>
+    <string name="hidden_add_action">Nascondi (%1$d)</string>
+    <string name="hidden_add_empty">Nessuna foto o video visibile da nascondere</string>
+    <string name="main_assign_to_person">Assegna a persona…</string>
+    <string name="main_remove_from_person">Rimuovi dalla persona</string>
+    <string name="main_person_picker_hint">Cerca o scrivi un nuovo nome</string>
+    <string name="main_person_create">Crea "%1$s"</string>
+    <string name="main_person_picker_empty">Nessuna persona — scrivi un nome sopra</string>
+    <string name="main_unnamed_person">Senza nome</string>
+    <string name="main_assigned_to_person">Assegnato a %1$s</string>
 </resources>

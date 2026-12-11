@@ -60,6 +60,8 @@ internal fun BoxScope.MainViewer(
     reduceMotion: Boolean,
     itemsOf: (String) -> List<MediaItem>,
     personOf: (String?) -> com.subhashh.lumen.ai.Person?,
+    customPersonOf: (String?) -> com.subhashh.lumen.data.CustomPerson?,
+    hiddenPersonOf: (String?) -> com.subhashh.lumen.data.HiddenPerson?,
     heroWithLabel: (String?) -> HeroCover?,
     heroRect: () -> androidx.compose.ui.geometry.Rect,
     toast: (String) -> Unit,
@@ -190,6 +192,12 @@ internal fun BoxScope.MainViewer(
                     }
                 },
                 onPasteEdit = { pasteRequest = listOf(it) },
+                onAssignToPerson = { item ->
+                    assignPersonRequest = AssignPersonRequest(
+                        items = listOf(item),
+                        hidden = CollectionKeys.isHidden(source) || item.id < 0L,
+                    )
+                },
                 // Inside a folder album: make this photo its cover, like iOS's Make Key Photo.
                 onMakeCover = when {
                     CollectionKeys.isFolder(source) -> { item ->
@@ -205,12 +213,27 @@ internal fun BoxScope.MainViewer(
                 },
                 coverLabel = stringResource(if (personOf(source) != null) R.string.main_make_person_cover else R.string.main_make_album_cover),
                 notPerson = personOf(source)?.let { person ->
-                    notPersonLabel(person) to { item ->
+                    stringResource(R.string.main_remove_from_person) to { item ->
                         scope.launch(Dispatchers.IO) {
+                            com.subhashh.lumen.data.PersonAssignmentStore.of(context).remove(person.id, listOf(item.id))
                             com.subhashh.lumen.ai.FaceStore.of(context).notThisPerson(person.id, listOf(item.id))
                             runCatching { com.subhashh.lumen.ai.FaceGrouping.run(com.subhashh.lumen.ai.FaceStore.of(context), com.subhashh.lumen.ai.FaceModel.recognizer(context)) }
                         }
                         toast(context.getString(R.string.main_removed_from, person.name ?: context.getString(R.string.main_this_person)))
+                    }
+                } ?: customPersonOf(source)?.let { cp ->
+                    stringResource(R.string.main_remove_from_person) to { item ->
+                        scope.launch(Dispatchers.IO) {
+                            com.subhashh.lumen.data.PersonAssignmentStore.of(context).remove(cp.id, listOf(item.id))
+                        }
+                        toast(context.getString(R.string.main_removed_from, cp.name))
+                    }
+                } ?: hiddenPersonOf(source)?.let { hp ->
+                    stringResource(R.string.main_remove_from_person) to { item ->
+                        scope.launch(Dispatchers.IO) {
+                            com.subhashh.lumen.data.HiddenFaceStore.of(context).remove(hp.id, listOf(item.id))
+                        }
+                        toast(context.getString(R.string.main_removed_from, hp.name ?: context.getString(R.string.main_this_person)))
                     }
                 },
                 onHide = { hide(listOf(it)) },
