@@ -472,7 +472,7 @@ internal fun BoxScope.MainTopControls(
                             openCollection = CollectionKeys.person(mergeFrom!!)
                             mergeFrom = null
                         }
-                        CollectionKeys.hiddenFolderId(openCollection.orEmpty()) != null || CollectionKeys.hiddenPersonId(openCollection) != null -> openCollection = CollectionKeys.Hidden
+                        CollectionKeys.hiddenFolderId(openCollection.orEmpty()) != null || CollectionKeys.hiddenPersonId(openCollection) != null || CollectionKeys.isHiddenUtility(openCollection) -> openCollection = CollectionKeys.Hidden
                         CollectionKeys.personId(openCollection) != null && personFromPeople -> closeCollection(CollectionKeys.People)
                         // An album opened from a stack's page goes back to it.
                         stackOrigin != null && CollectionKeys.isFolder(openCollection) -> closeCollection(CollectionKeys.stack(stackOrigin!!))

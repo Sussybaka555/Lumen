@@ -9,6 +9,7 @@ import android.media.FaceDetector
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.subhashh.lumen.data.vault.Vault
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -216,35 +217,45 @@ class HiddenFaceStore private constructor(context: Context) :
      * [Dispatchers.IO], never touching the visible library's FaceStore.
      */
     suspend fun indexHidden(items: List<MediaItem>) = withContext(Dispatchers.IO) {
-        val photos = items.filter { !it.isVideo && it.id < 0L }
-        if (photos.isEmpty()) return@withContext
-        val already = indexedMap()
-        val todo = photos.filter { already[it.id] != it.modified }
-        if (todo.isEmpty()) return@withContext
+        try {
+            val photos = items.filter { !it.isVideo && it.id < 0L }
+            if (photos.isEmpty()) return@withContext
+            val already = indexedMap()
+            val todo = photos.filter { already[it.id] != it.modified }
+            if (todo.isEmpty()) return@withContext
 
-        var changed = false
-        for (item in todo) {
-            runCatching {
-                val bmp = decodeForDetection(item)
-                if (bmp != null) {
-                    try {
-                        val faces = Array<FaceDetector.Face?>(4) { null }
-                        val count = FaceDetector(bmp.width, bmp.height, faces.size).findFaces(bmp, faces)
-                        for (i in 0 until count) {
-                            val face = faces[i] ?: continue
-                            if (face.confidence() < 0.45f) continue
-                            val sig = extractSignature(bmp, face) ?: continue
-                            matchOrCreateCluster(item.id, sig)
-                            changed = true
+            var changed = false
+            for (item in todo) {
+                try {
+                    val bmp = decodeForDetection(item)
+                    if (bmp != null) {
+                        try {
+                            if (!bmp.isRecycled && bmp.config == Bitmap.Config.RGB_565 && bmp.width >= 2 && bmp.height >= 2 && bmp.width % 2 == 0) {
+                                val faces = Array<FaceDetector.Face?>(4) { null }
+                                val count = FaceDetector(bmp.width, bmp.height, faces.size).findFaces(bmp, faces)
+                                for (i in 0 until count) {
+                                    val face = faces[i] ?: continue
+                                    if (face.confidence() < 0.45f) continue
+                                    val sig = extractSignature(bmp, face) ?: continue
+                                    matchOrCreateCluster(item.id, sig)
+                                    changed = true
+                                }
+                            }
+                        } finally {
+                            if (!bmp.isRecycled) bmp.recycle()
                         }
-                    } finally {
-                        bmp.recycle()
                     }
+                    markIndexed(item.id, item.modified)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (_: Throwable) {
                 }
-                markIndexed(item.id, item.modified)
             }
+            if (changed) bump()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
         }
-        if (changed) bump()
     }
 
     private fun cleanupPerson(db: SQLiteDatabase, personId: Long) {
@@ -340,11 +351,11 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     private fun decodeForDetection(item: MediaItem): Bitmap? {
+        if (item.size <= 0L || item.size > 32L * 1024 * 1024) return null
         val optsBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         val bytes = if (Vault.isVault(item)) {
             Vault.reader(item)?.use { reader ->
-                val len = item.size.toInt().coerceAtLeast(0)
-                if (len == 0) return@use null
+                val len = item.size.toInt()
                 val buf = ByteArray(len)
                 var pos = 0
                 while (pos < len) {
@@ -352,10 +363,10 @@ class HiddenFaceStore private constructor(context: Context) :
                     if (n <= 0) break
                     pos += n
                 }
-                if (pos == 0) null else buf.copyOf(pos)
+                if (pos == 0) null else if (pos == len) buf else buf.copyOf(pos)
             }
         } else {
-            item.uri.path?.let { File(it).takeIf(File::exists)?.readBytes() }
+            item.uri.path?.let { File(it).takeIf { f -> f.exists() && f.length() in 1L..(32L * 1024 * 1024) }?.readBytes() }
         } ?: return null
 
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, optsBounds)
@@ -368,24 +379,29 @@ class HiddenFaceStore private constructor(context: Context) :
             inPreferredConfig = Bitmap.Config.RGB_565
         }
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
-        // FaceDetector requires even width and RGB_565.
-        val evenW = decoded.width and 1.inv()
-        val evenH = decoded.height and 1.inv()
-        if (evenW < 2 || evenH < 2) {
+        val rgb = if (decoded.config == Bitmap.Config.RGB_565) {
+            decoded
+        } else {
+            val converted = decoded.copy(Bitmap.Config.RGB_565, false)
             decoded.recycle()
+            converted ?: return null
+        }
+        // FaceDetector requires even width >= 2, height >= 2, and RGB_565.
+        val evenW = rgb.width and 1.inv()
+        val evenH = rgb.height and 1.inv()
+        if (evenW < 2 || evenH < 2) {
+            rgb.recycle()
             return null
         }
-        if (decoded.config == Bitmap.Config.RGB_565 && evenW == decoded.width && evenH == decoded.height) {
-            return decoded
-        }
-        val cropped = Bitmap.createBitmap(decoded, 0, 0, evenW, evenH)
-        decoded.recycle()
+        if (evenW == rgb.width && evenH == rgb.height) return rgb
+        val cropped = Bitmap.createBitmap(rgb, 0, 0, evenW, evenH)
+        rgb.recycle()
         return if (cropped.config == Bitmap.Config.RGB_565) {
             cropped
         } else {
-            val rgb565 = cropped.copy(Bitmap.Config.RGB_565, false)
+            val finalBmp = cropped.copy(Bitmap.Config.RGB_565, false)
             cropped.recycle()
-            rgb565
+            finalBmp
         }
     }
 

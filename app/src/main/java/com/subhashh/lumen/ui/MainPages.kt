@@ -137,6 +137,7 @@ internal fun BoxScope.MainPages(
     customPersonOf: (String?) -> com.subhashh.lumen.data.CustomPerson?,
     hiddenPeople: List<Pair<com.subhashh.lumen.data.HiddenPerson, MediaItem>>,
     hiddenPersonOf: (String?) -> com.subhashh.lumen.data.HiddenPerson?,
+    hiddenFavoriteIds: Set<Long>,
     heroWithLabel: (String?) -> HeroCover?,
     setPicked: (Set<Long>?, List<MediaItem>) -> Unit,
     onGridColumns: (Int) -> Unit,
@@ -430,6 +431,7 @@ internal fun BoxScope.MainPages(
                     onMediaSelectionChange = { if (pick == null) selection = it },
                     onOpenMedia = { index -> openViewer(CollectionKeys.Hidden, index) },
                     hiddenPeople = hiddenPeople,
+                    hiddenFavoriteIds = hiddenFavoriteIds,
                     onOpenPerson = { id -> openCollection = CollectionKeys.hiddenPerson(id) },
                     onAddMedia = { hiddenAddTargetFolder = "" },
                     activeTab = hiddenTab,
@@ -520,6 +522,12 @@ internal fun BoxScope.MainPages(
                                 ?: personOf(key)?.let { it.name ?: stringResource(R.string.main_add_name) }
                                 ?: customPersonOf(key)?.name
                                 ?: hiddenPersonOf(key)?.let { it.name ?: stringResource(R.string.main_unnamed_person) }
+                                ?: when (key) {
+                                    CollectionKeys.HiddenFavorites -> stringResource(R.string.collections_favorites)
+                                    CollectionKeys.HiddenScreenshots -> stringResource(R.string.collections_screenshots)
+                                    CollectionKeys.HiddenVideos -> stringResource(R.string.collections_videos)
+                                    else -> null
+                                }
                                 ?: CollectionKeys.documentQuery(key)?.let { query ->
                                     com.subhashh.lumen.ui.collections.DocumentKinds.firstOrNull { it.second == query }?.let { stringResource(it.first) }
                                 }

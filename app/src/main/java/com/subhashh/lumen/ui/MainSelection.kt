@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -157,21 +159,31 @@ internal fun BoxScope.MainSelectionBars(
             val launch = { sender: android.content.IntentSender ->
                 selectionLauncher.launch(IntentSenderRequest.Builder(sender).build())
             }
-            val allFavorite = selectedItems.isNotEmpty() && selectedItems.all { it.isFavorite }
+            val inHiddenSelection = CollectionKeys.isHidden(selectionScope)
+            val hiddenFavVersion by com.subhashh.lumen.data.HiddenFavorites.changes.collectAsState()
+            val hiddenFavIds = remember(hiddenFavVersion, inHiddenSelection) {
+                if (inHiddenSelection) com.subhashh.lumen.data.HiddenFavorites.ids(context) else emptySet()
+            }
+            val allFavorite = selectedItems.isNotEmpty() && selectedItems.all {
+                if (inHiddenSelection) it.id in hiddenFavIds else it.isFavorite
+            }
             SelectionActionBar(
                 backdrop = backdrop,
                 hasSelection = selectedItems.isNotEmpty(),
                 inTrash = selectionScope == CollectionKeys.RecentlyDeleted,
-                inHidden = CollectionKeys.isHidden(selectionScope),
+                inHidden = inHiddenSelection,
                 // Favoriting whole albums isn't a thing.
                 showFavorite = albumSelection == null,
                 allFavorite = allFavorite,
                 onShare = {
-                    if (CollectionKeys.isHidden(selectionScope)) shareHidden(selectedItems)
+                    if (inHiddenSelection) shareHidden(selectedItems)
                     else MediaActions.share(context, selectedItems)
                 },
                 onFavorite = {
-                    if (MediaActions.setFavoriteDirectly(context, selectedItems, !allFavorite)) {
+                    if (inHiddenSelection) {
+                        com.subhashh.lumen.data.HiddenFavorites.setAll(context, selectedItems.map { it.id }, !allFavorite)
+                        endSelection()
+                    } else if (MediaActions.setFavoriteDirectly(context, selectedItems, !allFavorite)) {
                         viewModel.refresh()
                         endSelection()
                     }

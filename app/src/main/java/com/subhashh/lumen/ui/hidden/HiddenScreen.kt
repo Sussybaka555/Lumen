@@ -142,6 +142,7 @@ fun HiddenScreen(
     onMediaSelectionChange: (Set<Long>?) -> Unit = {},
     onOpenMedia: (Int) -> Unit = {},
     hiddenPeople: List<Pair<HiddenPerson, MediaItem>> = emptyList(),
+    hiddenFavoriteIds: Set<Long> = emptySet(),
     onOpenPerson: (Long) -> Unit = {},
     onAddMedia: () -> Unit = {},
     activeTab: HiddenTab = HiddenTab.Folders,
@@ -153,10 +154,13 @@ fun HiddenScreen(
     val lumenColors = Lumen.colors
     val backdrop = rememberLayerBackdrop()
     val context = LocalContext.current
-    // Grid order: title, switcher, then the folders.
+    val favCount = remember(items, hiddenFavoriteIds) { items.count { it.id in hiddenFavoriteIds } }
+    val shotCount = remember(items) { items.count { it.relativePath.contains("screenshot", ignoreCase = true) || it.name.contains("screenshot", ignoreCase = true) } }
+    val videoCount = remember(items) { items.count { it.isVideo } }
+    // Grid order: title, switcher spacer, utilities, then the folders.
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
-        keys = { listOf<String?>(null, null) + folders.orEmpty().map { it.collection.key } },
+        keys = { listOf<String?>(null, null, null) + folders.orEmpty().map { it.collection.key } },
         columns = columns,
         onColumnsChange = onColumnsChange,
         selection = selection,
@@ -192,8 +196,13 @@ fun HiddenScreen(
                             .padding(horizontal = 16.dp),
                     ) {
                         ScreenTitle(title)
-                        Spacer(Modifier.height(8.dp))
-                        HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        Spacer(Modifier.height(52.dp))
+                        HiddenUtilitiesRow(
+                            favorites = favCount,
+                            screenshots = shotCount,
+                            videos = videoCount,
+                            onOpen = onOpen,
+                        )
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
@@ -227,8 +236,14 @@ fun HiddenScreen(
                             .then(gestures.modifier),
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
+                        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(48.dp)) }
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                            HiddenUtilitiesRow(
+                                favorites = favCount,
+                                screenshots = shotCount,
+                                videos = videoCount,
+                                onOpen = onOpen,
+                            )
                         }
                         items(folders, key = { it.collection.key }) { folder ->
                             val n = folder.collection.count
@@ -256,8 +271,7 @@ fun HiddenScreen(
                             .padding(horizontal = 16.dp),
                     ) {
                         ScreenTitle(title)
-                        Spacer(Modifier.height(8.dp))
-                        HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        Spacer(Modifier.height(52.dp))
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 stringResource(R.string.hidden_empty),
@@ -279,12 +293,8 @@ fun HiddenScreen(
                             .padding(horizontal = 16.dp),
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(Modifier.padding(bottom = 9.dp)) {
-                                HiddenTabSwitcher(activeTab, onTabChange, backdrop)
-                            }
-                        }
-                        itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+                        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(54.dp)) }
+                        itemsIndexed(items, key = { _, item -> item.uri.toString() }) { index, item ->
                             val selected = mediaSelection?.let { item.id in it } == true
                             Box(
                                 Modifier
@@ -353,8 +363,7 @@ fun HiddenScreen(
                             .padding(horizontal = 16.dp),
                     ) {
                         ScreenTitle(title)
-                        Spacer(Modifier.height(8.dp))
-                        HiddenTabSwitcher(activeTab, onTabChange, backdrop)
+                        Spacer(Modifier.height(52.dp))
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 stringResource(R.string.hidden_people_empty),
@@ -376,9 +385,7 @@ fun HiddenScreen(
                             .padding(horizontal = 16.dp),
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            HiddenTabSwitcher(activeTab, onTabChange, backdrop)
-                        }
+                        item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(48.dp)) }
                         items(hiddenPeople, key = { it.first.id }) { (person, cover) ->
                             Column(
                                 Modifier
@@ -425,6 +432,17 @@ fun HiddenScreen(
                 }
             }
         }
+        // Sibling of .layerBackdrop(backdrop) — never inside it, so .glass(backdrop) never recurses.
+        if (folders != null) {
+            HiddenTabSwitcher(
+                active = activeTab,
+                onSelect = onTabChange,
+                backdrop = backdrop,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = contentPadding.calculateTopPadding() + 52.dp, start = 16.dp, end = 16.dp),
+            )
+        }
         if (folders != null && selection == null && mediaSelection == null) {
             HiddenAddFab(
                 backdrop = backdrop,
@@ -437,12 +455,69 @@ fun HiddenScreen(
     }
 }
 
+/** Compact vault-scoped Utilities strip (Favorites, Screenshots, Videos) inside Hidden. */
+@Composable
+private fun HiddenUtilitiesRow(
+    favorites: Int,
+    screenshots: Int,
+    videos: Int,
+    onOpen: (String) -> Unit,
+) {
+    val colors = Lumen.colors
+    val items = listOf(
+        Triple(CollectionKeys.HiddenFavorites, LumenIcons.HeartFilled to R.string.collections_favorites, favorites),
+        Triple(CollectionKeys.HiddenScreenshots, LumenIcons.Screenshot to R.string.collections_screenshots, screenshots),
+        Triple(CollectionKeys.HiddenVideos, LumenIcons.Video to R.string.collections_videos, videos),
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((key, iconLabel, count) in items) {
+            val (icon, labelRes) = iconLabel
+            val tint = when (key) {
+                CollectionKeys.HiddenFavorites -> colors.favorite
+                else -> colors.accent
+            }
+            Row(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.card)
+                    .pressable({ onOpen(key) }, pressedScale = 0.97f, shape = RoundedCornerShape(14.dp))
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(labelRes),
+                        color = colors.text,
+                        fontSize = 12.sp,
+                        fontWeight = Lumen.type.emphasis,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        count.toString(),
+                        color = colors.secondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Theme-aware Media / Folders / People pill switcher inside the Hidden vault. */
 @Composable
 private fun HiddenTabSwitcher(
     active: HiddenTab,
     onSelect: (HiddenTab) -> Unit,
     backdrop: Backdrop,
+    modifier: Modifier = Modifier,
 ) {
     val lumenColors = Lumen.colors
     val glass = LocalGlassColors.current
@@ -453,7 +528,7 @@ private fun HiddenTabSwitcher(
         HiddenTab.People to R.string.hidden_tab_people,
     )
     Row(
-        Modifier
+        modifier
             .then(
                 if (material) {
                     Modifier.clip(CircleShape).background(lumenColors.panel)

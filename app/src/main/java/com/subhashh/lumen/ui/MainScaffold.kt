@@ -249,16 +249,26 @@ private fun MainState.Scaffold(
                 .mapNotNull { cp -> byId[cp.coverMediaId]?.let { cp to it } }
         }
     }
+    val hiddenFavVersion by com.subhashh.lumen.data.HiddenFavorites.changes.collectAsState()
+    val hiddenFavoriteIds = remember(hiddenFavVersion, hiddenUnlocked) {
+        if (hiddenUnlocked) com.subhashh.lumen.data.HiddenFavorites.ids(context) else emptySet()
+    }
     val hiddenFaceVersion by com.subhashh.lumen.data.HiddenFaceStore.changes.collectAsState()
     val hiddenPeople by produceState(emptyList<Pair<com.subhashh.lumen.data.HiddenPerson, MediaItem>>(), hiddenUnlocked, hidden, hiddenFaceVersion) {
         val currentHidden = hidden
         value = if (!hiddenUnlocked || currentHidden.isNullOrEmpty()) {
             emptyList()
         } else {
-            withContext(Dispatchers.IO) {
-                val byId = currentHidden.associateBy { it.id }
-                com.subhashh.lumen.data.HiddenFaceStore.of(context).people(byId.keys)
-                    .mapNotNull { hp -> byId[hp.coverMediaId]?.let { hp to it } }
+            try {
+                withContext(Dispatchers.IO) {
+                    val byId = currentHidden.associateBy { it.id }
+                    com.subhashh.lumen.data.HiddenFaceStore.of(context).people(byId.keys)
+                        .mapNotNull { hp -> byId[hp.coverMediaId]?.let { hp to it } }
+                }
+            } catch (ce: kotlinx.coroutines.CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                emptyList()
             }
         }
     }
@@ -350,6 +360,9 @@ private fun MainState.Scaffold(
             CollectionKeys.Library -> libraryItems
             CollectionKeys.Search -> searchSections?.firstOrNull { it.id == searchSection }?.ordered()?.items.orEmpty()
             CollectionKeys.Hidden -> if (hiddenUnlocked) hidden.orEmpty() else emptyList()
+            CollectionKeys.HiddenFavorites -> if (hiddenUnlocked) hidden.orEmpty().filter { it.id in hiddenFavoriteIds } else emptyList()
+            CollectionKeys.HiddenScreenshots -> if (hiddenUnlocked) hidden.orEmpty().filter { it.relativePath.contains("screenshot", ignoreCase = true) || it.name.contains("screenshot", ignoreCase = true) } else emptyList()
+            CollectionKeys.HiddenVideos -> if (hiddenUnlocked) hidden.orEmpty().filter { it.isVideo } else emptyList()
             else -> personOf(key)?.let { person ->
                 // A person's page has its own Show and Sort (its ⋯ menu).
                 personSort.apply(
@@ -542,7 +555,7 @@ private fun MainState.Scaffold(
     /** Where Back leads from an open collection: a folder inside Hidden steps back to Hidden's list, not out of it. */
     val collectionParent = { key: String? ->
         when {
-            CollectionKeys.hiddenFolderId(key.orEmpty()) != null || CollectionKeys.hiddenPersonId(key) != null -> CollectionKeys.Hidden
+            CollectionKeys.hiddenFolderId(key.orEmpty()) != null || CollectionKeys.hiddenPersonId(key) != null || CollectionKeys.isHiddenUtility(key) -> CollectionKeys.Hidden
             CollectionKeys.personId(key) != null && personFromPeople -> CollectionKeys.People
             // Lumen style: a kind of document was opened from the Documents page.
             CollectionKeys.documentQuery(key) != null && !material -> CollectionKeys.Documents
@@ -808,7 +821,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, customPersonOf, hiddenPeople, hiddenPersonOf, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
+            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, customPersonOf, hiddenPeople, hiddenPersonOf, hiddenFavoriteIds, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }

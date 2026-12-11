@@ -14,6 +14,10 @@ object CollectionKeys {
     const val RecentlyDeleted = "trash"
     /** Hidden files come from a storage scan, not MediaStore; the caller supplies them. */
     const val Hidden = "hidden"
+    const val HiddenFavorites = "hidden:favorites"
+    const val HiddenScreenshots = "hidden:screenshots"
+    const val HiddenVideos = "hidden:videos"
+    fun isHiddenUtility(key: String?) = key == HiddenFavorites || key == HiddenScreenshots || key == HiddenVideos
     /** The current search results; the caller supplies them. */
     const val Search = "search"
     private const val HiddenFolderPrefix = "hidden:"

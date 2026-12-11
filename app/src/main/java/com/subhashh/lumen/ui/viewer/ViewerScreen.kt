@@ -95,6 +95,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -832,24 +833,33 @@ fun ViewerScreen(
             if (current == null) return@AnimatedVisibility
             CompositionLocalProvider(LocalGlassColors provides com.subhashh.lumen.ui.theme.overMediaGlass()) {
                 Box(Modifier.fillMaxSize()) {
+                    val hiddenFavVersion by com.subhashh.lumen.data.HiddenFavorites.changes.collectAsState()
+                    val hiddenFavIds = remember(hiddenFavVersion, inHidden) {
+                        if (inHidden) com.subhashh.lumen.data.HiddenFavorites.ids(context) else emptySet()
+                    }
+                    val currentIsFavorite = if (inHidden) current.id in hiddenFavIds else current.isFavorite
                     val launch = { sender: android.content.IntentSender ->
                         playingBeforeRequest = player?.isPlaying == true
                         requestLauncher.launch(IntentSenderRequest.Builder(sender).build())
                     }
                     val toggleFavorite = { item: MediaItem ->
-                        haptics.performHapticFeedback(if (item.isFavorite) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                        if (MediaActions.setFavoriteDirectly(context, listOf(item), !item.isFavorite)) onMediaChanged()
+                        val favNow = if (inHidden) item.id in hiddenFavIds else item.isFavorite
+                        haptics.performHapticFeedback(if (favNow) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                        if (inHidden) {
+                            com.subhashh.lumen.data.HiddenFavorites.toggle(context, item.id)
+                        } else if (MediaActions.setFavoriteDirectly(context, listOf(item), !item.isFavorite)) onMediaChanged()
                         else launch(MediaActions.favoriteRequest(context, item))
                     }
                     TopBar(
                         backdrop = backdrop,
                         item = current,
                         onBack = { close(Velocity.Zero) },
-                        // Material's top row: Favourite (not for Hidden, the trash or another app's file), and the date opens Details.
-                        onFavorite = if (Lumen.material && !inTrash && !inHidden && !external) ({ toggleFavorite(current) }) else null,
+                        // Material's top row: Favourite (not for trash or another app's file), and the date opens Details.
+                        onFavorite = if (Lumen.material && !inTrash && !external) ({ toggleFavorite(current) }) else null,
+                        isFavorite = currentIsFavorite,
                         onDetails = motion::openInfo,
                         // Recently Deleted items only get restore / delete forever.
-                        onMore = if (inTrash || inHidden) null else ({ moreAt = null; moreOpen = !moreOpen }),
+                        onMore = if (inTrash) null else ({ moreAt = null; moreOpen = !moreOpen }),
                         // Live Text's button: only when the photo has text.
                         liveTextOn = if (liveText.hasText && liveText.item?.id == current.id) liveText.showAll else null,
                         onLiveText = {
@@ -908,6 +918,13 @@ fun ViewerScreen(
                                     icon = LumenIcons.Share,
                                     contentDescription = stringResource(R.string.common_share),
                                     onClick = { onShareHidden(current) },
+                                )
+                                if (!material) GlassIconButton(
+                                    backdrop = backdrop,
+                                    icon = if (currentIsFavorite) LumenIcons.HeartFilled else LumenIcons.Heart,
+                                    contentDescription = stringResource(R.string.common_favorite),
+                                    tint = if (currentIsFavorite) Lumen.colors.favorite else LocalGlassColors.current.content,
+                                    onClick = { toggleFavorite(current) },
                                 )
                                 GlassIconButton(
                                     backdrop = backdrop,
@@ -1037,7 +1054,10 @@ fun ViewerScreen(
                 backdrop = backdrop,
                 open = moreOpen && chromeVisible,
                 onDismiss = { moreOpen = false },
-                sections = if (external) externalMenu(context, current) else viewerMenu(
+                sections = when {
+                    external -> externalMenu(context, current)
+                    inHidden -> hiddenViewerMenu(context, current, onAssignToPerson, notPerson)
+                    else -> viewerMenu(
                     context = context,
                     item = current,
                     onCopyToAlbum = onCopyToAlbum,
@@ -1061,6 +1081,7 @@ fun ViewerScreen(
                     onPasteEdit = onPasteEdit,
                     onAssignToPerson = onAssignToPerson,
                 ),
+                },
                 origin = if (moreAt != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f),
                 modifier = moreAt?.let { at -> Modifier.placedAt(at, margin = 24) } ?: Modifier
                     .align(Alignment.TopEnd)
@@ -1165,6 +1186,17 @@ fun ViewerScreen(
         }
     }
 }
+
+/** The viewer's ⋯ menu for a Hidden item: Assign to person, and Remove from person when inside one. */
+private fun hiddenViewerMenu(
+    context: Context,
+    item: MediaItem,
+    onAssignToPerson: ((MediaItem) -> Unit)?,
+    notPerson: Pair<String, (MediaItem) -> Unit>?,
+): List<List<MenuItem>> = listOfNotNull(
+    notPerson?.let { (label, action) -> listOf(MenuItem(label) { action(item) }) },
+    onAssignToPerson?.let { assign -> listOf(MenuItem(context.getString(R.string.main_assign_to_person)) { assign(item) }) },
+)
 
 /** The viewer's ⋯ menu for [item]. Photo-only actions are left out for videos. */
 private fun viewerMenu(
@@ -1304,6 +1336,7 @@ private fun TopBar(
     modifier: Modifier = Modifier,
     /** Material only: Favourite sits here rather than under the photo. */
     onFavorite: (() -> Unit)? = null,
+    isFavorite: Boolean = item.isFavorite,
     onDetails: () -> Unit = {},
 ) {
     val colors = LocalGlassColors.current
@@ -1339,10 +1372,10 @@ private fun TopBar(
             Row(Modifier.align(Alignment.CenterEnd)) {
                 if (onFavorite != null) {
                     com.subhashh.lumen.ui.components.BareIconButton(
-                        if (item.isFavorite) LumenIcons.HeartFilled else LumenIcons.Heart,
+                        if (isFavorite) LumenIcons.HeartFilled else LumenIcons.Heart,
                         stringResource(R.string.common_favorite),
                         onFavorite,
-                        tint = if (item.isFavorite) Lumen.colors.favorite else colors.content,
+                        tint = if (isFavorite) Lumen.colors.favorite else colors.content,
                     )
                 }
                 if (onMore != null) com.subhashh.lumen.ui.components.BareIconButton(LumenIcons.More, stringResource(R.string.viewer_more), onMore)

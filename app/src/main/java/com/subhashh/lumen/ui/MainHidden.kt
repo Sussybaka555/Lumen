@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.HiddenFaceStore
+import com.subhashh.lumen.data.HiddenFavorites
 import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.MediaActions
 import com.subhashh.lumen.data.MediaFiles
@@ -197,7 +198,9 @@ internal fun MainState.hiddenActions(
                 val n = vaulted.count { Vault.restore(context, it, hidden = false) != null } +
                     plain.count { VaultPlain.restore(context, it) != null }
                 withContext(Dispatchers.IO) {
-                    HiddenFaceStore.of(appContext).purgeMedia((vaulted + plain).map { it.id })
+                    val ids = (vaulted + plain).map { it.id }
+                    HiddenFaceStore.of(appContext).purgeMedia(ids)
+                    HiddenFavorites.purge(appContext, ids)
                 }
                 afterHiddenChange(
                     if (n == vaulted.size + plain.size) context.getString(R.string.main_unhidden)
@@ -217,7 +220,9 @@ internal fun MainState.hiddenActions(
             scope.launch {
                 val count = HiddenMedia.unhide(context, doable)
                 withContext(Dispatchers.IO) {
-                    HiddenFaceStore.of(appContext).purgeMedia(legacy.map { it.id })
+                    val ids = legacy.map { it.id }
+                    HiddenFaceStore.of(appContext).purgeMedia(ids)
+                    HiddenFavorites.purge(appContext, ids)
                 }
                 afterHiddenChange(context.getString(if (count > 0) R.string.main_unhidden else R.string.main_unhide_failed))
             }
@@ -398,7 +403,9 @@ internal fun MainState.hiddenActions(
                 val (plain, legacy) = rest.partition(VaultPlain::isPlain)
                 val deleted = HiddenMedia.delete(legacy) + plain.count(VaultPlain::delete) + vaulted.count(Vault::delete)
                 withContext(Dispatchers.IO) {
-                    HiddenFaceStore.of(appContext).purgeMedia(items.map { it.id })
+                    val ids = items.map { it.id }
+                    HiddenFaceStore.of(appContext).purgeMedia(ids)
+                    HiddenFavorites.purge(appContext, ids)
                 }
                 afterHiddenChange(if (deleted == n) context.getString(R.string.main_deleted) else context.getString(R.string.main_delete_failed, n - deleted, n))
             }
