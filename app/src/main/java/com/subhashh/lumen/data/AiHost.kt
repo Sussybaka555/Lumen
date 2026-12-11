@@ -17,19 +17,29 @@ import com.subhashh.lumen.ai.LumenAiHost
 import com.subhashh.lumen.ai.MediaRef
 import com.subhashh.lumen.data.vault.Vault
 import com.subhashh.lumen.data.vault.VaultMediaDataSource
+import com.subhashh.lumen.data.vault.VaultPlain
 
 /** What Lumen AI needs from Lumen: the library, the user's settings, and the notification look. */
 class AiHost(context: Context) : LumenAiHost {
     private val prefs = LumenPrefs(context.applicationContext)
 
-    /** The library as the user sees it: no excluded folders, no Hidden, and photos Android forgot. */
+    /** The library as the user sees it: no excluded folders, no Hidden/vault items, and photos Android forgot. */
     override suspend fun library(context: Context): List<MediaRef> {
         val exclusions = prefs.exclusions
-        val all = MediaRepository(context.applicationContext).loadLibrary()
+        val all = MediaRepository(context.applicationContext).loadLibrary().filterNot(::isVaultOrHidden)
         val visible = all.filterNot { exclusions.covers(it) }
         // A photo whose id disappeared keeps its index for a while, and gets it back when the
         // same file turns up under a new id: a restore, a reinstall, a rescan by another app.
         return AiIndexRetention.library(context.applicationContext, all, visible, exclusions)
+    }
+
+    private fun isVaultOrHidden(item: MediaItem): Boolean {
+        if (item.id <= 0L || item.uri.scheme == "file") return true
+        if (Vault.isVault(item) || VaultPlain.isPlain(item)) return true
+        val rel = item.relativePath
+        return rel.contains(VaultPlain.DirName, ignoreCase = true) ||
+            rel.contains(".LumenVault", ignoreCase = true) ||
+            rel.split('/').any { it.startsWith('.') }
     }
 
     /** Encrypted Hidden videos, decrypted as they're read (a paused frame's Live Text). */

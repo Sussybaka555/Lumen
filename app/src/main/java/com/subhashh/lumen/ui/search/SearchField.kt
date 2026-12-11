@@ -53,6 +53,7 @@ fun SearchField(
     /** The keyboard's search key: the query is final (saved to recent searches). */
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    hint: String = stringResource(R.string.main_search_field_hint),
 ) {
     val colors = LocalGlassColors.current
     val focus = remember { FocusRequester() }
@@ -88,7 +89,7 @@ fun SearchField(
             contentAlignment = Alignment.CenterStart,
         ) {
             if (query.isEmpty()) {
-                Text(stringResource(R.string.main_search_field_hint), color = colors.contentSecondary, fontSize = fontSize, maxLines = 1)
+                Text(hint, color = colors.contentSecondary, fontSize = fontSize, maxLines = 1)
             }
             BasicTextField(
                 value = query,

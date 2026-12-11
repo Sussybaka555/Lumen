@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.ExcludedFolders
@@ -109,6 +110,7 @@ internal fun BoxScope.MainPages(
     searchSections: List<SearchSection>?,
     searchAlbums: List<MediaCollection>,
     personMatches: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
+    hiddenPersonMatches: List<Pair<com.subhashh.lumen.data.HiddenPerson, MediaItem>>,
     unnamedSubject: Pair<com.subhashh.lumen.ai.Person, MediaItem>?,
     smartPending: Boolean,
     smartSuggestions: List<Pair<String, MediaItem>>,
@@ -171,66 +173,70 @@ internal fun BoxScope.MainPages(
             val keysHere = viewerSource == null && pick == null && !nav.searching && nav.settingsPage == null &&
                 nav == PageNav(searching, settingsPage, tab, openCollection)
             when {
-                nav.searching -> SearchScreen(
-                    query = searchQuery,
-                    sections = searchSections,
-                    lookingInside = smartPending,
-                    expanded = searchExpanded,
-                    onToggleSection = { id -> searchExpanded = if (id in searchExpanded) searchExpanded - id else searchExpanded + id },
-                    activeSection = searchSection,
-                    albums = searchAlbums,
-                    people = personMatches,
-                    unnamed = unnamedSubject,
-                    onOpenPerson = { key ->
-                        rememberSearch(searchQuery)
-                        searching = false
-                        settingsPage = null
-                        tab = LumenTab.Collections
-                        openCollection = key
-                    },
-                    onNamePerson = { person ->
-                        personNameSuggestion = searchQuery.trim().split(Regex("\\s+")).joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
-                        personNameRequest = person
-                    },
-                    recent = recentSearches,
-                    suggested = smartSuggestions,
-                    suggestions = if (smartSuggestions.isEmpty()) searchSuggestions else emptyList(),
-                    onClearRecent = {
-                        prefs.recentSearches = emptyList()
-                        recentSearches = emptyList()
-                    },
-                    gridState = searchGrid,
-                    // Material's field is at the bottom: the page starts right under the status bar.
-                    contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 96.dp),
-                    topPeople = people,
-                    selection = selection.takeIf { pick == null },
-                    onSelectionChange = { section, chosen ->
-                        if (pick == null) {
-                            // The selection bar acts on this section's list.
+                nav.searching -> {
+                    val inHiddenSearch = CollectionKeys.isHidden(openCollection) && hiddenUnlocked
+                    SearchScreen(
+                        query = searchQuery,
+                        sections = searchSections,
+                        lookingInside = smartPending,
+                        expanded = searchExpanded,
+                        onToggleSection = { id -> searchExpanded = if (id in searchExpanded) searchExpanded - id else searchExpanded + id },
+                        activeSection = searchSection,
+                        albums = searchAlbums,
+                        people = personMatches,
+                        hiddenPeople = hiddenPersonMatches,
+                        unnamed = unnamedSubject,
+                        onOpenPerson = { key ->
+                            rememberSearch(searchQuery)
+                            searching = false
+                            settingsPage = null
+                            tab = LumenTab.Collections
+                            openCollection = key
+                        },
+                        onNamePerson = { person ->
+                            personNameSuggestion = searchQuery.trim().split(Regex("\\s+")).joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+                            personNameRequest = person
+                        },
+                        recent = if (inHiddenSearch) emptyList() else recentSearches,
+                        suggested = smartSuggestions,
+                        suggestions = if (smartSuggestions.isEmpty()) searchSuggestions else emptyList(),
+                        onClearRecent = {
+                            prefs.recentSearches = emptyList()
+                            recentSearches = emptyList()
+                        },
+                        gridState = searchGrid,
+                        // Material's field is at the bottom: the page starts right under the status bar.
+                        contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 96.dp),
+                        topPeople = if (inHiddenSearch) emptyList() else people,
+                        selection = selection.takeIf { pick == null },
+                        onSelectionChange = { section, chosen ->
+                            if (pick == null) {
+                                // The selection bar acts on this section's list.
+                                searchSection = section
+                                selection = chosen
+                            }
+                        },
+                        transition = transition,
+                        onOpen = { section, index ->
+                            rememberSearch(searchQuery)
                             searchSection = section
-                            selection = chosen
-                        }
-                    },
-                    transition = transition,
-                    onOpen = { section, index ->
-                        rememberSearch(searchQuery)
-                        searchSection = section
-                        openViewer(CollectionKeys.Search, index)
-                    },
-                    onOpenAlbum = { key ->
-                        searching = false
-                        settingsPage = null
-                        tab = LumenTab.Collections
-                        openCollection = key
-                    },
-                    onSuggestion = { searchQuery = it },
-                    picked = if (pick?.multiple == true) picked.keys else null,
-                    columns = searchColumns,
-                    onColumnsChange = {
-                        searchColumns = it
-                        if (wideWindow) prefs.searchColumnsWide = it else prefs.searchColumns = it
-                    },
-                )
+                            openViewer(CollectionKeys.Search, index)
+                        },
+                        onOpenAlbum = { key ->
+                            searching = false
+                            settingsPage = null
+                            tab = LumenTab.Collections
+                            openCollection = key
+                        },
+                        onSuggestion = { searchQuery = it },
+                        picked = if (pick?.multiple == true) picked.keys else null,
+                        columns = searchColumns,
+                        onColumnsChange = {
+                            searchColumns = it
+                            if (wideWindow) prefs.searchColumnsWide = it else prefs.searchColumns = it
+                        },
+                    )
+                }
                 library == null -> Unit
                 nav.settingsPage == SettingsLicenses -> LicensesScreen(
                     contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
@@ -516,6 +522,8 @@ internal fun BoxScope.MainPages(
                         val items = if (isOpen) openItems ?: itemsOf(key) else itemsOf(key)
                         // A wide window: the cover and its details stand in a column beside the grid.
                         val split = cover != null && com.subhashh.lumen.ui.components.splitPages()
+                        val isHiddenFolder = CollectionKeys.hiddenFolderId(key) != null
+                        val fabBackdrop = if (isHiddenFolder) com.kyant.backdrop.backdrops.rememberLayerBackdrop() else null
                         LibraryScreen(
                             keyboard = keysHere && isOpen,
                             title = pickTitle(pick, picked.size) ?: selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }
@@ -591,15 +599,14 @@ internal fun BoxScope.MainPages(
                             },
                             sideWidth = com.subhashh.lumen.ui.transition.SplitWidth,
                             heroHeight = heroHeight,
-                            modifier = Modifier.coverPage(coverTransition),
+                            modifier = Modifier.coverPage(coverTransition).then(if (fabBackdrop != null) Modifier.layerBackdrop(fabBackdrop) else Modifier),
                             emptyText = stringResource(
                                 if (key.startsWith("empty:")) R.string.main_album_empty_hint else R.string.main_no_photos_or_videos,
                             ),
                             transition = transition,
                             onOpen = { index -> openViewer(key, index) },
                         )
-                        if (CollectionKeys.hiddenFolderId(key) != null && selection == null) {
-                            val fabBackdrop = com.kyant.backdrop.backdrops.rememberLayerBackdrop()
+                        if (fabBackdrop != null && selection == null) {
                             com.subhashh.lumen.ui.hidden.HiddenAddFab(
                                 backdrop = fabBackdrop,
                                 onClick = {
@@ -607,7 +614,7 @@ internal fun BoxScope.MainPages(
                                 },
                                 modifier = Modifier
                                     .align(androidx.compose.ui.Alignment.BottomEnd)
-                                    .padding(end = 20.dp, bottom = navBottom + 20.dp),
+                                    .padding(com.subhashh.lumen.ui.hidden.hiddenFabPadding(navBottom, wideWindow)),
                             )
                         }
                     }

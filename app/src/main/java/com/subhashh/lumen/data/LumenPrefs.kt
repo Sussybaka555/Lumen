@@ -480,8 +480,14 @@ class LumenPrefs(context: Context) {
         get() = prefs.getBoolean(KeyEncryptHidden, false)
         set(value) = prefs.edit { putBoolean(KeyEncryptHidden, value) }
 
+    /** Settings → Privacy → Hidden → Keep Unlocked in Session: stay unlocked across in-app screens until backgrounded. */
+    var keepHiddenUnlocked: Boolean
+        get() = prefs.getBoolean(KeyKeepHiddenUnlocked, true)
+        set(value) = prefs.edit { putBoolean(KeyKeepHiddenUnlocked, value) }
+
     private companion object {
         const val KeyEncryptHidden = "encrypt_hidden"
+        const val KeyKeepHiddenUnlocked = "keep_hidden_unlocked"
         const val KeyAppLock = "app_lock"
         const val KeyAppLockMinutes = "app_lock_minutes"
         const val KeyCurvedEdge = "curved_edge"

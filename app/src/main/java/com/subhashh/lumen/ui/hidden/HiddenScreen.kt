@@ -11,6 +11,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.ui.components.Spinner
 import com.subhashh.lumen.ui.components.glass
+import com.subhashh.lumen.ui.components.isWideWindow
+import com.subhashh.lumen.ui.components.materialSurface
 import com.subhashh.lumen.ui.theme.LocalGlassColors
 import com.subhashh.lumen.ui.theme.Lumen
 import androidx.compose.ui.text.font.FontWeight
@@ -449,7 +451,7 @@ fun HiddenScreen(
                 onClick = onAddMedia,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = navBottom + 20.dp),
+                    .padding(hiddenFabPadding(navBottom, isWideWindow())),
             )
         }
     }
@@ -571,6 +573,11 @@ private fun HiddenTabSwitcher(
     }
 }
 
+/** Padding for [HiddenAddFab] so it sits cleanly above the bottom-right Search button in compact mode. */
+internal fun hiddenFabPadding(navBottom: Dp, wide: Boolean): PaddingValues =
+    if (wide) PaddingValues(end = 20.dp, bottom = navBottom + 20.dp)
+    else PaddingValues(end = 21.dp, bottom = navBottom + 90.dp)
+
 /** Floating `+` button for adding visible media directly into the Hidden vault. */
 @Composable
 fun HiddenAddFab(
@@ -578,25 +585,26 @@ fun HiddenAddFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = Lumen.colors
     val material = Lumen.material
+    val shape = if (material) RoundedCornerShape(16.dp) else CircleShape
+    val iconTint = if (material) MaterialTheme.colorScheme.onPrimaryContainer else LocalGlassColors.current.content
     Box(
         modifier
             .size(56.dp)
             .then(
                 if (material) {
-                    Modifier.clip(RoundedCornerShape(16.dp)).background(colors.accent)
+                    Modifier.materialSurface(MaterialTheme.colorScheme.primaryContainer, shape)
                 } else {
-                    Modifier.glass(backdrop, shape = CircleShape, blurRadius = 16.dp, tint = colors.accent.copy(alpha = 0.88f))
+                    Modifier.glass(backdrop, shape = shape)
                 },
             )
-            .pressable(onClick, shape = if (material) RoundedCornerShape(16.dp) else CircleShape),
+            .pressable(onClick, shape = shape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             LumenIcons.Add,
             contentDescription = stringResource(R.string.hidden_add_title),
-            tint = colors.onAccent,
+            tint = iconTint,
             modifier = Modifier.size(24.dp),
         )
     }

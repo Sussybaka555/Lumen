@@ -87,4 +87,14 @@
     <string name="main_person_picker_empty">Nenhuma pessoa ainda — digite um nome acima</string>
     <string name="main_unnamed_person">Sem nome</string>
     <string name="main_assigned_to_person">Atribuído a %1$s</string>
+    <string name="hidden_search_field_hint">Pesquisar em Ocultos…</string>
+    <string name="hidden_lock_vault">Bloquear Ocultos</string>
+    <string name="hidden_progress_hiding">Ocultando %1$d / %2$d</string>
+    <string name="hidden_progress_unhiding">Exibindo %1$d / %2$d</string>
+    <string name="settings_keep_hidden_unlocked">Manter desbloqueado no app</string>
+    <string name="settings_keep_hidden_unlocked_subtitle">Continuar desbloqueado ao trocar de aba ou configurações até o Lumen ir para segundo plano</string>
+    <string name="settings_kw_keep_hidden_unlocked">oculto cofre desbloquear sessão segundo plano bloquear</string>
+    <string name="settings_shizuku_status_connected">Conectado</string>
+    <string name="settings_shizuku_status_permission">Permissão necessária</string>
+    <string name="settings_shizuku_status_not_running">Não está em execução</string>
 </resources>

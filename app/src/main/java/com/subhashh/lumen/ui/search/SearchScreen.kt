@@ -72,6 +72,7 @@ import com.subhashh.lumen.ui.selection.dragToSelect
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.CollectionKeys
+import com.subhashh.lumen.data.HiddenPerson
 import com.subhashh.lumen.ai.Person
 import com.subhashh.lumen.ui.people.FaceAvatar
 import com.subhashh.lumen.ui.collections.AlbumCard
@@ -209,6 +210,8 @@ fun SearchScreen(
     selection: Set<Long>? = null,
     /** The selection changed; [section] is the list it's in. */
     onSelectionChange: (section: String, Set<Long>?) -> Unit = { _, _ -> },
+    /** Isolated hidden people when searching inside Hidden. */
+    hiddenPeople: List<Pair<HiddenPerson, MediaItem>> = emptyList(),
 ) {
     val colors = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
@@ -284,7 +287,7 @@ fun SearchScreen(
             .pinchColumns(ColumnSteps, phoneColumns, onColumnsChange)
             .then(selectable),
     ) {
-        if (people.isNotEmpty() || unnamed != null) {
+        if (people.isNotEmpty() || unnamed != null || hiddenPeople.isNotEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.main_people)) }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 LazyRow(
@@ -295,6 +298,29 @@ fun SearchScreen(
                     items(people, key = { it.first.id }) { (person, cover) ->
                         PersonCell(person, cover, person.name.orEmpty(), MaterialTheme.colorScheme.onBackground) {
                             onOpenPerson(CollectionKeys.person(person.id))
+                        }
+                    }
+                    items(hiddenPeople, key = { "hp:${it.first.id}" }) { (hp, cover) ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.width(76.dp).pressable({ onOpenPerson(CollectionKeys.hiddenPerson(hp.id)) }, pressedScale = 0.94f),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(72.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
+                            ) {
+                                Thumbnail(cover, bucket, Modifier.fillMaxSize())
+                            }
+                            Text(
+                                hp.name ?: stringResource(R.string.main_unnamed_person),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 6.dp),
+                            )
                         }
                     }
                     if (unnamed != null) {

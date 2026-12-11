@@ -139,6 +139,7 @@ private val Entries = listOf(
     SettingEntry("hidden", R.string.settings_hidden, SettingsCategory.Privacy, R.string.settings_kw_hidden),
     SettingEntry("encrypt", R.string.settings_encrypt_hidden, SettingsCategory.Privacy, R.string.settings_kw_encrypt),
     SettingEntry("hidden-screenshots", R.string.settings_hidden_screenshots, SettingsCategory.Privacy, R.string.settings_kw_hidden_screenshots),
+    SettingEntry("keep-hidden-unlocked", R.string.settings_keep_hidden_unlocked, SettingsCategory.Privacy, R.string.settings_kw_keep_hidden_unlocked),
     SettingEntry("strip-metadata", R.string.settings_strip_metadata, SettingsCategory.Privacy, R.string.settings_kw_strip_metadata),
     SettingEntry("search-quality", R.string.settings_entry_search_quality, SettingsCategory.SmartSearch, R.string.settings_kw_search_quality),
     SettingEntry("search-model", R.string.settings_entry_search_model, SettingsCategory.SmartSearch, R.string.settings_kw_search_model),
@@ -934,6 +935,21 @@ private fun ColumnScope.PrivacyPage(
                 iconColor = Indigo,
             )
         }
+        Divider()
+        var keepUnlocked by remember { mutableStateOf(prefs.keepHiddenUnlocked) }
+        Anchor("keep-hidden-unlocked", highlight) {
+            ToggleRow(
+                title = stringResource(R.string.settings_keep_hidden_unlocked),
+                subtitle = stringResource(R.string.settings_keep_hidden_unlocked_subtitle),
+                checked = keepUnlocked,
+                onCheckedChange = {
+                    keepUnlocked = it
+                    prefs.keepHiddenUnlocked = it
+                },
+                icon = LumenIcons.Lock,
+                iconColor = Blue,
+            )
+        }
     }
     Group(stringResource(R.string.settings_sharing)) {
         var strip by remember { mutableStateOf(prefs.stripShareMetadata) }
@@ -1005,18 +1021,24 @@ private fun ColumnScope.PermissionsPage(status: PermissionStatus, highlight: Str
         }
         Divider()
         Anchor("shizuku", highlight) {
+            val shizukuStatus = when {
+                shizukuOn -> R.string.settings_shizuku_status_connected
+                shizukuThere -> R.string.settings_shizuku_status_permission
+                else -> R.string.settings_shizuku_status_not_running
+            }
             SettingsRow(
                 title = stringResource(R.string.settings_shizuku),
                 subtitle = stringResource(
                     if (shizukuThere) R.string.settings_shizuku_subtitle else R.string.settings_shizuku_missing,
                 ),
-                value = stringResource(if (shizukuOn) R.string.common_on else R.string.common_off),
+                value = stringResource(shizukuStatus),
                 onClick = {
                     if (shizukuOn) {
                         toast(R.string.settings_shizuku_undo)
                     } else {
                         val asked = com.subhashh.lumen.data.ShizukuShell.ask { granted ->
                             // Shizuku answers on the main thread: safe to touch state and show this.
+                            shizukuThere = com.subhashh.lumen.data.ShizukuShell.present()
                             shizukuOn = granted
                             toast(if (granted) R.string.settings_shizuku_allowed else R.string.settings_shizuku_denied)
                         }

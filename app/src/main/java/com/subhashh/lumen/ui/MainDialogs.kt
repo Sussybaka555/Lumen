@@ -5,14 +5,23 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -48,6 +57,8 @@ import com.subhashh.lumen.ui.components.RenameDialog
 import com.subhashh.lumen.ui.components.dialogAlignment
 import com.subhashh.lumen.ui.components.dialogCard
 import com.subhashh.lumen.ui.components.dialogWidth
+import com.subhashh.lumen.ui.components.materialSurface
+import com.subhashh.lumen.ui.theme.Lumen
 import com.subhashh.lumen.ui.hidden.HiddenFolderPicker
 import com.subhashh.lumen.ui.hidden.HiddenLockScreen
 import com.subhashh.lumen.ui.hidden.LockFlow
@@ -450,6 +461,42 @@ internal fun BoxScope.MainDialogs(
         ResizeSheet(resizeRequest, onClose = { resizeRequest = null }, toast = toast, finish = { finish(it) })
 
         vaultProgress?.let { VaultProgressScreen(it.encrypting, it.progress) }
+
+        hiddenBatchProgress?.let { batch ->
+            val colors = Lumen.colors
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 96.dp)
+                    .then(
+                        if (Lumen.material) {
+                            Modifier.materialSurface(colors.panel, CircleShape)
+                        } else {
+                            Modifier.clip(CircleShape).background(colors.panel.copy(alpha = 0.92f))
+                        },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = colors.accent,
+                )
+                Text(
+                    text = stringResource(
+                        if (batch.hiding) R.string.hidden_progress_hiding else R.string.hidden_progress_unhiding,
+                        batch.done,
+                        batch.total,
+                    ),
+                    color = colors.text,
+                    fontSize = 13.sp,
+                    fontWeight = Lumen.type.emphasis,
+                )
+            }
+        }
 
         AdjustDateSheet(dateRequest, onClose = { dateRequest = null }, withWriteAccess = withWriteAccess, finish = { finish(it) })
 

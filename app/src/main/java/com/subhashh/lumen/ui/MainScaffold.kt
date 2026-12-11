@@ -339,10 +339,39 @@ private fun MainState.Scaffold(
             .let { all -> if (filter == LibraryFilter.All) all else all.filter(filter::matches) }
             .let { sort.apply(it, sortDescending) }
     }
-    val search = searchResults(library, folders, people, allPeople)
+    val inHiddenSearch = CollectionKeys.isHidden(openCollection) && hiddenUnlocked
+    val hiddenFolderCollections = remember(hiddenFolderList) {
+        hiddenFolderList.orEmpty().map { it.collection }
+    }
+    val hiddenUtilityCollections = remember(hidden, hiddenFavoriteIds, hiddenUnlocked) {
+        if (!hiddenUnlocked) emptyList()
+        else {
+            val items = hidden.orEmpty()
+            val favs = items.filter { it.id in hiddenFavoriteIds }
+            val shots = items.filter { it.relativePath.contains("screenshot", ignoreCase = true) || it.name.contains("screenshot", ignoreCase = true) }
+            val videos = items.filter { it.isVideo }
+            buildList {
+                if (favs.isNotEmpty()) add(MediaCollection(CollectionKeys.HiddenFavorites, context.getString(R.string.data_filter_favorites), favs.last(), favs.size))
+                if (shots.isNotEmpty()) add(MediaCollection(CollectionKeys.HiddenScreenshots, context.getString(R.string.data_filter_screenshots), shots.last(), shots.size))
+                if (videos.isNotEmpty()) add(MediaCollection(CollectionKeys.HiddenVideos, context.getString(R.string.data_filter_videos), videos.last(), videos.size))
+            }
+        }
+    }
+    val search = searchResults(
+        inHidden = inHiddenSearch,
+        library = library,
+        folders = folders,
+        people = people,
+        allPeople = allPeople,
+        hidden = hidden,
+        hiddenFolders = hiddenFolderCollections,
+        hiddenUtilities = hiddenUtilityCollections,
+        hiddenPeople = hiddenPeople,
+    )
     val searchSections = search.searchSections
     val smartPending = search.smartPending
     val personMatches = search.personMatches
+    val hiddenPersonMatches = search.hiddenPersonMatches
     val unnamedSubject = search.unnamedSubject
     val searchAlbums = search.searchAlbums
     val searchSuggestions = search.searchSuggestions
@@ -821,7 +850,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, customPersonOf, hiddenPeople, hiddenPersonOf, hiddenFavoriteIds, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
+            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, hiddenPersonMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, customPersonOf, hiddenPeople, hiddenPersonOf, hiddenFavoriteIds, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }

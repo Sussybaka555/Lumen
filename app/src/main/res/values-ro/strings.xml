@@ -223,4 +223,14 @@
     <string name="main_person_picker_empty">Nicio persoană încă — scrie un nume mai sus</string>
     <string name="main_unnamed_person">Fără nume</string>
     <string name="main_assigned_to_person">Atribuit lui %1$s</string>
+    <string name="hidden_search_field_hint">Caută în Ascunse…</string>
+    <string name="hidden_lock_vault">Blochează Ascunse</string>
+    <string name="hidden_progress_hiding">Se ascund %1$d / %2$d</string>
+    <string name="hidden_progress_unhiding">Se afișează %1$d / %2$d</string>
+    <string name="settings_keep_hidden_unlocked">Păstrează deblocat în aplicație</string>
+    <string name="settings_keep_hidden_unlocked_subtitle">Rămâne deblocat la schimbarea filelor sau setărilor până când Lumen trece în fundal</string>
+    <string name="settings_kw_keep_hidden_unlocked">ascunse seif deblocare sesiune fundal blocare</string>
+    <string name="settings_shizuku_status_connected">Conectat</string>
+    <string name="settings_shizuku_status_permission">Permisiune necesară</string>
+    <string name="settings_shizuku_status_not_running">Nu rulează</string>
 </resources>

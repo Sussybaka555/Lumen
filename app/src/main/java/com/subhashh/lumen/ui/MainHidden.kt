@@ -102,6 +102,13 @@ internal fun MainState.hiddenActions(
     }
     val openHidden: () -> Unit = open@{
         if (needsAllFiles()) return@open
+        if (hiddenUnlocked) {
+            settingsPage = null
+            searching = false
+            tab = LumenTab.Collections
+            openCollection = CollectionKeys.Hidden
+            return@open
+        }
         // First time: set up Lumen's own lock; afterwards: unlock with it.
         lockFlow = if (lockStore.isSet) LockFlow.Unlock else LockFlow.Setup
     }
@@ -151,33 +158,57 @@ internal fun MainState.hiddenActions(
     val hideInto: (List<MediaItem>, String) -> Unit = { items, folder ->
         scope.launch {
             var n = 0
-            val encrypted = encryptHidden && Vault.open(appContext)
-            if (encrypted) {
-                n = VaultMigration.hideIntoVault(context, items, folder) { MediaFiles.filePath(context, it) }
-                if (!hiddenUnlocked) Vault.close()
-            } else {
-                for (item in items) {
-                    val path = MediaFiles.filePath(context, item) ?: continue
-                    val file = File(path)
-                    val added = VaultPlain.add(context, file, folder) ?: continue
-                    // The photo's kept original (Revert) travels with it, unencrypted beside it.
-                    val packed = EditOriginals.pack(context, item.id, item.relativePath, item.name, item.size, item.modified)
-                    if (packed != null) {
-                        VaultPlain.keepOriginal(added, packed.second)
-                        EditOriginals.forget(context, packed.first)
+            var encrypted = false
+            try {
+                val total = items.size
+                if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = 0, total = total)
+                val result = withContext(Dispatchers.IO) {
+                    val enc = encryptHidden && Vault.open(appContext)
+                    var moved = 0
+                    if (enc) {
+                        moved = VaultMigration.hideIntoVault(
+                            context,
+                            items,
+                            folder,
+                            onProgress = { done, count ->
+                                if (count > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = done, total = count)
+                            },
+                        ) { MediaFiles.filePath(context, it) }
+                        if (!hiddenUnlocked) Vault.close()
+                    } else {
+                        items.forEachIndexed { index, item ->
+                            val path = MediaFiles.filePath(context, item)
+                            if (path != null) {
+                                val added = VaultPlain.add(context, File(path), folder)
+                                if (added != null) {
+                                    // The photo's kept original (Revert) travels with it, unencrypted beside it.
+                                    val packed = EditOriginals.pack(context, item.id, item.relativePath, item.name, item.size, item.modified)
+                                    if (packed != null) {
+                                        VaultPlain.keepOriginal(added, packed.second)
+                                        EditOriginals.forget(context, packed.first)
+                                    }
+                                    moved++
+                                }
+                            }
+                            if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = index + 1, total = total)
+                        }
                     }
-                    n++
+                    enc to moved
                 }
+                encrypted = result.first
+                n = result.second
+                // Remembered so the next one-tap hide has somewhere to go.
+                if (items.isNotEmpty()) prefs.lastHiddenFolder = folder
+                afterHiddenChange(
+                    when {
+                        n != items.size -> context.getString(R.string.main_hid_n_of, n, items.size)
+                        encrypted -> context.getString(R.string.main_hidden_encrypted_find)
+                        else -> context.getString(R.string.main_hidden_find)
+                    },
+                )
+            } finally {
+                hiddenBatchProgress = null
             }
-            // Remembered so the next one-tap hide has somewhere to go.
-            if (items.isNotEmpty()) prefs.lastHiddenFolder = folder
-            afterHiddenChange(
-                when {
-                    n != items.size -> context.getString(R.string.main_hid_n_of, n, items.size)
-                    encrypted -> context.getString(R.string.main_hidden_encrypted_find)
-                    else -> context.getString(R.string.main_hidden_find)
-                },
-            )
         }
     }
     // The folder the one-tap hide uses: the one used last, while it still exists.
@@ -195,17 +226,34 @@ internal fun MainState.hiddenActions(
         val (plain, legacy) = rest.partition(VaultPlain::isPlain)
         if (vaulted.isNotEmpty() || plain.isNotEmpty()) {
             scope.launch {
-                val n = vaulted.count { Vault.restore(context, it, hidden = false) != null } +
-                    plain.count { VaultPlain.restore(context, it) != null }
-                withContext(Dispatchers.IO) {
-                    val ids = (vaulted + plain).map { it.id }
-                    HiddenFaceStore.of(appContext).purgeMedia(ids)
-                    HiddenFavorites.purge(appContext, ids)
+                val total = vaulted.size + plain.size
+                try {
+                    if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = 0, total = total)
+                    val n = withContext(Dispatchers.IO) {
+                        var done = 0
+                        var restored = 0
+                        for (item in vaulted) {
+                            if (Vault.restore(context, item, hidden = false) != null) restored++
+                            done++
+                            if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = done, total = total)
+                        }
+                        for (item in plain) {
+                            if (VaultPlain.restore(context, item) != null) restored++
+                            done++
+                            if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = done, total = total)
+                        }
+                        val ids = (vaulted + plain).map { it.id }
+                        HiddenFaceStore.of(appContext).purgeMedia(ids)
+                        HiddenFavorites.purge(appContext, ids)
+                        restored
+                    }
+                    afterHiddenChange(
+                        if (n == total) context.getString(R.string.main_unhidden)
+                        else context.getString(R.string.main_unhide_failed_count, total - n),
+                    )
+                } finally {
+                    hiddenBatchProgress = null
                 }
-                afterHiddenChange(
-                    if (n == vaulted.size + plain.size) context.getString(R.string.main_unhidden)
-                    else context.getString(R.string.main_unhide_failed_count, vaulted.size + plain.size - n),
-                )
             }
             if (legacy.isEmpty()) return@unhide
         }
@@ -281,45 +329,66 @@ internal fun MainState.hiddenActions(
                 confirm = context.getString(R.string.common_hide),
             ) {
                 scope.launch {
-                    // The folder's own files move into the vault: where each came from is kept,
-                    // so Unhide puts every one of them back where it was.
-                    val perFolder = withContext(Dispatchers.IO) {
-                        folders.map { folder ->
-                            folder to folder.listFiles()?.filter { it.isFile && HiddenMedia.typeOf(it) != null }.orEmpty()
-                        }
-                    }
-                    val total = perFolder.sumOf { it.second.size }
-                    val encrypted = encrypt && Vault.open(appContext)
-                    var n = 0
-                    var failed = 0
-                    for (entry in perFolder) {
-                        val files = entry.second
-                        var all = true
-                        if (encrypted) {
-                            val vaultItems = files.mapNotNull { file ->
-                                val type = HiddenMedia.typeOf(file) ?: return@mapNotNull null
-                                HiddenMedia.item(file, type, file.lastModified())
-                            }
-                            val moved = VaultMigration.hideIntoVault(context, vaultItems, "") { it.uri.path }
-                            n += moved
-                            if (moved != vaultItems.size) all = false
-                        } else {
-                            for (file in files) {
-                                if (VaultPlain.add(context, file, "") != null) n++ else all = false
+                    try {
+                        // The folder's own files move into the vault: where each came from is kept,
+                        // so Unhide puts every one of them back where it was.
+                        val perFolder = withContext(Dispatchers.IO) {
+                            folders.map { folder ->
+                                folder to folder.listFiles()?.filter { it.isFile && HiddenMedia.typeOf(it) != null }.orEmpty()
                             }
                         }
-                        // A folder that didn't make it whole is a folder that isn't hidden.
-                        if (!all) failed++
+                        val total = perFolder.sumOf { it.second.size }
+                        if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = 0, total = total)
+                        val result = withContext(Dispatchers.IO) {
+                            val encrypted = encrypt && Vault.open(appContext)
+                            var n = 0
+                            var failed = 0
+                            var processed = 0
+                            for (entry in perFolder) {
+                                val files = entry.second
+                                var all = true
+                                if (encrypted) {
+                                    val vaultItems = files.mapNotNull { file ->
+                                        val type = HiddenMedia.typeOf(file) ?: return@mapNotNull null
+                                        HiddenMedia.item(file, type, file.lastModified())
+                                    }
+                                    val base = processed
+                                    val moved = VaultMigration.hideIntoVault(
+                                        context,
+                                        vaultItems,
+                                        "",
+                                        onProgress = { done, _ ->
+                                            if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = base + done, total = total)
+                                        },
+                                    ) { it.uri.path }
+                                    processed += vaultItems.size
+                                    n += moved
+                                    if (moved != vaultItems.size) all = false
+                                } else {
+                                    for (file in files) {
+                                        if (VaultPlain.add(context, file, "") != null) n++ else all = false
+                                        processed++
+                                        if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = processed, total = total)
+                                    }
+                                }
+                                // A folder that didn't make it whole is a folder that isn't hidden.
+                                if (!all) failed++
+                            }
+                            if (encrypted && !hiddenUnlocked) Vault.close()
+                            Triple(encrypted, n, failed)
+                        }
+                        val (encrypted, n, failed) = result
+                        afterHiddenChange(
+                            when {
+                                failed > 0 -> context.getString(R.string.main_hide_some_folders_failed)
+                                n != total -> context.getString(R.string.main_hid_n_of, n, total)
+                                encrypted -> context.getString(R.string.main_hidden_and_encrypted)
+                                else -> context.getString(R.string.main_hidden_find)
+                            },
+                        )
+                    } finally {
+                        hiddenBatchProgress = null
                     }
-                    if (encrypted && !hiddenUnlocked) Vault.close()
-                    afterHiddenChange(
-                        when {
-                            failed > 0 -> context.getString(R.string.main_hide_some_folders_failed)
-                            n != total -> context.getString(R.string.main_hid_n_of, n, total)
-                            encrypted -> context.getString(R.string.main_hidden_and_encrypted)
-                            else -> context.getString(R.string.main_hidden_find)
-                        },
-                    )
                 }
             }
         }
@@ -473,9 +542,11 @@ internal fun MainState.hiddenActions(
             )
         }
     }
-    // Re-lock as soon as Hidden is left: its grid and the viewer over it are the only ways in.
+    // Re-lock when Hidden is left only if session-persistent unlock is turned off.
     LaunchedEffect(openCollection, viewerSource) {
-        if (!CollectionKeys.isHidden(openCollection) && !CollectionKeys.isHidden(viewerSource)) hiddenUnlocked = false
+        if (!prefs.keepHiddenUnlocked && !CollectionKeys.isHidden(openCollection) && !CollectionKeys.isHidden(viewerSource) && lockFlow == null) {
+            hiddenUnlocked = false
+        }
     }
     // Locking Hidden locks the vault too: key forgotten, decrypted share copies gone.
     LaunchedEffect(hiddenUnlocked) {
@@ -485,9 +556,9 @@ internal fun MainState.hiddenActions(
             viewModel.clearVault()
         }
     }
-    // Leaving the app locks it too, closing anything that shows hidden photos.
+    // Leaving the app locks it too, closing anything that shows hidden photos (ignoring config changes and lock/biometric prompts).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (hiddenUnlocked) {
+        if (hiddenUnlocked && lockFlow == null && activity?.isChangingConfigurations != true) {
             if (CollectionKeys.isHidden(viewerSource)) viewerSource = null
             if (CollectionKeys.isHidden(openCollection)) openCollection = null
             hiddenUnlocked = false

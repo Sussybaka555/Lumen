@@ -259,4 +259,14 @@
     <string name="main_person_picker_empty">人物がいません — 上に名前を入力して作成</string>
     <string name="main_unnamed_person">名前なし</string>
     <string name="main_assigned_to_person">%1$s に割り当てました</string>
+    <string name="hidden_search_field_hint">非表示を検索…</string>
+    <string name="hidden_lock_vault">非表示をロック</string>
+    <string name="hidden_progress_hiding">非表示中 %1$d / %2$d</string>
+    <string name="hidden_progress_unhiding">再表示中 %1$d / %2$d</string>
+    <string name="settings_keep_hidden_unlocked">アプリ内ではロック解除を維持</string>
+    <string name="settings_keep_hidden_unlocked_subtitle">バックグラウンドに移行するまでタブや設定を切り替えてもロック解除を維持します</string>
+    <string name="settings_kw_keep_hidden_unlocked">非表示 ロック解除 セッション バックグラウンド</string>
+    <string name="settings_shizuku_status_connected">接続済み</string>
+    <string name="settings_shizuku_status_permission">権限が必要</string>
+    <string name="settings_shizuku_status_not_running">未実行</string>
 </resources>

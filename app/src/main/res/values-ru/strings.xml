@@ -1583,4 +1583,14 @@
     <string name="main_person_picker_empty">Людей пока нет — введите имя выше</string>
     <string name="main_unnamed_person">Без имени</string>
     <string name="main_assigned_to_person">Назначено: %1$s</string>
+    <string name="hidden_search_field_hint">Поиск в скрытом…</string>
+    <string name="hidden_lock_vault">Заблокировать скрытое</string>
+    <string name="hidden_progress_hiding">Скрытие %1$d / %2$d</string>
+    <string name="hidden_progress_unhiding">Возврат %1$d / %2$d</string>
+    <string name="settings_keep_hidden_unlocked">Не блокировать внутри приложения</string>
+    <string name="settings_keep_hidden_unlocked_subtitle">Оставаться разблокированным при переключении вкладок и настроек до сворачивания</string>
+    <string name="settings_kw_keep_hidden_unlocked">скрытое хранилище разблокировка сеанс фон блокировка</string>
+    <string name="settings_shizuku_status_connected">Подключено</string>
+    <string name="settings_shizuku_status_permission">Требуется разрешение</string>
+    <string name="settings_shizuku_status_not_running">Не запущено</string>
 </resources>

@@ -125,6 +125,10 @@ internal fun BoxScope.MainTopControls(
                 autoFocus = focusSearch,
                 onAutoFocused = { focusSearch = false },
                 onSubmit = { rememberSearch(searchQuery) },
+                hint = stringResource(
+                    if (CollectionKeys.isHidden(openCollection)) R.string.hidden_search_field_hint
+                    else R.string.main_search_field_hint,
+                ),
                 // Material: at the bottom, under the thumb, riding up with the keyboard. A wide
                 // window: centred across the top of the page, at a readable width, in both styles.
                 modifier = if (com.subhashh.lumen.ui.components.isWideWindow()) {
@@ -456,6 +460,23 @@ internal fun BoxScope.MainTopControls(
                         val c = if (coverOverCollections || coverTransition.overViewer) coverTransition.chrome() else 1f
                         alpha = c
                     },
+            )
+        }
+
+        // Hidden vault: compact one-tap Lock button in the top bar to lock and exit immediately.
+        if (inCollection && CollectionKeys.isHidden(openCollection) && !viewerOpen && !selecting && pick == null && hiddenUnlocked) {
+            GlassIconButton(
+                backdrop = backdrop,
+                icon = LumenIcons.Lock,
+                contentDescription = stringResource(R.string.hidden_lock_vault),
+                onClick = {
+                    hiddenUnlocked = false
+                    openCollection = null
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
 

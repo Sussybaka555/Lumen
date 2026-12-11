@@ -1050,4 +1050,14 @@
     <string name="main_person_picker_empty">暂无人物 — 在上方输入名称以创建</string>
     <string name="main_unnamed_person">未命名</string>
     <string name="main_assigned_to_person">已指定给 %1$s</string>
+    <string name="hidden_search_field_hint">搜索隐藏内容…</string>
+    <string name="hidden_lock_vault">锁定隐藏相册</string>
+    <string name="hidden_progress_hiding">正在隐藏 %1$d / %2$d</string>
+    <string name="hidden_progress_unhiding">正在取消隐藏 %1$d / %2$d</string>
+    <string name="settings_keep_hidden_unlocked">在应用内保持解锁</string>
+    <string name="settings_keep_hidden_unlocked_subtitle">切换标签页或设置时保持解锁，直到 Lumen 进入后台</string>
+    <string name="settings_kw_keep_hidden_unlocked">隐藏 保险库 解锁 会话 后台 锁定</string>
+    <string name="settings_shizuku_status_connected">已连接</string>
+    <string name="settings_shizuku_status_permission">需要权限</string>
+    <string name="settings_shizuku_status_not_running">未运行</string>
 </resources>

@@ -5,6 +5,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.data.ShizukuShell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -218,7 +219,7 @@ object Vault {
             part.delete()
             return@withContext null
         }
-        source.delete()
+        if (!source.delete()) ShizukuShell.delete(listOf(source))
         // MediaStore forgets the original if it knew it (a visible photo hidden straight into the vault).
         scan(context, listOf(source.absolutePath))
         target
@@ -293,7 +294,7 @@ object Vault {
                 com.subhashh.lumen.data.edit.EditOriginals.unpack(context, header, temp, relative, if (hidden) details.visibleName else target.name)
             }
         }.onFailure { android.util.Log.w("Vault", "Couldn't bring back the kept original of ${f.name}", it) }
-        f.delete()
+        if (!f.delete()) ShizukuShell.delete(listOf(f))
         synchronized(listed) { listed.keys.removeAll { it.startsWith(f.name) } }
         if (rescan) scan(context, listOf(target.absolutePath))
         target
@@ -312,8 +313,12 @@ object Vault {
     /** Deletes [item] for good, with its kept original if it has one. */
     fun delete(item: MediaItem): Boolean {
         val f = file(item) ?: return false
-        originalOf(f).delete()
-        return f.delete()
+        val orig = originalOf(f)
+        if (f.delete()) {
+            orig.delete()
+            return true
+        }
+        return ShizukuShell.delete(listOf(f, orig))
     }
 
     /**
@@ -368,7 +373,7 @@ object Vault {
             if (replacement == null) return@withContext false
             val original = originalOf(f)
             if (original.isFile) original.renameTo(originalOf(replacement))
-            f.delete()
+            if (!f.delete()) ShizukuShell.delete(listOf(f))
             synchronized(listed) { listed.keys.removeAll { it.startsWith(f.name) } }
             true
         }

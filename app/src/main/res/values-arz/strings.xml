@@ -94,4 +94,14 @@
     <string name="main_person_picker_empty">مفيش ناس لسه — اكتب اسم فوق للإنشاء</string>
     <string name="main_unnamed_person">بدون اسم</string>
     <string name="main_assigned_to_person">اتعين لـ %1$s</string>
+    <string name="hidden_search_field_hint">ابحث في المخفي…</string>
+    <string name="hidden_lock_vault">اقفل المخفي</string>
+    <string name="hidden_progress_hiding">بنخفي %1$d / %2$d</string>
+    <string name="hidden_progress_unhiding">بنرجع %1$d / %2$d</string>
+    <string name="settings_keep_hidden_unlocked">سيبه مفتوح جوه التطبيق</string>
+    <string name="settings_keep_hidden_unlocked_subtitle">يفضل مفتوح وانت بتتنقل في التطبيق لحد ما يروح الخلفية</string>
+    <string name="settings_kw_keep_hidden_unlocked">مخفي خزنة فتح قفل جلسة خلفية</string>
+    <string name="settings_shizuku_status_connected">متوصل</string>
+    <string name="settings_shizuku_status_permission">محتاج إذن</string>
+    <string name="settings_shizuku_status_not_running">مش شغال</string>
 </resources>

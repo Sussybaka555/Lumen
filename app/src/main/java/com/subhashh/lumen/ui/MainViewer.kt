@@ -89,7 +89,7 @@ internal fun BoxScope.MainViewer(
                 items = list,
                 initialIndex = viewerStart.coerceAtMost(list.lastIndex.coerceAtLeast(0)),
                 inTrash = source == CollectionKeys.RecentlyDeleted,
-                inHidden = CollectionKeys.isHidden(source),
+                inHidden = CollectionKeys.isHidden(source) || (source == CollectionKeys.Search && CollectionKeys.isHidden(openCollection)),
                 onShareHidden = { shareHidden(listOf(it)) },
                 people = allPeople,
                 onSearchText = { query ->

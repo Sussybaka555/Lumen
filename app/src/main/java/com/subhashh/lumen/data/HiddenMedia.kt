@@ -135,7 +135,7 @@ object HiddenMedia {
             when (plan) {
                 is Unhide.File -> {
                     val target = File(plan.file.parentFile, plan.file.name.trimStart('.'))
-                    if (!target.exists() && plan.file.renameTo(target)) {
+                    if (!target.exists() && (plan.file.renameTo(target) || ShizukuShell.move(plan.file, target))) {
                         scan(context, listOf(target))
                         done++
                     }
@@ -154,7 +154,10 @@ object HiddenMedia {
 
     /** Permanent: hidden files have no system trash to go to. */
     suspend fun delete(items: List<MediaItem>): Int = withContext(Dispatchers.IO) {
-        items.count { item -> file(item)?.delete() == true }
+        items.count { item ->
+            val f = file(item) ?: return@count false
+            f.delete() || ShizukuShell.delete(listOf(f))
+        }
     }
 
     /** Type for a hidden file's extension, or null when it isn't a photo or video. */

@@ -75,27 +75,30 @@ internal object AiIndexRetention {
         visible: List<MediaItem>,
         exclusions: Exclusions,
     ): List<MediaRef> = synchronized(lock) {
+        val safeAll = all.filter { it.id > 0L && !it.relativePath.contains(".LumenAltVault", ignoreCase = true) && !it.relativePath.contains(".LumenVault", ignoreCase = true) }
+        val safeVisible = visible.filter { it.id > 0L && !it.relativePath.contains(".LumenAltVault", ignoreCase = true) && !it.relativePath.contains(".LumenVault", ignoreCase = true) }
         val file = File(context.noBackupFilesDir, FileName)
         val was = read(file)
         val now = System.currentTimeMillis()
-        val next = LinkedHashMap<Long, Row>(was.size + all.size)
-        val here = HashSet<Long>(all.size)
-        for (item in all) here += item.id
+        val next = LinkedHashMap<Long, Row>(was.size + safeAll.size)
+        val here = HashSet<Long>(safeAll.size)
+        for (item in safeAll) here += item.id
         // A photo that left MediaStore: a stand-in from now on, from the day it was first missed.
         // One in a folder that's excluded now is dropped: the user asked for it to be forgotten.
         for ((id, row) in was) {
+            if (id <= 0L || row.relativePath.contains(".LumenAltVault", ignoreCase = true) || row.relativePath.contains(".LumenVault", ignoreCase = true)) continue
             if (id in here) continue
             if (exclusions.covers(row.relativePath)) continue
             next[id] = if (row.seenAt == 0L) row.copy(seenAt = now) else row
         }
         // Everything still there, written afresh: a name, a size or an edit can have changed.
-        for (item in all) if (!exclusions.covers(item)) next[item.id] = row(item, 0L)
+        for (item in safeAll) if (!exclusions.covers(item)) next[item.id] = row(item, 0L)
         // A lost photo whose file came back under a new id: its index moves along with it.
         val lost = next.values.filter { it.seenAt != 0L }
         if (lost.isNotEmpty()) {
             // Only files the user can have: an empty name or size can't tell two photos apart.
             val byPrint = HashMap<String, MediaItem>()
-            for (item in visible) if (item.name.isNotEmpty() && item.size > 0) byPrint[print(item)] = item
+            for (item in safeVisible) if (item.name.isNotEmpty() && item.size > 0) byPrint[print(item)] = item
             for (ghost in lost) {
                 val item = byPrint.remove(print(ghost)) ?: continue
                 move(context, ghost.id, item.id)
@@ -106,7 +109,7 @@ internal object AiIndexRetention {
         val tooOld = now - KeepDays * Day
         next.values.removeIf { it.seenAt != 0L && it.seenAt < tooOld }
         if (next != was) write(file, next.values)
-        visible.map { it.toRef() } + next.values.filter { it.seenAt != 0L }.map { it.ref() }
+        safeVisible.map { it.toRef() } + next.values.filter { it.seenAt != 0L }.map { it.ref() }
     }
 
     /** The same folder, name, size and `DATE_MODIFIED`: one file, whatever id it has today. */

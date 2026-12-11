@@ -56,14 +56,21 @@ object VaultMigration {
         context: Context,
         items: List<MediaItem>,
         folder: String = "",
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
         path: (MediaItem) -> String?,
-    ): Int =
-        items.count { item ->
-            val file = path(item)?.let { File(it) } ?: return@count false
-            val vaultFile = Vault.add(context, file, Vault.Details.of(item, file, visible = true, folder = folder)) ?: return@count false
-            carryOriginal(context, item.id, item, vaultFile)
-            true
+    ): Int {
+        var moved = 0
+        items.forEachIndexed { index, item ->
+            val file = path(item)?.let { File(it) }
+            val vaultFile = if (file != null) Vault.add(context, file, Vault.Details.of(item, file, visible = true, folder = folder)) else null
+            if (vaultFile != null) {
+                carryOriginal(context, item.id, item, vaultFile)
+                moved++
+            }
+            onProgress(index + 1, items.size)
         }
+        return moved
+    }
 
     /**
      * The photo's kept original (Revert's, see EditOriginals), found by [id] or by the photo's

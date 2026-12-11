@@ -163,4 +163,14 @@
     <string name="main_person_picker_empty">Nessuna persona — scrivi un nome sopra</string>
     <string name="main_unnamed_person">Senza nome</string>
     <string name="main_assigned_to_person">Assegnato a %1$s</string>
+    <string name="hidden_search_field_hint">Cerca in Nascosti…</string>
+    <string name="hidden_lock_vault">Blocca Nascosti</string>
+    <string name="hidden_progress_hiding">Nascondo %1$d / %2$d</string>
+    <string name="hidden_progress_unhiding">Ripristino %1$d / %2$d</string>
+    <string name="settings_keep_hidden_unlocked">Mantieni sbloccato nell’app</string>
+    <string name="settings_keep_hidden_unlocked_subtitle">Resta sbloccato cambiando scheda o impostazioni finché Lumen non va in background</string>
+    <string name="settings_kw_keep_hidden_unlocked">nascosti cassaforte sblocca sessione background blocca</string>
+    <string name="settings_shizuku_status_connected">Connesso</string>
+    <string name="settings_shizuku_status_permission">Autorizzazione richiesta</string>
+    <string name="settings_shizuku_status_not_running">Non in esecuzione</string>
 </resources>

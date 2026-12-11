@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.subhashh.lumen.R
 import com.subhashh.lumen.ai.SmartSearch
+import com.subhashh.lumen.data.HiddenPerson
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.SearchIndex
@@ -23,6 +24,7 @@ internal class SearchResults(
     val searchSections: List<SearchSection>?,
     val smartPending: Boolean,
     val personMatches: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
+    val hiddenPersonMatches: List<Pair<HiddenPerson, MediaItem>>,
     val unnamedSubject: Pair<com.subhashh.lumen.ai.Person, MediaItem>?,
     val searchAlbums: List<MediaCollection>,
     val searchSuggestions: List<String>,
@@ -38,15 +40,26 @@ internal class SearchResults(
  */
 @Composable
 internal fun MainState.searchResults(
+    inHidden: Boolean,
     library: List<MediaItem>?,
     folders: List<MediaCollection>,
     people: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
     allPeople: List<Pair<com.subhashh.lumen.ai.Person, MediaItem>>,
+    hidden: List<MediaItem>?,
+    hiddenFolders: List<MediaCollection>,
+    hiddenUtilities: List<MediaCollection>,
+    hiddenPeople: List<Pair<HiddenPerson, MediaItem>>,
 ): SearchResults {
-    // Search: an index rebuilt off the main thread whenever the library changes, queried on
+    val activeItems = remember(inHidden, library, hidden) {
+        if (inHidden) hidden else library?.filter { it.id >= 0L }
+    }
+    val activeFolders = remember(inHidden, folders, hiddenFolders, hiddenUtilities) {
+        if (inHidden) hiddenUtilities + hiddenFolders else folders
+    }
+    // Search: an index rebuilt off the main thread whenever the active scope changes, queried on
     // every keystroke (a few ms). The previous results stay up while the next ones compute.
-    val searchIndex by produceState<SearchIndex?>(null, library) {
-        value = library?.let { withContext(Dispatchers.Default) { SearchIndex.build(it) } }
+    val searchIndex by produceState<SearchIndex?>(null, activeItems) {
+        value = activeItems?.let { withContext(Dispatchers.Default) { SearchIndex.build(it) } }
     }
     val keywordResults by produceState<List<MediaItem>?>(null, searchIndex, searchQuery) {
         val index = searchIndex ?: return@produceState
@@ -54,9 +67,12 @@ internal fun MainState.searchResults(
     }
     // "Quoted phrases": only items whose read text or caption has exactly that, like Google Photos.
     val queryPhrases = remember(searchQuery) { com.subhashh.lumen.ai.QueryParts.phrases(searchQuery) }
-    // Words read in photos (Settings → Smart Search → Text Read): exact, so right after the
-    // name and date matches. A full-text lookup, a few ms, so no typing pause.
-    val textMatches by produceState<List<Long>?>(null, searchQuery) {
+    // Words read in photos (Settings → Smart Search → Text Read): strictly disabled inside Hidden.
+    val textMatches by produceState<List<Long>?>(null, inHidden, searchQuery) {
+        if (inHidden) {
+            value = null
+            return@produceState
+        }
         val query = searchQuery.trim()
         val phrases = queryPhrases
         value = if (query.length < 2) null else withContext(Dispatchers.IO) {
@@ -65,8 +81,12 @@ internal fun MainState.searchResults(
             else com.subhashh.lumen.ai.TextStore.of(context).search(query)
         }
     }
-    // Captions the user wrote (Details → Add a Caption): their own words, so exact matches.
-    val captionMatches by produceState<List<Long>?>(null, searchQuery) {
+    // Captions the user wrote (Details → Add a Caption): strictly disabled inside Hidden.
+    val captionMatches by produceState<List<Long>?>(null, inHidden, searchQuery) {
+        if (inHidden) {
+            value = null
+            return@produceState
+        }
         val query = searchQuery.trim()
         val phrases = queryPhrases
         value = if (query.length < 2) null else withContext(Dispatchers.IO) {
@@ -74,15 +94,14 @@ internal fun MainState.searchResults(
             else com.subhashh.lumen.data.CaptionStore.of(context).search(query)
         }
     }
-    // Opening Search loads Smart Search's text model and vectors while the user types.
-    LaunchedEffect(searching) { if (searching) SmartSearch.prepare(context) }
-    // Smart Search: by what's in the photos, once a model is downloaded and photos are indexed.
-    // A short pause after typing, so the text model runs once per word, not once per letter.
-    // Paired with the query it answers, so the screen can tell when it's still working.
-    // Several people named ("hamilton and rosberg"): only items with all of them.
-    val peopleGroup = remember(people, searchQuery) { com.subhashh.lumen.ai.QueryParts.people(searchQuery, people.map { it.first }) }
-    val smart by produceState<Pair<String, com.subhashh.lumen.ai.SmartResult?>?>(null, searchQuery, peopleGroup) {
-        if (searchQuery.isBlank()) {
+    // Opening Search loads Smart Search's text model and vectors while the user types (outside Hidden).
+    LaunchedEffect(searching, inHidden) { if (searching && !inHidden) SmartSearch.prepare(context) }
+    // Smart Search: strictly disabled inside Hidden so visible embeddings never mix with vault search.
+    val peopleGroup = remember(inHidden, people, searchQuery) {
+        if (inHidden) null else com.subhashh.lumen.ai.QueryParts.people(searchQuery, people.map { it.first })
+    }
+    val smart by produceState<Pair<String, com.subhashh.lumen.ai.SmartResult?>?>(null, inHidden, searchQuery, peopleGroup) {
+        if (inHidden || searchQuery.isBlank()) {
             value = null
             return@produceState
         }
@@ -94,12 +113,12 @@ internal fun MainState.searchResults(
         delay(250)
         value = searchQuery to SmartSearch.search(context, searchQuery.trim())
     }
-    val smartHits = smart?.second?.hits
-    val smartPending = searchQuery.isNotBlank() && smart?.first != searchQuery &&
-        remember(searching) { com.subhashh.lumen.ai.ModelDownloads.installed(context) != null }
-    // People named like the search (every word starts one of the name's words): exact, so
-    // right after name and date matches.
-    val personMatches = remember(people, searchQuery, peopleGroup) {
+    val smartHits = if (inHidden) null else smart?.second?.hits
+    val smartPending = !inHidden && searchQuery.isNotBlank() && smart?.first != searchQuery &&
+        remember(searching, inHidden) { com.subhashh.lumen.ai.ModelDownloads.installed(context) != null }
+    // People named like the search (every word starts one of the name's words): strictly scoped.
+    val personMatches = remember(inHidden, people, searchQuery, peopleGroup) {
+        if (inHidden) return@remember emptyList()
         val terms = SearchIndex.terms(searchQuery)
         val group = peopleGroup
         if (group != null) people.filter { (p, _) -> group.any { it.id == p.id } }
@@ -109,18 +128,31 @@ internal fun MainState.searchResults(
             terms.all { term -> words.any { it.startsWith(term) } }
         }
     }
+    val hiddenPersonMatches = remember(inHidden, hiddenPeople, searchQuery) {
+        if (!inHidden) return@remember emptyList()
+        val terms = SearchIndex.terms(searchQuery)
+        if (terms.isEmpty() || queryPhrases != null) emptyList()
+        else hiddenPeople.filter { (hp, _) ->
+            val words = SearchIndex.terms(hp.name.orEmpty())
+            terms.all { term -> words.any { it.startsWith(term) } }
+        }
+    }
     // Settings → Developer Options → Search Details; read again each time Search opens.
     val searchDetails = remember(searching) { prefs.searchDetails }
     // Exact name, folder and date matches first, then people of that name and photos with the
     // words in them (newest first), then Smart Search's, best first; each photo once.
     // With Search Details, one section per way of matching instead, each complete on its own.
-    val searchSections = remember(keywordResults, captionMatches, personMatches, peopleGroup, queryPhrases, textMatches, smartHits, library, searchDetails) {
+    val searchSections = remember(inHidden, keywordResults, captionMatches, personMatches, hiddenPersonMatches, peopleGroup, queryPhrases, textMatches, smartHits, activeItems, searchDetails) {
         // Quoted: exact text only, no name or date matches.
-        val keyword = if (queryPhrases != null) emptyList() else keywordResults ?: return@remember null
-        val byId = library.orEmpty().associateBy { it.id }
+        val keyword = if (queryPhrases != null && !inHidden) emptyList() else keywordResults ?: return@remember null
+        val byId = activeItems.orEmpty().associateBy { it.id }
         // A named group: the items all of them are in; one person: theirs.
-        val personIds = peopleGroup?.map { it.mediaIds }?.reduce { a, b -> a intersect b }?.toList()
-            ?: personMatches.flatMap { it.first.mediaIds }
+        val personIds = if (inHidden) {
+            hiddenPersonMatches.flatMap { it.first.mediaIds }
+        } else {
+            peopleGroup?.map { it.mediaIds }?.reduce { a, b -> a intersect b }?.toList()
+                ?: personMatches.flatMap { it.first.mediaIds }
+        }
         if (!searchDetails) {
             val seen = keyword.mapTo(HashSet()) { it.id }
             val ofCaptions = captionMatches.orEmpty().mapNotNull { byId[it] }.filter { seen.add(it.id) }.sortedByDescending { it.takenAt }
@@ -150,41 +182,47 @@ internal fun MainState.searchResults(
     LaunchedEffect(searchQuery) { searchExpanded = emptySet() }
     // A face group, not yet named, that Smart Search's matches are about: offered in the People row.
     // Smart Search's result is from before any naming, so once it's named it shows as a match instead.
-    val unnamedSubject = remember(smart, allPeople) {
+    val unnamedSubject = remember(inHidden, smart, allPeople) {
+        if (inHidden) return@remember null
         val id = smart?.second?.unnamedSubject?.id ?: return@remember null
         allPeople.firstOrNull { it.first.id == id && !it.first.hidden && it.first.name == null }
     }
-    val searchAlbums = remember(folders, searchQuery) {
+    val searchAlbums = remember(activeFolders, searchQuery) {
         val terms = SearchIndex.terms(searchQuery)
         if (terms.isEmpty()) emptyList()
-        else folders.filter { album ->
+        else activeFolders.filter { album ->
             val words = SearchIndex.terms(album.title)
             terms.all { term -> words.any { SearchIndex.matchScore(term, it) > 0 } }
         }
     }
-    val searchSuggestions = remember(library, folders) {
-        val years = library.orEmpty().asReversed().asSequence()
+    val searchSuggestions = remember(activeItems, activeFolders) {
+        val years = activeItems.orEmpty().asReversed().asSequence()
             .map { java.util.Calendar.getInstance().apply { timeInMillis = it.takenAt }.get(java.util.Calendar.YEAR).toString() }
             .distinct().take(2).toList()
         // Words the search index knows (in English for now), so they stay untranslated.
-        listOf("Videos", "Screenshots", "Favorites") + years + folders.take(3).map { it.title }
+        listOf("Videos", "Screenshots", "Favorites") + years + activeFolders.take(3).map { it.title }
     }
-    val rememberSearch = { query: String ->
-        prefs.addRecentSearch(query)
-        recentSearches = prefs.recentSearches
+    val rememberSearch: (String) -> Unit = { query: String ->
+        if (!inHidden) {
+            prefs.addRecentSearch(query)
+            recentSearches = prefs.recentSearches
+        }
     }
     // Suggested searches from what this library has (Smart Search), each with its best photo;
-    // a different handful each time Search opens.
-    val smartSuggestions by produceState<List<Pair<String, MediaItem>>>(emptyList(), searching, library) {
-        if (!searching) return@produceState
+    // strictly disabled inside Hidden.
+    val smartSuggestions by produceState<List<Pair<String, MediaItem>>>(emptyList(), searching, inHidden, activeItems) {
+        if (!searching || inHidden) {
+            value = emptyList()
+            return@produceState
+        }
         value = withContext(Dispatchers.IO) {
             val model = com.subhashh.lumen.ai.ModelDownloads.installed(context) ?: return@withContext emptyList()
-            val byId = library.orEmpty().associateBy { it.id }
+            val byId = activeItems.orEmpty().associateBy { it.id }
             com.subhashh.lumen.ai.SearchSuggestions.load(context, model)
                 .mapNotNull { s -> byId[s.coverId]?.let { s.term to it } }
                 .shuffled()
                 .take(8)
         }
     }
-    return SearchResults(searchSections, smartPending, personMatches, unnamedSubject, searchAlbums, searchSuggestions, rememberSearch, smartSuggestions)
+    return SearchResults(searchSections, smartPending, personMatches, hiddenPersonMatches, unnamedSubject, searchAlbums, searchSuggestions, rememberSearch, smartSuggestions)
 }

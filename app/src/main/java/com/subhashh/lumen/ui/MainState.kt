@@ -224,6 +224,8 @@ internal class MainState(
     var pendingEncryption by mutableStateOf<Boolean?>(null)
     /** Moving files into or out of the vault: what's happening and how far along, or null. */
     var vaultProgress by mutableStateOf<VaultProgress?>(null)
+    /** Batch hide/unhide progress pill: hiding or unhiding X of Y items, or null when idle. */
+    var hiddenBatchProgress by mutableStateOf<HiddenBatchProgress?>(null)
     /** The lock as last typed, kept only until Hidden opens: the vault's recovery path needs it. */
     var enteredSecret by mutableStateOf<String?>(null)
     // Changing files Lumen didn't create: with All files access go straight ahead; otherwise ask
@@ -267,3 +269,6 @@ internal fun rememberMainState(viewModel: LibraryViewModel, pick: PickRequest?):
 
 /** One EXIF field of [item] being edited, with its value now. */
 data class MetadataEdit(val item: MediaItem, val tag: String, val value: String)
+
+/** Progress pill state for multi-item or folder hide/unhide operations. */
+data class HiddenBatchProgress(val hiding: Boolean, val done: Int, val total: Int)
