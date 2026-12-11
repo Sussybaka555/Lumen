@@ -465,9 +465,9 @@ private fun HiddenUtilitiesRow(
 ) {
     val colors = Lumen.colors
     val items = listOf(
-        Triple(CollectionKeys.HiddenFavorites, LumenIcons.HeartFilled to R.string.collections_favorites, favorites),
-        Triple(CollectionKeys.HiddenScreenshots, LumenIcons.Screenshot to R.string.collections_screenshots, screenshots),
-        Triple(CollectionKeys.HiddenVideos, LumenIcons.Video to R.string.collections_videos, videos),
+        Triple(CollectionKeys.HiddenFavorites, LumenIcons.HeartFilled to R.string.data_filter_favorites, favorites),
+        Triple(CollectionKeys.HiddenScreenshots, LumenIcons.Screenshot to R.string.data_filter_screenshots, screenshots),
+        Triple(CollectionKeys.HiddenVideos, LumenIcons.Video to R.string.data_filter_videos, videos),
     )
     Row(
         Modifier.fillMaxWidth().padding(bottom = 4.dp),

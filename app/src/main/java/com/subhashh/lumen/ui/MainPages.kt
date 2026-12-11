@@ -523,9 +523,9 @@ internal fun BoxScope.MainPages(
                                 ?: customPersonOf(key)?.name
                                 ?: hiddenPersonOf(key)?.let { it.name ?: stringResource(R.string.main_unnamed_person) }
                                 ?: when (key) {
-                                    CollectionKeys.HiddenFavorites -> stringResource(R.string.collections_favorites)
-                                    CollectionKeys.HiddenScreenshots -> stringResource(R.string.collections_screenshots)
-                                    CollectionKeys.HiddenVideos -> stringResource(R.string.collections_videos)
+                                    CollectionKeys.HiddenFavorites -> stringResource(R.string.data_filter_favorites)
+                                    CollectionKeys.HiddenScreenshots -> stringResource(R.string.data_filter_screenshots)
+                                    CollectionKeys.HiddenVideos -> stringResource(R.string.data_filter_videos)
                                     else -> null
                                 }
                                 ?: CollectionKeys.documentQuery(key)?.let { query ->

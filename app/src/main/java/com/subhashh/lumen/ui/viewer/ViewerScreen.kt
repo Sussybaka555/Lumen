@@ -1080,7 +1080,7 @@ fun ViewerScreen(
                     onCopyEdit = onCopyEdit,
                     onPasteEdit = onPasteEdit,
                     onAssignToPerson = onAssignToPerson,
-                ),
+                )
                 },
                 origin = if (moreAt != null) TransformOrigin(0f, 0f) else TransformOrigin(1f, 0f),
                 modifier = moreAt?.let { at -> Modifier.placedAt(at, margin = 24) } ?: Modifier
