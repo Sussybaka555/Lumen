@@ -72,7 +72,9 @@ import com.subhashh.lumen.ui.selection.dragToSelect
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.CollectionKeys
+import com.subhashh.lumen.data.GridThumbnail
 import com.subhashh.lumen.data.HiddenPerson
+import com.subhashh.lumen.ui.images.version
 import com.subhashh.lumen.ai.Person
 import com.subhashh.lumen.ui.people.FaceAvatar
 import com.subhashh.lumen.ui.collections.AlbumCard
@@ -301,18 +303,26 @@ fun SearchScreen(
                         }
                     }
                     items(hiddenPeople, key = { "hp:${it.first.id}" }) { (hp, cover) ->
+                        val context = LocalContext.current
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.width(76.dp).pressable({ onOpenPerson(CollectionKeys.hiddenPerson(hp.id)) }, pressedScale = 0.94f),
                         ) {
-                            Box(
-                                Modifier
+                            AsyncImage(
+                                model = remember(cover.version) {
+                                    coil3.request.ImageRequest.Builder(context)
+                                        .data(GridThumbnail(cover, 256))
+                                        .size(256, 256)
+                                        .memoryCacheKey(ImageKeys.thumb(cover, 256))
+                                        .build()
+                                },
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
                                     .size(72.dp)
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
-                            ) {
-                                Thumbnail(cover, bucket, Modifier.fillMaxSize())
-                            }
+                            )
                             Text(
                                 hp.name ?: stringResource(R.string.main_unnamed_person),
                                 fontSize = 13.sp,
