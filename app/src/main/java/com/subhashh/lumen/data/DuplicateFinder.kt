@@ -38,6 +38,49 @@ object DuplicateFinder {
     /** Resolutions this far apart (in aspect ratio) are different crops, not the same photo. */
     private const val MaxAspectDrift = 0.08
 
+    private val cacheLock = Any()
+    private var cachedPhotoVersions: Map<Long, Long>? = null
+    private var cachedGroups: List<DuplicateGroup>? = null
+
+    /**
+     * Returns the cached scan result if every photo in [items] was already scanned with the same
+     * `modified` timestamp; removals/trashes are filtered out immediately without rescanning.
+     */
+    fun cached(items: List<MediaItem>): List<DuplicateGroup>? {
+        val photos = items.filter { !it.isVideo && it.mimeType.startsWith("image/") && it.size > 0 }
+        synchronized(cacheLock) {
+            val versions = cachedPhotoVersions ?: return null
+            val groups = cachedGroups ?: return null
+            if (photos.any { versions[it.id] != it.modified }) return null
+            val live = photos.mapTo(HashSet()) { it.id }
+            val filtered = groups.mapNotNull { g ->
+                val remaining = g.items.filter { it.id in live }
+                if (remaining.size < 2) null
+                else if (remaining.size == g.items.size) g
+                else group(remaining, g.kind, g.id)
+            }
+            cachedGroups = filtered
+            return filtered
+        }
+    }
+
+    /** Removes [removedIds] from the cached groups immediately after "Keep Best" / "Keep Selected". */
+    fun prune(removedIds: Set<Long>): List<DuplicateGroup>? {
+        if (removedIds.isEmpty()) return synchronized(cacheLock) { cachedGroups }
+        synchronized(cacheLock) {
+            val groups = cachedGroups ?: return null
+            val filtered = groups.mapNotNull { g ->
+                val remaining = g.items.filterNot { it.id in removedIds }
+                if (remaining.size < 2) null
+                else if (remaining.size == g.items.size) g
+                else group(remaining, g.kind, g.id)
+            }
+            cachedGroups = filtered
+            cachedPhotoVersions = cachedPhotoVersions?.filterKeys { it !in removedIds }
+            return filtered
+        }
+    }
+
     /**
      * Blocking — call from Dispatchers.IO. Groups are newest first; inside one, the best copy
      * leads. Only photos are looked at: a video has no cheap content hash, and a screenshot of
@@ -46,10 +89,18 @@ object DuplicateFinder {
     fun find(
         context: Context,
         items: List<MediaItem>,
+        force: Boolean = false,
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<DuplicateGroup> {
+        if (!force) cached(items)?.let { return it }
         val photos = items.filter { !it.isVideo && it.mimeType.startsWith("image/") && it.size > 0 }
-        if (photos.size < 2) return emptyList()
+        if (photos.size < 2) {
+            synchronized(cacheLock) {
+                cachedPhotoVersions = photos.associate { it.id to it.modified }
+                cachedGroups = emptyList()
+            }
+            return emptyList()
+        }
         val cache = HashCache(context.applicationContext)
         try {
             cache.keepOnly(photos.mapTo(HashSet()) { it.id })
@@ -108,7 +159,12 @@ object DuplicateFinder {
             }
 
             // Exact copies first (Kind.Exact sorts before Kind.Similar), biggest sets first.
-            return (exact + similar).sortedWith(compareBy<DuplicateGroup> { it.kind }.thenByDescending { it.items.size })
+            val result = (exact + similar).sortedWith(compareBy<DuplicateGroup> { it.kind }.thenByDescending { it.items.size })
+            synchronized(cacheLock) {
+                cachedPhotoVersions = photos.associate { it.id to it.modified }
+                cachedGroups = result
+            }
+            return result
         } finally {
             cache.close()
         }

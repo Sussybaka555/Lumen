@@ -473,4 +473,5 @@
     <string name="settings_shizuku_status_connected">متصل</string>
     <string name="settings_shizuku_status_permission">مطلوب إذن</string>
     <string name="settings_shizuku_status_not_running">لا يعمل</string>
+    <string name="dup_rescan">إعادة الفحص</string>
 </resources>

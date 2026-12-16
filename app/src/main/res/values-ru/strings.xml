@@ -1593,4 +1593,5 @@
     <string name="settings_shizuku_status_connected">Подключено</string>
     <string name="settings_shizuku_status_permission">Требуется разрешение</string>
     <string name="settings_shizuku_status_not_running">Не запущено</string>
+    <string name="dup_rescan">Повторить сканирование</string>
 </resources>

@@ -239,4 +239,5 @@
     <string name="settings_shizuku_status_connected">Verbunden</string>
     <string name="settings_shizuku_status_permission">Berechtigung erforderlich</string>
     <string name="settings_shizuku_status_not_running">Läuft nicht</string>
+    <string name="dup_rescan">Erneut scannen</string>
 </resources>

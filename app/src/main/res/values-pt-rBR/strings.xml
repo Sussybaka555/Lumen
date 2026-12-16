@@ -97,4 +97,5 @@
     <string name="settings_shizuku_status_connected">Conectado</string>
     <string name="settings_shizuku_status_permission">Permissão necessária</string>
     <string name="settings_shizuku_status_not_running">Não está em execução</string>
+    <string name="dup_rescan">Verificar novamente</string>
 </resources>

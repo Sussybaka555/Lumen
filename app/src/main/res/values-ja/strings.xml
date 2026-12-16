@@ -269,4 +269,5 @@
     <string name="settings_shizuku_status_connected">接続済み</string>
     <string name="settings_shizuku_status_permission">権限が必要</string>
     <string name="settings_shizuku_status_not_running">未実行</string>
+    <string name="dup_rescan">再スキャン</string>
 </resources>

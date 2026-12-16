@@ -20,13 +20,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,16 +51,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.DuplicateFinder
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.ScreenshotApps
+import com.subhashh.lumen.ui.components.GlassIconButton
+import com.subhashh.lumen.ui.components.GlassTextButton
+import com.subhashh.lumen.ui.components.SideRail
+import com.subhashh.lumen.ui.components.isWideWindow
+import com.subhashh.lumen.ui.components.materialSurface
 import com.subhashh.lumen.ui.components.pressable
 import com.subhashh.lumen.ui.icons.LumenIcons
 import com.subhashh.lumen.ui.images.ImageKeys
 import com.subhashh.lumen.ui.images.screenImage
 import com.subhashh.lumen.ui.images.version
+import com.subhashh.lumen.ui.theme.LocalGlassColors
 import com.subhashh.lumen.ui.theme.Lumen
+import kotlin.math.abs
 
 /** How far a card has to travel before the swipe counts. */
 private val Threshold: Dp = 120.dp
@@ -92,6 +99,7 @@ fun ScreenshotSwipeScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = Lumen.colors
+    val backdrop = rememberLayerBackdrop()
     // Which app the screenshots came from: a long set is easier worked through one app at a time.
     val apps = remember(shots) {
         shots.map { ScreenshotApps.label(it.ownerPackage, it.name) }
@@ -102,14 +110,15 @@ fun ScreenshotSwipeScreen(
             .sortedByDescending { it.value }
             .map { it.key }
     }
-    var appFilter by remember(shots) { mutableStateOf<String?>(null) }
+    var appFilter by remember { mutableStateOf<String?>(null) }
     // The filter only narrows what's on screen: a decision already made stands, whichever chip is
     // on, so switching app never loses a swipe or forgets a file owed to the trash.
     val pool = remember(shots, appFilter) {
         val filter = appFilter ?: return@remember shots
         shots.filter { ScreenshotApps.label(it.ownerPackage, it.name) == filter }
     }
-    val decisions = remember(shots) { mutableStateListOf<Decision>() }
+    // Never key decisions on `shots`: favoriting an item refreshes MediaStore and would otherwise wipe pending Trash swipes.
+    val decisions = remember { mutableStateListOf<Decision>() }
     var handedOver by remember { mutableStateOf(false) }
     // Where the finger has taken the top card. While it's down the card follows exactly (the
     // animation snaps); on release the target goes back to zero and it springs home.
@@ -157,11 +166,11 @@ fun ScreenshotSwipeScreen(
     }
 
     fun finish() {
-        // The trash request rides with the close, once: the parent may ask Android and keep this
-        // page up meanwhile, and a second hand-over would queue the same files twice.
+        // The trash request rides with the close, once: filter against live shots so stale URIs never fail createTrashRequest.
         if (!handedOver) {
             handedOver = true
-            val doomed = decisions.filter { it.move == Move.Trash }.map { it.item }
+            val liveIds = shots.mapTo(HashSet()) { it.id }
+            val doomed = decisions.filter { it.move == Move.Trash && it.item.id in liveIds }.map { it.item }
             if (doomed.isNotEmpty()) onTrash(doomed)
         }
         onClose()
@@ -169,18 +178,135 @@ fun ScreenshotSwipeScreen(
 
     BackHandler(onBack = { finish() })
 
-    Column(modifier.fillMaxSize().background(colors.groupedPage)) {
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val wide = isWideWindow()
+    val sideStart = if (wide) SideRail else 0.dp
+    Box(modifier.fillMaxSize().background(colors.groupedPage)) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(start = sideStart, top = 68.dp),
         ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Stat(stringResource(R.string.shot_swipe_kept), "$kept", colors.positive, Modifier.weight(1f))
+                Stat(stringResource(R.string.shot_swipe_trashed), "$trashed", colors.destructive, Modifier.weight(1f))
+                Stat(stringResource(R.string.shot_swipe_freed), freed, colors.secondary, Modifier.weight(1f))
+            }
+
+            if (apps.size > 1) {
+                // One chip per app that left a screenshot here, busiest first; "All apps" clears it.
+                LazyRow(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item {
+                        AppChip(
+                            label = stringResource(R.string.shot_filter_all),
+                            selected = appFilter == null,
+                            onClick = { appFilter = null },
+                        )
+                    }
+                    items(apps, key = { it }) { app ->
+                        AppChip(label = app, selected = appFilter == app, onClick = { appFilter = app })
+                    }
+                }
+            }
+
             Box(
-                Modifier.size(44.dp).pressable(onClick = { finish() }, shape = CircleShape),
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(LumenIcons.Close, contentDescription = null, tint = colors.text, modifier = Modifier.size(22.dp))
+                when {
+                    pool.isEmpty() -> CenterPanel(
+                        title = stringResource(R.string.shot_swipe_empty),
+                        detail = null,
+                        action = stringResource(R.string.shot_swipe_close),
+                        onAction = { finish() },
+                    )
+
+                    pending.isEmpty() -> CenterPanel(
+                        title = stringResource(R.string.shot_swipe_done),
+                        detail = stringResource(R.string.shot_swipe_done_detail, kept, trashed, freed),
+                        action = stringResource(R.string.shot_swipe_close),
+                        onAction = { finish() },
+                    )
+
+                    else -> {
+                        // Furthest card first, so the one being handled is drawn last, on top.
+                        for (depth in DeckDepth - 1 downTo 0) {
+                            val item = pending.getOrNull(depth) ?: continue
+                            Card(
+                                item = item,
+                                depth = depth,
+                                offsetX = if (depth == 0) cardX else 0f,
+                                offsetY = if (depth == 0) cardY else 0f,
+                                keepAlpha = if (depth == 0) (cardX / thresholdPx).coerceIn(0f, 1f) else 0f,
+                                trashAlpha = if (depth == 0) (-cardX / thresholdPx).coerceIn(0f, 1f) else 0f,
+                                favoriteAlpha = if (depth == 0) (-cardY / thresholdPx).coerceIn(0f, 1f) else 0f,
+                                modifier = if (depth == 0) {
+                                    Modifier.pointerInput(item.id, thresholdPx) {
+                                        detectDragGestures(
+                                            onDragStart = {
+                                                dragging = true
+                                                snapReset = false
+                                            },
+                                            onDragCancel = { settleBack() },
+                                            onDragEnd = {
+                                                val dx = fingerX
+                                                val dy = fingerY
+                                                val move = when {
+                                                    abs(dy) > abs(dx) && dy < -thresholdPx -> Move.Favorite
+                                                    dx > thresholdPx -> Move.Keep
+                                                    dx < -thresholdPx -> Move.Trash
+                                                    else -> null
+                                                }
+                                                // Too short to count: the card springs home. Accepted:
+                                                // the next one takes its place without trailing the
+                                                // offset the finger left behind.
+                                                snapReset = move != null
+                                                settleBack()
+                                                if (move == null) return@detectDragGestures
+                                                decisions.add(Decision(item, move))
+                                                if (move == Move.Favorite) onFavorite(listOf(item), true)
+                                            },
+                                        ) { change, amount ->
+                                            change.consume()
+                                            fingerX += amount.x
+                                            fingerY += amount.y
+                                        }
+                                    }
+                                } else {
+                                    Modifier
+                                },
+                            )
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.width(4.dp))
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(start = sideStart + 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            GlassIconButton(
+                backdrop = backdrop,
+                icon = LumenIcons.Back,
+                contentDescription = stringResource(R.string.common_back),
+                onClick = { finish() },
+            )
             Text(
                 stringResource(R.string.shot_swipe_clean),
                 style = Lumen.type.dialogTitle,
@@ -188,110 +314,19 @@ fun ScreenshotSwipeScreen(
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
             )
-            UndoPill(enabled = current > 0) { undo() }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 18.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Stat(stringResource(R.string.shot_swipe_kept), "$kept", colors.positive, Modifier.weight(1f))
-            Stat(stringResource(R.string.shot_swipe_trashed), "$trashed", colors.destructive, Modifier.weight(1f))
-            Stat(stringResource(R.string.shot_swipe_freed), freed, colors.secondary, Modifier.weight(1f))
-        }
-
-        if (apps.size > 1) {
-            // One chip per app that left a screenshot here, busiest first; "All apps" clears it.
-            LazyRow(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                contentPadding = PaddingValues(horizontal = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item {
-                    AppChip(
-                        label = stringResource(R.string.shot_filter_all),
-                        selected = appFilter == null,
-                        onClick = { appFilter = null },
-                    )
-                }
-                items(apps, key = { it }) { app ->
-                    AppChip(label = app, selected = appFilter == app, onClick = { appFilter = app })
-                }
-            }
-        }
-
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                pool.isEmpty() -> CenterPanel(
-                    title = stringResource(R.string.shot_swipe_empty),
-                    detail = null,
-                    action = stringResource(R.string.shot_swipe_close),
-                    onAction = { finish() },
+            GlassIconButton(
+                backdrop = backdrop,
+                icon = LumenIcons.Restore,
+                contentDescription = stringResource(R.string.shot_swipe_undo),
+                onClick = { if (current > 0) undo() },
+                tint = if (current > 0) LocalGlassColors.current.content else LocalGlassColors.current.contentSecondary.copy(alpha = 0.45f),
+            )
+            if (trashed > 0) {
+                GlassTextButton(
+                    backdrop = backdrop,
+                    text = stringResource(R.string.shot_swipe_close),
+                    onClick = { finish() },
                 )
-
-                pending.isEmpty() -> CenterPanel(
-                    title = stringResource(R.string.shot_swipe_done),
-                    detail = stringResource(R.string.shot_swipe_done_detail, kept, trashed, freed),
-                    action = stringResource(R.string.shot_swipe_close),
-                    onAction = { finish() },
-                )
-
-                else -> {
-                    // Furthest card first, so the one being handled is drawn last, on top.
-                    for (depth in DeckDepth - 1 downTo 0) {
-                        val item = pending.getOrNull(depth) ?: continue
-                        Card(
-                            item = item,
-                            depth = depth,
-                            offsetX = if (depth == 0) cardX else 0f,
-                            offsetY = if (depth == 0) cardY else 0f,
-                            keepAlpha = if (depth == 0) (cardX / thresholdPx).coerceIn(0f, 1f) else 0f,
-                            trashAlpha = if (depth == 0) (-cardX / thresholdPx).coerceIn(0f, 1f) else 0f,
-                            favoriteAlpha = if (depth == 0) (-cardY / thresholdPx).coerceIn(0f, 1f) else 0f,
-                            modifier = if (depth == 0) {
-                                Modifier.pointerInput(item.id, thresholdPx) {
-                                    detectDragGestures(
-                                        onDragStart = {
-                                            dragging = true
-                                            snapReset = false
-                                        },
-                                        onDragCancel = { settleBack() },
-                                        onDragEnd = {
-                                            val dx = fingerX
-                                            val dy = fingerY
-                                            val move = when {
-                                                dy < -thresholdPx -> Move.Favorite
-                                                dx > thresholdPx -> Move.Keep
-                                                dx < -thresholdPx -> Move.Trash
-                                                else -> null
-                                            }
-                                            // Too short to count: the card springs home. Accepted:
-                                            // the next one takes its place without trailing the
-                                            // offset the finger left behind.
-                                            snapReset = move != null
-                                            settleBack()
-                                            if (move == null) return@detectDragGestures
-                                            decisions.add(Decision(item, move))
-                                            if (move == Move.Favorite) onFavorite(listOf(item), true)
-                                        },
-                                    ) { change, amount ->
-                                        change.consume()
-                                        fingerX += amount.x
-                                        fingerY += amount.y
-                                    }
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
-                    }
-                }
             }
         }
     }
@@ -325,8 +360,13 @@ private fun Card(
                 // A card tipped by a quarter of its travel reads as "this way".
                 rotationZ = (offsetX / 48f).coerceIn(-14f, 14f)
             }
-            .clip(Lumen.shapes.card)
-            .background(colors.cardRaised)
+            .then(
+                if (Lumen.material) {
+                    Modifier.materialSurface(colors.cardRaised, Lumen.shapes.card)
+                } else {
+                    Modifier.clip(Lumen.shapes.card).background(colors.cardRaised)
+                },
+            )
             .padding(6.dp),
     ) {
         Shot(item = item, modifier = Modifier.fillMaxSize().clip(Lumen.shapes.cover))
@@ -395,37 +435,19 @@ private fun Stamp(text: String, color: Color, alpha: Float, modifier: Modifier =
     )
 }
 
-@Composable
-private fun UndoPill(enabled: Boolean, onClick: () -> Unit) {
-    val colors = Lumen.colors
-    val tint = if (enabled) colors.text else colors.secondary.copy(alpha = 0.5f)
-    Row(
-        Modifier
-            .clip(Lumen.shapes.button)
-            .background(if (enabled) colors.field else colors.field.copy(alpha = 0.4f))
-            .pressable(onClick = onClick, enabled = enabled, pressedScale = 0.94f, shape = Lumen.shapes.button)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(LumenIcons.Restore, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(
-            stringResource(R.string.shot_swipe_undo),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = tint,
-        )
-    }
-}
-
 /** One running total: "Kept 3", "Trashed 1", "Freed 4.2 MB". Joined here, not a format string. */
 @Composable
 private fun Stat(label: String, value: String, tone: Color, modifier: Modifier = Modifier) {
     val colors = Lumen.colors
     Column(
         modifier
-            .clip(Lumen.shapes.badge)
-            .background(colors.card)
+            .then(
+                if (Lumen.material) {
+                    Modifier.materialSurface(colors.card, Lumen.shapes.badge)
+                } else {
+                    Modifier.clip(Lumen.shapes.badge).background(colors.card)
+                },
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Text("$label $value", fontSize = 12.sp, fontWeight = FontWeight.Medium, color = tone, maxLines = 1)
@@ -449,9 +471,9 @@ private fun CenterPanel(title: String, detail: String?, action: String, onAction
             fontWeight = FontWeight.SemiBold,
             color = colors.onAccent,
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
+                .clip(CircleShape)
                 .background(colors.accent)
-                .pressable(onClick = onAction, pressedScale = 0.95f, shape = RoundedCornerShape(50))
+                .pressable(onClick = onAction, pressedScale = 0.95f, shape = CircleShape)
                 .padding(horizontal = 28.dp, vertical = 12.dp),
         )
     }
@@ -463,8 +485,13 @@ private fun AppChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val colors = Lumen.colors
     Box(
         Modifier
-            .clip(CircleShape)
-            .background(if (selected) colors.accent else colors.card)
+            .then(
+                if (Lumen.material && !selected) {
+                    Modifier.materialSurface(colors.card, CircleShape)
+                } else {
+                    Modifier.clip(CircleShape).background(if (selected) colors.accent else colors.card)
+                },
+            )
             .pressable(onClick, shape = CircleShape)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {

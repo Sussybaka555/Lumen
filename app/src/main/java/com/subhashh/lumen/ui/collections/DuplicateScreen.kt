@@ -45,12 +45,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.DuplicateFinder
 import com.subhashh.lumen.data.DuplicateGroup
 import com.subhashh.lumen.data.GridThumbnail
 import com.subhashh.lumen.data.MediaItem
+import com.subhashh.lumen.ui.components.GlassIconButton
+import com.subhashh.lumen.ui.components.GlassTextButton
+import com.subhashh.lumen.ui.components.SideRail
 import com.subhashh.lumen.ui.components.Spinner
+import com.subhashh.lumen.ui.components.isWideWindow
+import com.subhashh.lumen.ui.components.materialSurface
 import com.subhashh.lumen.ui.components.pressable
 import com.subhashh.lumen.ui.icons.LumenIcons
 import com.subhashh.lumen.ui.images.ImageKeys
@@ -79,102 +87,137 @@ fun DuplicateScreen(
 ) {
     val context = LocalContext.current
     val colors = Lumen.colors
-    // null while the scan runs: hashing a library takes a moment, so the page opens at once.
-    var groups by remember(library) { mutableStateOf<List<DuplicateGroup>?>(null) }
-    // Per group, the copies the user tapped to keep. Kept across a rotation by the group's id.
+    val backdrop = rememberLayerBackdrop()
+    // Keep cached scan results across opens & after trashing; never reset to null on Keep Best/Selected.
+    var groups by remember { mutableStateOf(DuplicateFinder.cached(library)) }
     val selection = remember { mutableStateMapOf<String, Set<Long>>() }
 
     // How far the scan has got, for the text under the spinner. 0 of 0 until it starts.
-    var progress by remember(library) { mutableStateOf(0 to 0) }
-    var deleted by remember(library) { mutableIntStateOf(0) }
+    var progress by remember { mutableStateOf(0 to 0) }
+    var deleted by remember { mutableIntStateOf(0) }
+    var refreshTrigger by remember { mutableIntStateOf(0) }
 
     BackHandler(onBack = onBack)
-    LaunchedEffect(library) {
+    LaunchedEffect(library, refreshTrigger) {
+        val force = refreshTrigger > 0
+        val cached = if (force) null else DuplicateFinder.cached(library)
+        if (cached != null) {
+            groups = cached
+            return@LaunchedEffect
+        }
         // Hashing and thumbnail decoding: blocking, so off the main thread.
         groups = withContext(Dispatchers.Default) {
-            DuplicateFinder.find(context, library) { done, total -> progress = done to total }
+            DuplicateFinder.find(context, library, force = force) { done, total -> progress = done to total }
         }
+        refreshTrigger = 0
     }
 
-    Column(modifier.fillMaxSize().background(colors.groupedPage)) {
-        TopBar(onBack = onBack, onKeepAll = onBack, removed = deleted)
+    Box(modifier.fillMaxSize().background(colors.groupedPage)) {
         val found = groups
-        when {
-            found == null -> Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Spinner(color = colors.accent)
-                Spacer(Modifier.height(14.dp))
-                val (done, total) = progress
-                Text(
-                    if (total > 0) {
-                        stringResource(R.string.dup_scanning, done, total)
-                    } else {
-                        stringResource(R.string.dup_scanning_wait)
-                    },
-                    color = colors.secondary,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                )
-            }
-
-            found.isEmpty() -> EmptyState()
-
-            else -> {
-                val exact = found.filter { it.kind == DuplicateGroup.Kind.Exact }
-                val similar = found.filter { it.kind == DuplicateGroup.Kind.Similar }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            when {
+                found == null -> Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    if (exact.isNotEmpty()) {
-                        item(key = "exact-header") {
-                            SectionHeader(stringResource(R.string.dup_exact), exact.sumOf { it.items.size } - exact.size)
+                    Spinner(color = colors.accent)
+                    Spacer(Modifier.height(14.dp))
+                    val (done, total) = progress
+                    Text(
+                        if (total > 0) {
+                            stringResource(R.string.dup_scanning, done, total)
+                        } else {
+                            stringResource(R.string.dup_scanning_wait)
+                        },
+                        color = colors.secondary,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                found.isEmpty() -> EmptyState()
+
+                else -> {
+                    val exact = found.filter { it.kind == DuplicateGroup.Kind.Exact }
+                    val similar = found.filter { it.kind == DuplicateGroup.Kind.Similar }
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = if (isWideWindow()) SideRail + 16.dp else 16.dp, end = 16.dp, top = 76.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (exact.isNotEmpty()) {
+                            item(key = "exact-header") {
+                                SectionHeader(stringResource(R.string.dup_exact), exact.sumOf { it.items.size } - exact.size)
+                            }
+                            items(exact, key = { "exact-${it.id}" }) { group ->
+                                DuplicateCard(
+                                    group = group,
+                                    selected = selection[group.id].orEmpty(),
+                                    onToggle = { id -> selection[group.id] = toggle(selection[group.id].orEmpty(), id) },
+                                    onKeepBest = {
+                                        val extra = group.items.filterNot { it.id == group.best.id }
+                                        val removedIds = extra.mapTo(HashSet()) { it.id }
+                                        groups = DuplicateFinder.prune(removedIds) ?: groups
+                                        selection.remove(group.id)
+                                        deleted += extra.size
+                                        onTrash(extra)
+                                    },
+                                    onKeepSelected = {
+                                        val keep = selection[group.id].orEmpty()
+                                        val extra = group.items.filterNot { it.id in keep }
+                                        val removedIds = extra.mapTo(HashSet()) { it.id }
+                                        groups = DuplicateFinder.prune(removedIds) ?: groups
+                                        selection.remove(group.id)
+                                        deleted += extra.size
+                                        onTrash(extra)
+                                    },
+                                )
+                            }
                         }
-                        items(exact, key = { "exact-${it.id}" }) { group ->
-                            DuplicateCard(
-                                group = group,
-                                selected = selection[group.id].orEmpty(),
-                                onToggle = { id -> selection[group.id] = toggle(selection[group.id].orEmpty(), id) },
-                                onKeepBest = {
-                                    val extra = group.items.filterNot { it.id == group.best.id }
-                                    deleted += extra.size
-                                    onTrash(extra)
-                                },
-                                onKeepSelected = {
-                                    val keep = selection[group.id].orEmpty()
-                                    onTrash(group.items.filterNot { it.id in keep }.also { deleted += it.size })
-                                },
-                            )
-                        }
-                    }
-                    if (similar.isNotEmpty()) {
-                        item(key = "similar-header") {
-                            SectionHeader(stringResource(R.string.dup_similar), similar.sumOf { it.items.size } - similar.size)
-                        }
-                        items(similar, key = { "similar-${it.id}" }) { group ->
-                            DuplicateCard(
-                                group = group,
-                                selected = selection[group.id].orEmpty(),
-                                onToggle = { id -> selection[group.id] = toggle(selection[group.id].orEmpty(), id) },
-                                onKeepBest = {
-                                    val extra = group.items.filterNot { it.id == group.best.id }
-                                    deleted += extra.size
-                                    onTrash(extra)
-                                },
-                                onKeepSelected = {
-                                    val keep = selection[group.id].orEmpty()
-                                    onTrash(group.items.filterNot { it.id in keep }.also { deleted += it.size })
-                                },
-                            )
+                        if (similar.isNotEmpty()) {
+                            item(key = "similar-header") {
+                                SectionHeader(stringResource(R.string.dup_similar), similar.sumOf { it.items.size } - similar.size)
+                            }
+                            items(similar, key = { "similar-${it.id}" }) { group ->
+                                DuplicateCard(
+                                    group = group,
+                                    selected = selection[group.id].orEmpty(),
+                                    onToggle = { id -> selection[group.id] = toggle(selection[group.id].orEmpty(), id) },
+                                    onKeepBest = {
+                                        val extra = group.items.filterNot { it.id == group.best.id }
+                                        val removedIds = extra.mapTo(HashSet()) { it.id }
+                                        groups = DuplicateFinder.prune(removedIds) ?: groups
+                                        selection.remove(group.id)
+                                        deleted += extra.size
+                                        onTrash(extra)
+                                    },
+                                    onKeepSelected = {
+                                        val keep = selection[group.id].orEmpty()
+                                        val extra = group.items.filterNot { it.id in keep }
+                                        val removedIds = extra.mapTo(HashSet()) { it.id }
+                                        groups = DuplicateFinder.prune(removedIds) ?: groups
+                                        selection.remove(group.id)
+                                        deleted += extra.size
+                                        onTrash(extra)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        TopBar(
+            backdrop = backdrop,
+            onBack = onBack,
+            onKeepAll = onBack,
+            onRescan = {
+                groups = null
+                refreshTrigger++
+            },
+            removed = deleted,
+        )
     }
 }
 
@@ -187,47 +230,59 @@ private fun toggle(current: Set<Long>, id: Long): Set<Long> =
  * beside each section header is how many files are a copy, the space each could free.
  */
 @Composable
-private fun TopBar(onBack: () -> Unit, onKeepAll: () -> Unit, removed: Int) {
+private fun TopBar(
+    backdrop: Backdrop,
+    onBack: () -> Unit,
+    onKeepAll: () -> Unit,
+    onRescan: () -> Unit,
+    removed: Int,
+) {
     val colors = Lumen.colors
     Row(
         Modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+            .padding(
+                start = if (isWideWindow()) SideRail + 16.dp else 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = 8.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            Modifier.size(44.dp).pressable(onBack, shape = CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(LumenIcons.Back, contentDescription = null, tint = colors.text, modifier = Modifier.size(22.dp))
-        }
+        GlassIconButton(
+            backdrop = backdrop,
+            icon = LumenIcons.Back,
+            contentDescription = stringResource(R.string.common_back),
+            onClick = onBack,
+        )
         Text(
             stringResource(R.string.dup_title),
             style = Lumen.type.dialogTitle,
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(start = 4.dp),
+            modifier = Modifier.weight(1f),
         )
         if (removed > 0) {
-            // What has already gone to the trash this visit, so a long clean-up shows its progress.
             Text(
                 stringResource(R.string.dup_deleted, removed),
                 color = colors.secondary,
                 fontSize = 13.sp,
                 maxLines = 1,
-                modifier = Modifier.padding(end = 12.dp),
             )
         }
-        // Keep everything: nothing to remove, so this just closes the page. Trash is only the
-        // groups' own buttons' business.
-        Text(
-            stringResource(R.string.dup_keep_all),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            color = colors.accent,
-            modifier = Modifier.pressable(onKeepAll, shape = Lumen.shapes.button).padding(horizontal = 12.dp, vertical = 8.dp),
+        GlassIconButton(
+            backdrop = backdrop,
+            icon = LumenIcons.Restore,
+            contentDescription = stringResource(R.string.dup_rescan),
+            onClick = onRescan,
+        )
+        GlassTextButton(
+            backdrop = backdrop,
+            text = stringResource(R.string.dup_keep_all),
+            onClick = onKeepAll,
         )
     }
 }
@@ -259,8 +314,13 @@ private fun DuplicateCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(Lumen.shapes.card)
-            .background(colors.card)
+            .then(
+                if (Lumen.material) {
+                    Modifier.materialSurface(colors.card, Lumen.shapes.card)
+                } else {
+                    Modifier.clip(Lumen.shapes.card).background(colors.card)
+                },
+            )
             .padding(14.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -1060,4 +1060,5 @@
     <string name="settings_shizuku_status_connected">已连接</string>
     <string name="settings_shizuku_status_permission">需要权限</string>
     <string name="settings_shizuku_status_not_running">未运行</string>
+    <string name="dup_rescan">重新扫描</string>
 </resources>

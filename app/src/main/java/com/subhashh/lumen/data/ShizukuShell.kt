@@ -105,17 +105,49 @@ internal object ShizukuShell {
         }
 
     /**
-     * `mv -f` from [from] to [to]: an instant rename while both sit on the same storage, which is
-     * always the case moving in or out of the vault. True only when the file really arrived and
-     * the original is gone; on any doubt the caller keeps its ordinary copy-then-delete path.
+     * `mv -f` from [from] to [to] in a single shell call: an instant rename while both sit on the
+     * same storage, which is always the case moving in or out of the vault. True only when the file
+     * really arrived and the original is gone.
      */
     fun move(from: File, to: File): Boolean {
         if (!usable()) return false
         to.parentFile?.let { if (!it.isDirectory) mkdirs(it) }
-        val result = exec("mv -f ${quote(from.absolutePath)} ${quote(to.absolutePath)}") ?: return false
-        if (result.first != 0) return false
-        if (exists(to.absolutePath) != true) return false
-        return exists(from.absolutePath) == false
+        val f = quote(from.absolutePath)
+        val t = quote(to.absolutePath)
+        val result = exec("mv -f $f $t && test -e $t && test ! -e $f") ?: return false
+        return result.first == 0
+    }
+
+    /**
+     * Moves many `(from, to)` pairs in chunked shell calls (one `sh -c` per 40 files instead of
+     * 3 per file), returning a per-pair success list.
+     */
+    fun moveBatch(pairs: List<Pair<File, File>>): List<Boolean> {
+        if (pairs.isEmpty()) return emptyList()
+        if (!usable()) return List(pairs.size) { false }
+        val dirs = pairs.mapNotNull { it.second.parentFile }.distinctBy { it.absolutePath }
+        val missingDirs = dirs.filter { !it.isDirectory }
+        if (missingDirs.isNotEmpty()) {
+            exec("mkdir -p " + missingDirs.joinToString(" ") { quote(it.absolutePath) })
+        }
+        val out = ArrayList<Boolean>(pairs.size)
+        for (chunk in pairs.chunked(40)) {
+            val script = chunk.joinToString("; ") { (from, to) ->
+                val f = quote(from.absolutePath)
+                val t = quote(to.absolutePath)
+                "if mv -f $f $t && test -e $t && test ! -e $f; then echo 1; else echo 0; fi"
+            }
+            val res = exec(script)
+            if (res == null) {
+                repeat(chunk.size) { out.add(false) }
+            } else {
+                val lines = res.second.lineSequence().map { it.trim() }.filter { it == "0" || it == "1" }.toList()
+                for (i in chunk.indices) {
+                    out.add(lines.getOrNull(i) == "1")
+                }
+            }
+        }
+        return out
     }
 
     /** `cp -f`, for taking a copy of a file Lumen itself may not be able to read. */

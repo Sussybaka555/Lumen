@@ -176,21 +176,28 @@ internal fun MainState.hiddenActions(
                         ) { MediaFiles.filePath(context, it) }
                         if (!hiddenUnlocked) Vault.close()
                     } else {
-                        items.forEachIndexed { index, item ->
-                            val path = MediaFiles.filePath(context, item)
-                            if (path != null) {
-                                val added = VaultPlain.add(context, File(path), folder)
-                                if (added != null) {
-                                    // The photo's kept original (Revert) travels with it, unencrypted beside it.
-                                    val packed = EditOriginals.pack(context, item.id, item.relativePath, item.name, item.size, item.modified)
-                                    if (packed != null) {
-                                        VaultPlain.keepOriginal(added, packed.second)
-                                        EditOriginals.forget(context, packed.first)
-                                    }
-                                    moved++
+                        val files = items.map { item -> MediaFiles.filePath(context, item)?.let(::File) }
+                        val addedList = VaultPlain.addBatch(
+                            context,
+                            files.mapNotNull { it },
+                            folder,
+                            onProgress = { done, count ->
+                                if (total > 1 && count > 0) {
+                                    hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = done, total = count)
                                 }
+                            },
+                        )
+                        var addedIdx = 0
+                        items.forEachIndexed { itemIdx, item ->
+                            if (files.getOrNull(itemIdx) == null) return@forEachIndexed
+                            val added = addedList.getOrNull(addedIdx++) ?: return@forEachIndexed
+                            // The photo's kept original (Revert) travels with it, unencrypted beside it.
+                            val packed = EditOriginals.pack(context, item.id, item.relativePath, item.name, item.size, item.modified)
+                            if (packed != null) {
+                                VaultPlain.keepOriginal(added, packed.second)
+                                EditOriginals.forget(context, packed.first)
                             }
-                            if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = index + 1, total = total)
+                            moved++
                         }
                     }
                     enc to moved
@@ -365,11 +372,19 @@ internal fun MainState.hiddenActions(
                                     n += moved
                                     if (moved != vaultItems.size) all = false
                                 } else {
-                                    for (file in files) {
-                                        if (VaultPlain.add(context, file, "") != null) n++ else all = false
-                                        processed++
-                                        if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = processed, total = total)
-                                    }
+                                    val base = processed
+                                    val addedList = VaultPlain.addBatch(
+                                        context,
+                                        files,
+                                        "",
+                                        onProgress = { done, _ ->
+                                            if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = base + done, total = total)
+                                        },
+                                    )
+                                    val moved = addedList.count { it != null }
+                                    n += moved
+                                    processed += files.size
+                                    if (moved != files.size) all = false
                                 }
                                 // A folder that didn't make it whole is a folder that isn't hidden.
                                 if (!all) failed++

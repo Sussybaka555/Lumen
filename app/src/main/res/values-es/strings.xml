@@ -409,4 +409,5 @@
     <string name="settings_shizuku_status_connected">Conectado</string>
     <string name="settings_shizuku_status_permission">Permiso requerido</string>
     <string name="settings_shizuku_status_not_running">No se ejecuta</string>
+    <string name="dup_rescan">Volver a escanear</string>
 </resources>

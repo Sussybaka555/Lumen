@@ -1021,4 +1021,5 @@
     <string name="settings_shizuku_status_connected">Connecté</string>
     <string name="settings_shizuku_status_permission">Autorisation requise</string>
     <string name="settings_shizuku_status_not_running">Inactif</string>
+    <string name="dup_rescan">Analyser à nouveau</string>
 </resources>

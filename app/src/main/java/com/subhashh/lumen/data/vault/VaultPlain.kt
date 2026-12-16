@@ -220,6 +220,88 @@ object VaultPlain {
     }
 
     /**
+     * Batch version of [add] for folders and multi-item selections: creates the destination once,
+     * uses [ShizukuShell.moveBatch] in chunked shell calls when available, falls back to SHA-256
+     * copy+verify otherwise, and runs a single MediaStore scan at the end.
+     */
+    suspend fun addBatch(
+        context: Context,
+        sources: List<File>,
+        folder: String = "",
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): List<File?> = withContext(Dispatchers.IO) {
+        if (sources.isEmpty()) return@withContext emptyList()
+        val clean = clean(folder) ?: return@withContext List(sources.size) { null }
+        if (!createFolder(clean)) return@withContext List(sources.size) { null }
+        val dest = if (clean.isEmpty()) dir() else File(dir(), clean)
+
+        val reserved = HashSet<String>()
+        data class Entry(val index: Int, val source: File, val target: File, val origin: String?, val modified: Long)
+        val valid = ArrayList<Entry>(sources.size)
+        val results = arrayOfNulls<File>(sources.size)
+
+        sources.forEachIndexed { index, source ->
+            if (!source.isFile || HiddenMedia.typeOf(source) == null) return@forEachIndexed
+            val from = place(source)?.takeIf { !inside(source) }
+            val modified = source.lastModified()
+            var candidate = File(dest, source.name.trimStart('.'))
+            if (candidate.exists() || candidate.absolutePath in reserved) {
+                val base = candidate.nameWithoutExtension
+                val ext = candidate.extension.let { if (it.isEmpty()) "" else ".$it" }
+                candidate = generateSequence(1) { it + 1 }
+                    .map { File(dest, "$base ($it)$ext") }
+                    .first { !it.exists() && it.absolutePath !in reserved }
+            }
+            reserved.add(candidate.absolutePath)
+            valid.add(Entry(index, source, candidate, from, modified))
+        }
+
+        val movedPaths = ArrayList<String>(valid.size)
+        if (valid.isNotEmpty()) {
+            val batchOk = if (ShizukuShell.usable()) {
+                ShizukuShell.moveBatch(valid.map { it.source to it.target })
+            } else {
+                List(valid.size) { false }
+            }
+            valid.forEachIndexed { i, entry ->
+                var doneTarget: File? = null
+                if (batchOk.getOrElse(i) { false }) {
+                    entry.target.setLastModified(entry.modified)
+                    if (entry.origin != null) note(entry.target, entry.origin)
+                    doneTarget = entry.target
+                } else {
+                    val part = File(entry.target.parentFile, entry.target.name + Part)
+                    val ok = runCatching {
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        DigestInputStream(entry.source.inputStream().buffered(), digest).use { input ->
+                            part.outputStream().buffered().use { out -> input.copyTo(out) }
+                        }
+                        val written = digest.digest()
+                        val check = MessageDigest.getInstance("SHA-256")
+                        DigestInputStream(part.inputStream().buffered(), check).use { it.copyTo(Sink) }
+                        check.digest().contentEquals(written) && part.renameTo(entry.target)
+                    }.getOrDefault(false)
+                    if (ok) {
+                        entry.target.setLastModified(entry.modified)
+                        if (entry.origin != null) note(entry.target, entry.origin)
+                        entry.source.delete()
+                        doneTarget = entry.target
+                    } else {
+                        part.delete()
+                    }
+                }
+                if (doneTarget != null) {
+                    results[entry.index] = doneTarget
+                    movedPaths.add(entry.source.absolutePath)
+                }
+                onProgress(i + 1, valid.size)
+            }
+            scan(context, movedPaths)
+        }
+        results.toList()
+    }
+
+    /**
      * Puts [item] back on shared storage and out of the vault: where it came from when that's known
      * and isn't itself a hidden folder, else Pictures/Restored, then tells MediaStore so galleries
      * pick it up again. Null when it couldn't be moved.

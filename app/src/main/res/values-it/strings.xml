@@ -173,4 +173,5 @@
     <string name="settings_shizuku_status_connected">Connesso</string>
     <string name="settings_shizuku_status_permission">Autorizzazione richiesta</string>
     <string name="settings_shizuku_status_not_running">Non in esecuzione</string>
+    <string name="dup_rescan">Ripeti scansione</string>
 </resources>
