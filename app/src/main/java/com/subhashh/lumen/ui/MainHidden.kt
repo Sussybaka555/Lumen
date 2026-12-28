@@ -9,6 +9,8 @@ import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.subhashh.lumen.data.vault.QuickHideStore
 import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
@@ -418,6 +420,10 @@ internal fun MainState.hiddenActions(
      */
     val runEncryption: (on: Boolean, secret: String?) -> Unit = { on, secret ->
         scope.launch {
+            if (on && withContext(Dispatchers.IO) { runCatching { QuickHideStore(appContext.noBackupFilesDir).read().active }.getOrDefault(true) }) {
+                toast(context.getString(R.string.quick_active))
+                return@launch
+            }
             val opened = when {
                 Vault.open(appContext, secret) -> true
                 on && secret != null && !Vault.exists(appContext) -> {
@@ -588,7 +594,8 @@ internal fun MainState.hiddenActions(
         if (CollectionKeys.isHidden(openCollection) && !hiddenUnlocked) openCollection = null
     }
     // Index hidden photos strictly on Dispatchers.IO inside HiddenFaceStore, isolated from FaceStore.
-    LaunchedEffect(hiddenUnlocked, hidden, hiddenTab, openCollection) {
+    val generation by HiddenFaceStore.of(appContext).generation.collectAsState()
+    LaunchedEffect(hiddenUnlocked, hidden, hiddenTab, openCollection, generation) {
         if (hiddenUnlocked && openCollection == CollectionKeys.Hidden &&
             hiddenTab == com.subhashh.lumen.ui.hidden.HiddenTab.People && !hidden.isNullOrEmpty()
         ) {

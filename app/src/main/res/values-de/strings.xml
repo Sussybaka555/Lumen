@@ -243,4 +243,16 @@
     <string name="hidden_organize">Nach Ursprungsordner sortieren…</string>
     <string name="hidden_organize_preview">%1$d Dateien werden in %2$d Ordner verschoben. %3$d Dateien ohne Herkunftsangabe bleiben in „Ausgeblendet“.</string>
     <string name="hidden_organize_failed">Sortieren fehlgeschlagen. Prüfe den Speicherzugriff und versuche es erneut.</string>
+    <string name="quick_hide">Schnell ausblenden</string>
+    <string name="quick_guard">Für sofortiges Umschalten die Verschlüsselung verborgener Medien deaktivieren.</string>
+    <string name="quick_active">Zuerst Schnell ausblenden deaktivieren.</string>
+    <string name="quick_summary">%1$d Elemente verarbeitet · übersprungene Ordner: %2$d</string>
+    <string name="quick_failed">Unterbrochen. Ordner prüfen und erneut versuchen.</string>
+    <string name="quick_restore">Wiederherstellung %1$d / %2$d</string>
+    <string name="hidden_origin">Ursprünglich in %1$s</string>
+    <string name="hidden_health">Tresorspeicher und Zustand</string>
+    <string name="hidden_reset_faces">Gesichter zurücksetzen und neu suchen</string>
+    <string name="hidden_reset_warning">Alle verborgenen Gesichtsgruppen und Namen entfernen? Die Suche startet unter Personen.</string>
+    <string name="hidden_other">Andere (%1$d)</string>
+    <string name="hidden_scan_faces">Gesichtssuche… %1$d / %2$d</string>
 </resources>

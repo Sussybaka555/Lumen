@@ -15,7 +15,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
-import java.io.File
+import java.io.InputStream
+import com.subhashh.lumen.data.vault.VaultPlain
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
@@ -26,6 +27,7 @@ data class HiddenPerson(
     val name: String?,
     val mediaIds: Set<Long>,
     val coverMediaId: Long,
+    val box: List<Float> = emptyList(),
 )
 
 /**
@@ -33,7 +35,7 @@ data class HiddenPerson(
  * Never shares rows, IDs, or cover thumbnails with [com.subhashh.lumen.ai.FaceStore].
  */
 class HiddenFaceStore private constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "hidden_faces.db", null, 1) {
+    SQLiteOpenHelper(context.applicationContext, "hidden_faces.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -41,6 +43,8 @@ class HiddenFaceStore private constructor(context: Context) :
             CREATE TABLE hidden_people(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT,
+                hidden INTEGER NOT NULL DEFAULT 0,
+                cover_box TEXT,
                 cover_media_id INTEGER NOT NULL
             )
             """.trimIndent(),
@@ -72,7 +76,53 @@ class HiddenFaceStore private constructor(context: Context) :
         )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE hidden_people ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE hidden_people ADD COLUMN cover_box TEXT")
+            clearIndex(db)
+        }
+    }
+
+    private fun clearIndex(db: SQLiteDatabase) {
+        for (table in listOf("hidden_person_media", "hidden_face_signatures", "hidden_indexed", "hidden_people"))
+            db.delete(table, null, null)
+    }
+
+    val progress = MutableStateFlow<Pair<Int, Int>?>(null)
+    val generation = MutableStateFlow(0)
+
+    suspend fun reset() = withContext(indexing) {
+        transaction { clearIndex(it) }
+        generation.value++
+    }
+
+    fun hide(id: Long) = transaction {
+        it.execSQL("UPDATE hidden_people SET hidden=1 WHERE id=?", arrayOf(id))
+    }
+
+    fun merge(from: Long, into: Long) = transaction { db ->
+        if (from == into) return@transaction
+        db.rawQuery("SELECT id FROM hidden_people WHERE id=?", arrayOf(into.toString())).use {
+            if (!it.moveToFirst()) return@transaction
+        }
+        db.execSQL("INSERT OR IGNORE INTO hidden_person_media SELECT ?,media_id FROM hidden_person_media WHERE person_id=?", arrayOf(into, from))
+        db.execSQL("UPDATE OR IGNORE hidden_face_signatures SET person_id=? WHERE person_id=?", arrayOf(into, from))
+        db.execSQL("DELETE FROM hidden_person_media WHERE person_id=?", arrayOf(from))
+        cleanupPerson(db, from)
+    }
+
+    private fun transaction(action: (SQLiteDatabase) -> Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            action(db)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        bump()
+    }
 
     fun people(validIds: Set<Long>? = null): List<HiddenPerson> {
         val db = readableDatabase
@@ -86,7 +136,7 @@ class HiddenFaceStore private constructor(context: Context) :
             }
         }
         val out = ArrayList<HiddenPerson>()
-        db.rawQuery("SELECT id, name, cover_media_id FROM hidden_people", null).use { c ->
+        db.rawQuery("SELECT id, name, cover_media_id, cover_box FROM hidden_people WHERE hidden=0", null).use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val name = c.getString(1)
@@ -94,7 +144,8 @@ class HiddenFaceStore private constructor(context: Context) :
                 val members = membersByPerson[id].orEmpty()
                 if (members.isEmpty()) continue
                 val cover = if (rawCover in members) rawCover else members.first()
-                out.add(HiddenPerson(id = id, name = name, mediaIds = members, coverMediaId = cover))
+                out.add(HiddenPerson(id = id, name = name, mediaIds = members, coverMediaId = cover,
+                    box = if (cover == rawCover) c.getString(3)?.split(",")?.map { it.toFloat() }.orEmpty() else emptyList()))
             }
         }
         return out.sortedWith(compareBy<HiddenPerson> { it.name == null }.thenByDescending { it.mediaIds.size })
@@ -245,7 +296,8 @@ class HiddenFaceStore private constructor(context: Context) :
             if (todo.isEmpty()) return@withContext
 
             var changed = false
-            for (item in todo) {
+            for ((index, item) in todo.withIndex()) {
+                progress.value = index to todo.size
                 ensureActive()
                 try {
                     val bmp = decodeForDetection(item)
@@ -254,11 +306,17 @@ class HiddenFaceStore private constructor(context: Context) :
                             if (!bmp.isRecycled && bmp.config == Bitmap.Config.RGB_565 && bmp.width >= 2 && bmp.height >= 2 && bmp.width % 2 == 0) {
                                 val faces = Array<FaceDetector.Face?>(4) { null }
                                 val count = FaceDetector(bmp.width, bmp.height, faces.size).findFaces(bmp, faces)
+                                val seen = mutableListOf<Pair<Float, Float>>()
                                 for (i in 0 until count) {
                                     val face = faces[i] ?: continue
-                                    if (face.confidence() < 0.45f) continue
-                                    val sig = extractSignature(bmp, face) ?: continue
-                                    matchOrCreateCluster(item.id, sig)
+                                    if (face.confidence() < 0.55f) continue
+                                    val mid = PointF().also { face.getMidPoint(it) }
+                                    val d = face.eyesDistance()
+                                    if (d < maxOf(18f, minOf(bmp.width, bmp.height) * .08f) ||
+                                        duplicate(seen, mid.x, mid.y, d)) continue
+                                    val (sig, box) = extractSignature(bmp, mid, d) ?: continue
+                                    seen.add(mid.x to mid.y)
+                                    matchOrCreateCluster(item.id, sig, box)
                                     changed = true
                                 }
                             }
@@ -275,7 +333,10 @@ class HiddenFaceStore private constructor(context: Context) :
             if (changed) bump()
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
+        } finally {
+            progress.value = null
+            bump()
         }
     }
 
@@ -290,8 +351,8 @@ class HiddenFaceStore private constructor(context: Context) :
         } else {
             db.update(
                 "hidden_people",
-                ContentValues().apply { put("cover_media_id", remaining.first()) },
-                "id = ?",
+                ContentValues().apply { put("cover_media_id", remaining.first()); putNull("cover_box") },
+                "id = ? AND cover_media_id NOT IN (SELECT media_id FROM hidden_person_media WHERE person_id=hidden_people.id)",
                 arrayOf(personId.toString()),
             )
         }
@@ -317,10 +378,11 @@ class HiddenFaceStore private constructor(context: Context) :
         )
     }
 
-    private fun matchOrCreateCluster(mediaId: Long, sig: FloatArray) {
+    private fun matchOrCreateCluster(mediaId: Long, sig: FloatArray, box: String) {
         val db = writableDatabase
         var bestId = -1L
         var bestSim = -1f
+        var centroid = sig
         db.rawQuery("SELECT person_id, sig FROM hidden_face_signatures", null).use { c ->
             while (c.moveToNext()) {
                 val pid = c.getLong(0)
@@ -329,12 +391,17 @@ class HiddenFaceStore private constructor(context: Context) :
                 if (sim > bestSim) {
                     bestSim = sim
                     bestId = pid
+                    centroid = other
                 }
             }
         }
         db.beginTransaction()
         try {
-            val targetId = if (bestId > 0L && bestSim >= 0.92f) {
+            val targetId = if (bestId > 0L && bestSim >= 0.82f) {
+                val n = android.database.DatabaseUtils.longForQuery(db,
+                    "SELECT COUNT(*) FROM hidden_person_media WHERE person_id=?", arrayOf(bestId.toString()))
+                val avg = normalized(FloatArray(sig.size) { centroid[it] * n.toFloat() + sig[it] })
+                db.execSQL("UPDATE hidden_face_signatures SET sig=? WHERE person_id=?", arrayOf(floatsToBytes(avg), bestId))
                 bestId
             } else {
                 val pid = db.insertOrThrow(
@@ -342,6 +409,7 @@ class HiddenFaceStore private constructor(context: Context) :
                     null,
                     ContentValues().apply {
                         putNull("name")
+                        put("cover_box", box)
                         put("cover_media_id", mediaId)
                     },
                 )
@@ -372,34 +440,46 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     private fun decodeForDetection(item: MediaItem): Bitmap? {
-        if (item.size <= 0L || item.size > 32L * 1024 * 1024) return null
-        val optsBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        val bytes = if (Vault.isVault(item)) {
-            Vault.reader(item)?.use { reader ->
-                val len = item.size.toInt()
-                val buf = ByteArray(len)
-                var pos = 0
-                while (pos < len) {
-                    val n = reader.read(pos.toLong(), buf, pos, len - pos)
-                    if (n <= 0) break
-                    pos += n
+        if (item.name.contains("screenshot", true) ||
+            VaultPlain.originOf(item)?.contains("screenshot", true) == true) return null
+        fun decode(options: BitmapFactory.Options): Bitmap? {
+            if (!Vault.isVault(item)) return BitmapFactory.decodeFile(item.uri.path ?: return null, options)
+            return Vault.reader(item)?.use { reader ->
+                val stream = object : InputStream() {
+                    var pos = 0L
+                    override fun read(): Int {
+                        val byte = ByteArray(1)
+                        return if (read(byte, 0, 1) == 1) byte[0].toInt() and 255 else -1
+                    }
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        if (len == 0) return 0
+                        val n = reader.read(pos, b, off, len)
+                        if (n <= 0) return -1
+                        pos += n
+                        return n
+                    }
                 }
-                if (pos == 0) null else if (pos == len) buf else buf.copyOf(pos)
+                BitmapFactory.decodeStream(stream.buffered(), null, options)
             }
-        } else {
-            item.uri.path?.let { File(it).takeIf { f -> f.exists() && f.length() in 1L..(32L * 1024 * 1024) }?.readBytes() }
-        } ?: return null
-
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, optsBounds)
+        }
+        val optsBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        decode(optsBounds)
+        if (minOf(optsBounds.outWidth, optsBounds.outHeight) < 200) return null
         val longSide = maxOf(optsBounds.outWidth, optsBounds.outHeight)
         if (longSide <= 0) return null
         var sample = 1
         while (longSide / sample > 512) sample *= 2
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.RGB_565
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        val decoded = decode(opts) ?: return null
+        if (decoded.hasAlpha() && listOf(0, decoded.width - 1).any { x ->
+                listOf(0, decoded.height - 1).any { y -> decoded.getPixel(x, y) ushr 24 < 128 }
+            }) {
+            decoded.recycle()
+            return null
+        }
         val rgb = if (decoded.config == Bitmap.Config.RGB_565) {
             decoded
         } else {
@@ -426,40 +506,27 @@ class HiddenFaceStore private constructor(context: Context) :
         }
     }
 
-    private fun extractSignature(bmp: Bitmap, face: FaceDetector.Face): FloatArray? {
-        val mid = PointF()
-        face.getMidPoint(mid)
-        val half = (face.eyesDistance() * 1.4f).coerceAtLeast(8f)
+    private fun extractSignature(bmp: Bitmap, mid: PointF, eyes: Float): Pair<FloatArray, String>? {
+        val half = eyes * 1.4f
         val left = (mid.x - half).toInt().coerceIn(0, bmp.width - 1)
         val top = (mid.y - half).toInt().coerceIn(0, bmp.height - 1)
         val right = (mid.x + half).toInt().coerceIn(left + 1, bmp.width)
         val bottom = (mid.y + half).toInt().coerceIn(top + 1, bmp.height)
         val w = right - left
         val h = bottom - top
-        if (w < 4 || h < 4) return null
-
-        val grid = 4
-        val vec = FloatArray(grid * grid * 3)
-        var normSq = 0f
-        for (gy in 0 until grid) {
-            for (gx in 0 until grid) {
-                val sx = (left + ((gx + 0.5f) / grid) * w).toInt().coerceIn(0, bmp.width - 1)
-                val sy = (top + ((gy + 0.5f) / grid) * h).toInt().coerceIn(0, bmp.height - 1)
-                val px = bmp.getPixel(sx, sy)
-                val idx = (gy * grid + gx) * 3
-                val r = ((px shr 16) and 0xFF) / 255f
-                val g = ((px shr 8) and 0xFF) / 255f
-                val b = (px and 0xFF) / 255f
-                vec[idx] = r
-                vec[idx + 1] = g
-                vec[idx + 2] = b
-                normSq += r * r + g * g + b * b
-            }
+        if (w * h < 3.2f * half * half) return null
+        val gray = FloatArray(64)
+        val counts = IntArray(64)
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = (y * 8 / h) * 8 + x * 8 / w
+            val c = bmp.getPixel(left + x, top + y)
+            gray[i] += .299f * (c shr 16 and 255) + .587f * (c shr 8 and 255) + .114f * (c and 255)
+            counts[i]++
         }
-        val norm = sqrt(normSq)
-        if (norm < 1e-4f) return null
-        for (i in vec.indices) vec[i] /= norm
-        return vec
+        for (i in gray.indices) gray[i] = gray[i] / counts[i]
+        val box = listOf(left.toFloat()/bmp.width, top.toFloat()/bmp.height,
+            right.toFloat()/bmp.width, bottom.toFloat()/bmp.height)
+        return (descriptor(gray) ?: return null) to box.joinToString(",")
     }
 
     private fun cosine(a: FloatArray, b: FloatArray): Float {
@@ -485,6 +552,24 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     companion object {
+        internal fun duplicate(seen: List<Pair<Float, Float>>, x: Float, y: Float, d: Float) =
+            seen.any { (a, b) -> (a-x)*(a-x) + (b-y)*(b-y) < .36f*d*d }
+
+        private fun normalized(v: FloatArray): FloatArray {
+            val norm = sqrt(v.fold(0f) { sum, f -> sum + f*f }).coerceAtLeast(.0001f)
+            return FloatArray(v.size) { v[it] / norm }
+        }
+
+        internal fun descriptor(gray: FloatArray): FloatArray? {
+            val mean = gray.average().toFloat()
+            val sigma = sqrt(gray.map { (it-mean)*(it-mean) }.average()).toFloat()
+            if (sigma < 2f) return null
+            val z = FloatArray(64) { (gray[it] - mean) / sigma }
+            val dx = FloatArray(64) { if (it % 8 == 7) 0f else z[it+1] - z[it] }
+            val dy = FloatArray(64) { if (it >= 56) 0f else z[it+8] - z[it] }
+            return normalized(z + dx + dy)
+        }
+
         @Volatile
         private var instance: HiddenFaceStore? = null
         private val _changes = MutableStateFlow(0)

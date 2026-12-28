@@ -91,7 +91,7 @@
     <string name="main_zoom_months">月</string>
     <string name="main_zoom_all">すべて</string>
     <plurals name="main_item_count">
-        <item quantity="other">%1$d アイテム</item>
+        <item quantity="other">%1$,d アイテム</item>
     </plurals>
     <string name="main_section_none">なし</string>
     <string name="main_section_months">月ごと</string>
@@ -273,4 +273,16 @@
     <string name="hidden_organize">元のフォルダ別に整理…</string>
     <string name="hidden_organize_preview">%1$d 件のファイルを %2$d 個のフォルダに移動します。元の場所が不明な %3$d 件は「非表示」に残ります。</string>
     <string name="hidden_organize_failed">整理できませんでした。ストレージへのアクセス権を確認して再試行してください。</string>
+    <string name="quick_hide">クイック非表示</string>
+    <string name="quick_guard">すぐに切り替えるには非表示項目の暗号化をオフにしてください。</string>
+    <string name="quick_active">先にクイック非表示をオフにしてください。</string>
+    <string name="quick_summary">%1$d 件処理 · スキップしたフォルダ %2$d 件</string>
+    <string name="quick_failed">中断しました。フォルダを確認して再試行してください。</string>
+    <string name="quick_restore">復元中 %1$d / %2$d</string>
+    <string name="hidden_origin">元の場所：%1$s</string>
+    <string name="hidden_health">保管庫の容量と状態</string>
+    <string name="hidden_reset_faces">顔をリセットして再スキャン</string>
+    <string name="hidden_reset_warning">非表示の顔グループと名前を削除しますか？人物画面で再スキャンします。</string>
+    <string name="hidden_other">その他 (%1$d)</string>
+    <string name="hidden_scan_faces">顔をスキャン中… %1$d / %2$d</string>
 </resources>

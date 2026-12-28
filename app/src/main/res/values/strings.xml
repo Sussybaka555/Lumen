@@ -110,8 +110,8 @@
     <string name="main_zoom_months">Months</string>
     <string name="main_zoom_all">All</string>
     <plurals name="main_item_count">
-        <item quantity="one">%1$d item</item>
-        <item quantity="other">%1$d items</item>
+        <item quantity="one">%1$,d item</item>
+        <item quantity="other">%1$,d items</item>
     </plurals>
     <string name="main_section_none">None</string>
     <string name="main_section_months">Months</string>
@@ -1624,11 +1624,6 @@
     <string name="hidden_unlocking_vault_detail">Your files are safe; they\'re just encrypted.</string>
     <string name="hidden_scanning">Looking for hidden photos…</string>
     <string name="hidden_empty">Nothing hidden yet.\nUse ⋯ → Hide or Hide Folder on any photo.</string>
-    <string name="hidden_folder_count">Hidden folder · %1$d</string>
-    <plurals name="hidden_file_count">
-        <item quantity="one">%1$d hidden file</item>
-        <item quantity="other">%1$d hidden files</item>
-    </plurals>
 
     <!-- Hidden: lock types and their stand-ins -->
     <string name="hidden_lock_pin">PIN</string>
@@ -1922,4 +1917,16 @@
     <string name="hidden_organize">Organize by Original Folder…</string>
     <string name="hidden_organize_preview">%1$d files will move into %2$d folders. %3$d files without origin records will stay in Hidden.</string>
     <string name="hidden_organize_failed">Could not organize Hidden. Check storage access and try again.</string>
+    <string name="quick_hide">Quick Hide</string>
+    <string name="quick_guard">Turn off Encrypt Hidden for instant folder switching.</string>
+    <string name="quick_active">Turn off Quick Hide first.</string>
+    <string name="quick_summary">Processed %1$d items · skipped folders: %2$d</string>
+    <string name="quick_failed">Quick Hide interrupted. Check the folders and try again.</string>
+    <string name="quick_restore">Restoring %1$d / %2$d</string>
+    <string name="hidden_origin">Originally in %1$s</string>
+    <string name="hidden_health">Vault storage &amp; health</string>
+    <string name="hidden_reset_faces">Reset &amp; Re-scan Faces</string>
+    <string name="hidden_reset_warning">Remove all Hidden face groups and names? Scanning resumes in People.</string>
+    <string name="hidden_other">Other (%1$d)</string>
+    <string name="hidden_scan_faces">Scanning faces… %1$d / %2$d</string>
 </resources>

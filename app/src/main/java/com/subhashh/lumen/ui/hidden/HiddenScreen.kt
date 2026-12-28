@@ -10,7 +10,12 @@ import com.subhashh.lumen.ui.library.ColumnSteps
 import com.subhashh.lumen.ui.components.pinchColumns
 import com.subhashh.lumen.ui.selection.dragToSelect
 import com.kyant.backdrop.Backdrop
-import com.subhashh.lumen.ui.components.Spinner
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.graphics.Color
+import com.subhashh.lumen.data.HiddenFaceStore
+import com.subhashh.lumen.ui.people.FaceAvatar
 import com.subhashh.lumen.ui.components.glass
 import com.subhashh.lumen.ui.components.isWideWindow
 import com.subhashh.lumen.ui.components.materialSurface
@@ -138,6 +143,10 @@ enum class HiddenTab { Media, Folders, People }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HiddenScreen(
+    library: List<MediaItem>,
+    visible: List<MediaItem>,
+    filter: Int,
+    onFilter: (Int) -> Unit,
     folders: List<HiddenFolder>?,
     gridState: LazyGridState,
     mediaGrid: LazyGridState,
@@ -182,45 +191,54 @@ fun HiddenScreen(
     val favCount = remember(items, hiddenFavoriteIds) { items.count { it.id in hiddenFavoriteIds } }
     val shotCount = remember(items) { items.count { it.relativePath.contains("screenshot", ignoreCase = true) || it.name.contains("screenshot", ignoreCase = true) } }
     val videoCount = remember(items) { items.count { it.isVideo } }
-    // Grid order: title, switcher spacer, utilities, then the folders.
+    val selecting = selection != null || mediaSelection != null
+    val store = remember { HiddenFaceStore.of(context) }
+    val progress by store.progress.collectAsState()
+    var expanded by remember { mutableStateOf(false) }
+    var manage by remember { mutableStateOf<HiddenPerson?>(null) }
+    val (primary, other) = remember(hiddenPeople) {
+        hiddenPeople.partition { it.first.name != null || it.first.mediaIds.size >= 2 }
+    }
+    manage?.let { PersonMenu(it, hiddenPeople, store) { manage = null } }
+    val top = contentPadding.calculateTopPadding()
+    val gridPadding = PaddingValues(top = top + if (selecting) 52.dp else
+        if (activeTab == HiddenTab.Media || (activeTab == HiddenTab.People && progress != null)) 156.dp else 108.dp,
+        bottom = contentPadding.calculateBottomPadding())
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
-        keys = { listOf<String?>(null, null, null) + folders.orEmpty().map { it.collection.key } },
+        keys = { listOf<String?>(null) + folders.orEmpty().map { it.collection.key } },
         columns = columns,
         onColumnsChange = onColumnsChange,
         selection = selection,
         onSelectionChange = onSelectionChange,
-        contentPadding = contentPadding,
+        contentPadding = gridPadding,
     )
     Box(modifier.fillMaxSize()) {
         when {
-            folders == null -> Column(
-                Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (encrypted) {
-                    UnlockingVault()
-                    Spacer(Modifier.height(18.dp))
-                    Text(stringResource(R.string.hidden_unlocking_vault), color = colors.onBackground, fontSize = 16.sp, fontWeight = Lumen.type.emphasis)
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.hidden_unlocking_vault_detail), color = colors.onBackground.copy(alpha = 0.55f), fontSize = 13.sp)
-                } else {
-                    Spinner(Modifier.size(if (Lumen.material) 40.dp else 28.dp), strokeWidth = 2.5.dp)
-                    Spacer(Modifier.height(14.dp))
-                    Text(stringResource(R.string.hidden_scanning), color = colors.onBackground.copy(alpha = 0.6f), fontSize = 15.sp)
+            folders == null -> Column(Modifier.padding(gridPadding).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (n in listOf(3, 2, 2)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        repeat(n) {
+                            Spacer(Modifier.weight(1f).height(if (n == 3) 44.dp else 140.dp)
+                                .background(lumenColors.field, RoundedCornerShape(16.dp)))
+                        }
+                    }
                 }
+                if (encrypted) {
+                    Text(stringResource(R.string.hidden_unlocking_vault))
+                    Text(stringResource(R.string.hidden_unlocking_vault_detail))
+                } else Text(stringResource(R.string.hidden_scanning))
             }
             activeTab == HiddenTab.Folders -> {
                 if (folders.isEmpty()) {
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .padding(contentPadding)
+                            .padding(gridPadding)
                             .padding(horizontal = 16.dp),
                     ) {
-                        ScreenTitle(title)
-                        Spacer(Modifier.height(52.dp))
+                        if (!selecting) QuickHide(library, items, encrypted, onOrganized)
                         HiddenUtilitiesRow(
                             favorites = favCount,
                             screenshots = shotCount,
@@ -250,7 +268,7 @@ fun HiddenScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(com.subhashh.lumen.ui.components.scaledColumns(columns)),
                         state = gridState,
-                        contentPadding = contentPadding,
+                        contentPadding = gridPadding,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
@@ -258,15 +276,16 @@ fun HiddenScreen(
                             .padding(horizontal = 16.dp)
                             .then(gestures.modifier),
                     ) {
-                        item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
-                        item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(48.dp)) }
                         item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) {
-                            HiddenUtilitiesRow(
+                            Column {
+                                if (!selecting) QuickHide(library, items, encrypted, onOrganized)
+                                HiddenUtilitiesRow(
                                 favorites = favCount,
                                 screenshots = shotCount,
                                 videos = videoCount,
                                 onOpen = onOpen,
-                            )
+                                )
+                            }
                         }
                         items(folders, contentType = { 1 }, key = { it.collection.key }) { folder ->
                             val n = folder.collection.count
@@ -274,7 +293,7 @@ fun HiddenScreen(
                                 collection = folder.collection,
                                 selected = selection?.let { folder.collection.key in it },
                                 onClick = { gestures.click(folder.collection.key) { onOpen(folder.collection.key) } },
-                                subtitle = if (folder.wholeFolder) stringResource(R.string.hidden_folder_count, n) else pluralStringResource(R.plurals.hidden_file_count, n, n),
+                                subtitle = pluralStringResource(R.plurals.main_item_count, n, n),
                             )
                         }
                         // A folder of one's own, to put photos in.
@@ -285,15 +304,13 @@ fun HiddenScreen(
                 }
             }
             activeTab == HiddenTab.Media -> {
-                if (items.isEmpty()) {
+                if (visible.isEmpty()) {
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .padding(contentPadding)
+                            .padding(gridPadding)
                             .padding(horizontal = 16.dp),
                     ) {
-                        ScreenTitle(title)
-                        Spacer(Modifier.height(52.dp))
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 stringResource(R.string.hidden_empty),
@@ -307,7 +324,7 @@ fun HiddenScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(shown),
                         state = mediaGrid,
-                        contentPadding = contentPadding,
+                        contentPadding = gridPadding,
                         horizontalArrangement = Arrangement.spacedBy(3.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier
@@ -315,19 +332,17 @@ fun HiddenScreen(
                             .pinchColumns(ColumnSteps, mediaColumns, onMediaColumnsChange)
                             .dragToSelect(
                                 gridState = mediaGrid,
-                                ids = { listOf<Long?>(null, null) + items.map { it.id } },
+                                ids = { visible.map { it.id } },
                                 selection = { mediaSelection.orEmpty() },
                                 onSelectionChange = { onMediaSelectionChange(it.ifEmpty { null }) },
                                 onStart = { dragging[0] = true },
                                 onEnd = { dragging[0] = false },
-                                edgeTop = with(density) { contentPadding.calculateTopPadding().toPx() },
+                                edgeTop = with(density) { gridPadding.calculateTopPadding().toPx() },
                                 edgeBottom = with(density) { contentPadding.calculateBottomPadding().toPx() },
                             )
                             .padding(horizontal = 16.dp),
                     ) {
-                        item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
-                        item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(54.dp)) }
-                        itemsIndexed(items, contentType = { _, _ -> 1 }, key = { _, item -> item.uri.toString() }) { index, item ->
+                        itemsIndexed(visible, contentType = { _, _ -> 1 }, key = { _, item -> item.uri.toString() }) { index, item ->
                             val selected = mediaSelection?.let { item.id in it } == true
                             Box(
                                 Modifier
@@ -388,11 +403,9 @@ fun HiddenScreen(
                     Column(
                         Modifier
                             .fillMaxSize()
-                            .padding(contentPadding)
+                            .padding(gridPadding)
                             .padding(horizontal = 16.dp),
                     ) {
-                        ScreenTitle(title)
-                        Spacer(Modifier.height(52.dp))
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 stringResource(R.string.hidden_people_empty),
@@ -406,7 +419,7 @@ fun HiddenScreen(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(shown),
                         state = peopleGrid,
-                        contentPadding = contentPadding,
+                        contentPadding = gridPadding,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier
@@ -414,64 +427,75 @@ fun HiddenScreen(
                             .pinchColumns(ColumnSteps, mediaColumns, onMediaColumnsChange)
                             .padding(horizontal = 16.dp),
                     ) {
-                        item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) { ScreenTitle(title) }
-                        item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(48.dp)) }
-                        items(hiddenPeople, contentType = { 1 }, key = { it.first.id }) { (person, cover) ->
-                            Column(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .pressable({ onOpenPerson(person.id) }, pressedScale = 0.96f, shape = RoundedCornerShape(16.dp))
-                                    .padding(4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                AsyncImage(
-                                    model = remember(cover.uri, cover.version, bucket) {
-                                        ImageRequest.Builder(context)
-                                            .data(GridThumbnail(cover, bucket))
-                                            .size(bucket, bucket)
-                                            .memoryCacheKey(ImageKeys.thumb(cover, bucket))
-                                            .build()
-                                    },
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
+                        fun cards(group: List<Pair<HiddenPerson, MediaItem>>) {
+                            items(group, contentType = { 1 }, key = { it.first.id }) { (person, cover) ->
+                                Column(
+                                    Modifier
                                         .fillMaxWidth()
-                                        .aspectRatio(1f)
-                                        .clip(CircleShape)
-                                        .background(lumenColors.field),
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    person.name ?: stringResource(R.string.main_unnamed_person),
-                                    color = lumenColors.text,
-                                    fontSize = 13.sp,
-                                    fontWeight = Lumen.type.emphasis,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    pluralStringResource(R.plurals.main_person_photo_count, person.mediaIds.size, person.mediaIds.size),
-                                    color = lumenColors.secondary,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                        .pressable({ onOpenPerson(person.id) }, onLongClick = { manage = person }, pressedScale = 0.96f, shape = RoundedCornerShape(16.dp))
+                                        .padding(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    FaceAvatar(cover, person.box.ifEmpty { listOf(0f, 0f, 1f, 1f) }, Modifier.fillMaxWidth())
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        person.name ?: stringResource(R.string.main_unnamed_person),
+                                        color = lumenColors.text,
+                                        fontSize = 13.sp,
+                                        fontWeight = Lumen.type.emphasis,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        pluralStringResource(R.plurals.main_person_photo_count, person.mediaIds.size, person.mediaIds.size),
+                                        color = lumenColors.secondary,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
+                        cards(primary)
+                        if (other.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                TextButton(onClick = { expanded = !expanded }) {
+                                    Text(stringResource(R.string.hidden_other, other.size) + if (expanded) " ▴" else " ▾")
+                                }
+                            }
+                        }
+                        if (expanded) cards(other)
                     }
                 }
             }
         }
         // These controls are inside the scaffold recording and must never sample it.
-        if (folders != null) {
-            HiddenTabSwitcher(
-                active = activeTab,
-                onSelect = onTabChange,
-                onOrganized = if (selection == null && mediaSelection == null) onOrganized else null,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = contentPadding.calculateTopPadding() + 52.dp, start = 16.dp, end = 16.dp),
-            )
+        Column(Modifier.fillMaxWidth().background(colors.background.copy(alpha = .94f))
+            .clickable(enabled = false) {}.padding(top = top)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                ScreenTitle(title)
+                if (folders != null && !selecting) {
+                    HiddenTabSwitcher(activeTab, onTabChange, onOrganized, items)
+                    if (activeTab == HiddenTab.Media) {
+                        Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(R.string.main_zoom_all, R.string.data_filter_photos, R.string.data_filter_videos,
+                                R.string.data_filter_favorites).forEachIndexed { i, label ->
+                                Text(stringResource(label), Modifier.background(
+                                    if (filter == i) lumenColors.accent else lumenColors.field, CircleShape)
+                                    .clickable { onFilter(i) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    color = if (filter == i) lumenColors.onAccent else lumenColors.text, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    if (activeTab == HiddenTab.People) progress?.let { (done, total) ->
+                        Text(stringResource(R.string.hidden_scan_faces, done, total),
+                            Modifier.padding(top = 4.dp).background(lumenColors.field, CircleShape).padding(8.dp), fontSize = 13.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.onBackground.copy(alpha = .09f)))
         }
         if (folders != null && selection == null && mediaSelection == null) {
             HiddenAddFab(
@@ -514,6 +538,7 @@ private fun HiddenUtilitiesRow(
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
                     .background(colors.card)
+                    .border(1.dp, Color.White.copy(alpha = .06f), RoundedCornerShape(14.dp))
                     .pressable({ onOpen(key) }, pressedScale = 0.97f, shape = RoundedCornerShape(14.dp))
                     .padding(horizontal = 10.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -546,7 +571,8 @@ private fun HiddenUtilitiesRow(
 private fun HiddenTabSwitcher(
     active: HiddenTab,
     onSelect: (HiddenTab) -> Unit,
-    onOrganized: ((List<String>) -> Unit)?,
+    onOrganized: (List<String>) -> Unit,
+    items: List<MediaItem>,
     modifier: Modifier = Modifier,
 ) {
     val lumenColors = Lumen.colors
@@ -582,7 +608,7 @@ private fun HiddenTabSwitcher(
                         },
                     )
                     .clickable { onSelect(tab) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 8.dp, vertical = 7.dp),
             ) {
                 Text(
                     stringResource(label),
@@ -598,18 +624,58 @@ private fun HiddenTabSwitcher(
                 )
             }
         }
-        if (active == HiddenTab.Folders && onOrganized != null) OrganizeMenu(onOrganized)
+        OrganizeMenu(onOrganized, items)
     }
 }
 
 @Composable
-private fun OrganizeMenu(onOrganized: (List<String>) -> Unit) {
+private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaItem>) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<VaultPlain.OrganizePlan?>(null) }
     val title = stringResource(R.string.hidden_organize)
+    var health by remember { mutableStateOf(false) }
+    var reset by remember { mutableStateOf(false) }
+    fun organize() {
+        health = false
+        menu = false
+        busy = true
+        scope.launch {
+            preview = withContext(Dispatchers.IO) {
+                runCatching { VaultPlain.planOrganizeRootByOrigin() }.getOrNull()
+            }
+            busy = false
+            if (preview == null) {
+                android.widget.Toast.makeText(context, R.string.hidden_organize_failed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    if (health) {
+        val videos = items.count { it.isVideo }
+        val plain = items.count { VaultPlain.isPlain(it) }
+        AlertDialog(onDismissRequest = { health = false }, title = { Text(stringResource(R.string.hidden_health)) },
+            text = {
+                Column {
+                    Text(android.text.format.Formatter.formatFileSize(context, items.sumOf { it.size }))
+                    Text(stringResource(R.string.data_filter_photos) + " · " + (items.size - videos))
+                    Text(stringResource(R.string.data_filter_videos) + " · " + videos)
+                    Text(stringResource(R.string.backup_not_encrypted) + " · " + plain)
+                    Text(stringResource(R.string.backup_encrypted) + " · " + (items.size - plain))
+                    TextButton(onClick = { organize() }) { Text(title) }
+                    TextButton(onClick = { health = false; reset = true }) { Text(stringResource(R.string.hidden_reset_faces)) }
+                }
+            }, confirmButton = { TextButton(onClick = { health = false }) { Text(stringResource(android.R.string.ok)) } })
+    }
+    if (reset) AlertDialog(onDismissRequest = { reset = false },
+        title = { Text(stringResource(R.string.hidden_reset_faces)) },
+        text = { Text(stringResource(R.string.hidden_reset_warning)) },
+        confirmButton = { TextButton(onClick = {
+            reset = false
+            scope.launch { HiddenFaceStore.of(context).reset() }
+        }) { Text(stringResource(R.string.main_reset)) } },
+        dismissButton = { TextButton(onClick = { reset = false }) { Text(stringResource(R.string.common_cancel)) } })
     Box {
         Icon(
             LumenIcons.More,
@@ -619,18 +685,10 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit) {
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(title) }, onClick = {
-                menu = false
-                busy = true
-                scope.launch {
-                    preview = withContext(Dispatchers.IO) {
-                        runCatching { VaultPlain.planOrganizeRootByOrigin() }.getOrNull()
-                    }
-                    busy = false
-                    if (preview == null) {
-                        android.widget.Toast.makeText(context, R.string.hidden_organize_failed, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                }
+                organize()
             })
+            DropdownMenuItem(text = { Text(stringResource(R.string.hidden_health)) }, onClick = { menu = false; health = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.hidden_reset_faces)) }, onClick = { menu = false; reset = true })
         }
     }
     if (busy) {
@@ -791,4 +849,49 @@ private fun UnlockingVault() {
             modifier = Modifier.size(32.dp),
         )
     }
+}
+
+@Composable
+private fun PersonMenu(
+    person: HiddenPerson,
+    people: List<Pair<HiddenPerson, MediaItem>>,
+    store: HiddenFaceStore,
+    close: () -> Unit,
+) {
+    var name by remember { mutableStateOf(person.name.orEmpty()) }
+    var merge by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun applyChange(change: () -> Unit) {
+        scope.launch {
+            withContext(Dispatchers.IO) { change() }
+            close()
+        }
+    }
+    AlertDialog(onDismissRequest = close, title = {
+        Text(stringResource(if (merge) R.string.cover_side_merge else R.string.common_rename))
+    }, text = {
+        Column {
+            if (merge) {
+                androidx.compose.foundation.lazy.LazyColumn {
+                    items(people.size) { index ->
+                        val (other, cover) = people[index]
+                        if (other.id != person.id) Row(Modifier.fillMaxWidth().clickable {
+                            applyChange { store.merge(person.id, other.id) }
+                        }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FaceAvatar(cover, other.box.ifEmpty { listOf(0f, 0f, 1f, 1f) }, Modifier.size(48.dp))
+                            Text(other.name ?: stringResource(R.string.main_unnamed_person), Modifier.padding(8.dp))
+                        }
+                    }
+                }
+            } else {
+                OutlinedTextField(name, { name = it }, singleLine = true)
+                TextButton(enabled = people.size > 1, onClick = { merge = true }) { Text(stringResource(R.string.cover_side_merge)) }
+                TextButton(onClick = { applyChange { store.hide(person.id) } }) { Text(stringResource(R.string.main_hide_person)) }
+            }
+        }
+    }, confirmButton = {
+        if (!merge) TextButton(enabled = name.isNotBlank(), onClick = { applyChange { store.rename(person.id, name) } }) {
+            Text(stringResource(R.string.common_save))
+        }
+    }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_cancel)) } })
 }

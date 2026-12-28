@@ -102,10 +102,10 @@
     <string name="main_zoom_months">Месяцы</string>
     <string name="main_zoom_all">Все</string>
     <plurals name="main_item_count">
-        <item quantity="one">%1$d элемент</item>
-        <item quantity="few">%1$d элемента</item>
-        <item quantity="many">%1$d элементов</item>
-        <item quantity="other">%1$d элементов</item>
+        <item quantity="one">%1$,d элемент</item>
+        <item quantity="few">%1$,d элемента</item>
+        <item quantity="many">%1$,d элементов</item>
+        <item quantity="other">%1$,d элементов</item>
     </plurals>
     <string name="main_section_none">Нет</string>
     <string name="main_section_months">Месяцы</string>
@@ -1359,13 +1359,6 @@
     <string name="hidden_unlocking_vault_detail">Ваши файлы в безопасности — они просто зашифрованы.</string>
     <string name="hidden_scanning">Поиск скрытых фотографий…</string>
     <string name="hidden_empty">Пока ничего не скрыто.\nИспользуйте → Скрыть или Скрыть папку для любого фото.</string>
-    <string name="hidden_folder_count">Скрытая папка · %1$d</string>
-    <plurals name="hidden_file_count">
-        <item quantity="one">%1$d скрытый файл</item>
-        <item quantity="few">%1$d скрытых файла</item>
-        <item quantity="many">%1$d скрытых файлов</item>
-        <item quantity="other">%1$d скрытых файлов</item>
-    </plurals>
     <string name="hidden_lock_pin">PIN</string>
     <string name="hidden_lock_pattern">Шаблон</string>
     <string name="hidden_lock_password">Пароль</string>
@@ -1597,4 +1590,16 @@
     <string name="hidden_organize">Упорядочить по исходным папкам…</string>
     <string name="hidden_organize_preview">Файлов для перемещения — %1$d, папок — %2$d. В разделе «Скрытые» останутся файлы без сведений об источнике — %3$d.</string>
     <string name="hidden_organize_failed">Не удалось упорядочить файлы. Проверьте доступ к хранилищу и повторите попытку.</string>
+    <string name="quick_hide">Быстрое скрытие</string>
+    <string name="quick_guard">Для мгновенного переключения отключите шифрование скрытых файлов.</string>
+    <string name="quick_active">Сначала отключите быстрое скрытие.</string>
+    <string name="quick_summary">Обработано: %1$d · пропущено папок: %2$d</string>
+    <string name="quick_failed">Операция прервана. Проверьте папки и повторите попытку.</string>
+    <string name="quick_restore">Восстановление %1$d / %2$d</string>
+    <string name="hidden_origin">Исходное расположение: %1$s</string>
+    <string name="hidden_health">Память и состояние хранилища</string>
+    <string name="hidden_reset_faces">Сбросить и заново найти лица</string>
+    <string name="hidden_reset_warning">Удалить группы и имена скрытых лиц? Поиск возобновится в разделе «Люди».</string>
+    <string name="hidden_other">Другие (%1$d)</string>
+    <string name="hidden_scan_faces">Поиск лиц… %1$d / %2$d</string>
 </resources>

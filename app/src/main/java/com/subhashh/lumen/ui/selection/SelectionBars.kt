@@ -1,6 +1,7 @@
 package com.subhashh.lumen.ui.selection
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +84,7 @@ fun SelectionTopControls(
         return
     }
     Row(
-        modifier = modifier,
+        modifier = modifier.selectionCapsule(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -202,7 +203,7 @@ fun SelectionActionBar(
                     .materialSurface(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .padding(vertical = 8.dp)
-            } else modifier,
+            } else modifier.selectionCapsule(),
             verticalArrangement = Arrangement.spacedBy(if (material) 0.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { actions() }
@@ -221,10 +222,18 @@ fun SelectionActionBar(
         } else {
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 10.dp).selectionCapsule()
         },
         horizontalArrangement = if (material) Arrangement.SpaceEvenly else Arrangement.SpaceBetween,
     ) {
         actions()
     }
+}
+
+@Composable
+private fun Modifier.selectionCapsule(): Modifier {
+    val dark = com.subhashh.lumen.ui.theme.LocalDarkTheme.current
+    return background(if (dark) Color(0xED16161A) else Color(0xEDFFFFFF), CircleShape)
+        .border(1.dp, Color.White.copy(alpha = .12f), CircleShape)
+        .padding(5.dp)
 }

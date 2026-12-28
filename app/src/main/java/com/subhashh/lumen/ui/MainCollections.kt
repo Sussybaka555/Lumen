@@ -22,7 +22,6 @@ import com.subhashh.lumen.ui.transition.CoverTransition
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** What [MainState.collectionPages] hands back to [MainScaffold]. */
@@ -78,7 +77,7 @@ internal fun MainState.collectionPages(
                 onSelectionChange = { if (from == null && pick == null) peopleSelection = it },
                 square = peopleSquare,
                 gridState = peopleGrid,
-                contentPadding = PaddingValues(top = statusTop + 64.dp, bottom = navBottom + 96.dp),
+                contentPadding = PaddingValues(top = statusTop + 64.dp, bottom = navBottom + 116.dp),
                 coverTransition = coverTransition,
                 modifier = pageModifier,
                 onOpen = { key ->
@@ -172,7 +171,7 @@ internal fun MainState.collectionPages(
             people = people,
             documents = documents,
             gridState = collectionsGrid,
-            contentPadding = PaddingValues(top = statusTop + 64.dp, bottom = navBottom + 96.dp),
+            contentPadding = PaddingValues(top = statusTop + 64.dp, bottom = navBottom + 116.dp),
             coverTransition = coverTransition,
             modifier = pageModifier,
             onOpen = { key ->
@@ -190,7 +189,7 @@ internal fun MainState.collectionPages(
             folders = folders,
             people = people,
             gridState = collectionsGrid,
-            contentPadding = PaddingValues(top = statusTop + 16.dp, bottom = navBottom + 96.dp),
+            contentPadding = PaddingValues(top = statusTop + 16.dp, bottom = navBottom + 116.dp),
             coverTransition = coverTransition,
             modifier = pageModifier,
             onOpen = { key ->
@@ -204,7 +203,7 @@ internal fun MainState.collectionPages(
         com.subhashh.lumen.ui.collections.DocumentsScreen(
             documents = documents,
             counts = found.mapValues { it.value.size },
-            contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+            contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 116.dp),
             onOpen = { openCollection = it },
             modifier = pageModifier,
         )

@@ -126,12 +126,12 @@
     <string name="main_collections">المجموعات</string>
     <string name="main_tabs">التبويبات</string>
     <plurals name="main_item_count">
-        <item quantity="zero">%1$d عنصر</item>
-        <item quantity="one">%1$d عنصر</item>
-        <item quantity="two">%1$d عناصر</item>
-        <item quantity="few">%1$d عناصر</item>
-        <item quantity="many">%1$d عناصر</item>
-        <item quantity="other">%1$d عناصر</item>
+        <item quantity="zero">%1$,d عنصر</item>
+        <item quantity="one">%1$,d عنصر</item>
+        <item quantity="two">%1$,d عناصر</item>
+        <item quantity="few">%1$,d عناصر</item>
+        <item quantity="many">%1$,d عناصر</item>
+        <item quantity="other">%1$,d عناصر</item>
     </plurals>
     <string name="main_view_filter">تصفية</string>
     <string name="main_view_grid">شبكة</string>
@@ -477,4 +477,16 @@
     <string name="hidden_organize">تنظيم حسب المجلد الأصلي…</string>
     <string name="hidden_organize_preview">سيُنقل %1$d ملف إلى %2$d مجلد. سيبقى %3$d ملف بلا سجل للمصدر في المخفي.</string>
     <string name="hidden_organize_failed">تعذّر تنظيم المخفي. تحقق من إذن التخزين وحاول مجددًا.</string>
+    <string name="quick_hide">إخفاء سريع</string>
+    <string name="quick_guard">أوقف تشفير العناصر المخفية للتبديل الفوري.</string>
+    <string name="quick_active">أوقف الإخفاء السريع أولًا.</string>
+    <string name="quick_summary">تمت معالجة %1$d من العناصر · المجلدات المتخطاة: %2$d</string>
+    <string name="quick_failed">توقفت العملية. تحقق من المجلدات وأعد المحاولة.</string>
+    <string name="quick_restore">استعادة %1$d / %2$d</string>
+    <string name="hidden_origin">الموقع الأصلي %1$s</string>
+    <string name="hidden_health">مساحة الخزنة وحالتها</string>
+    <string name="hidden_reset_faces">إعادة ضبط الوجوه وفحصها</string>
+    <string name="hidden_reset_warning">حذف مجموعات الوجوه المخفية وأسمائها؟ سيبدأ الفحص في قسم الأشخاص.</string>
+    <string name="hidden_other">أخرى (%1$d)</string>
+    <string name="hidden_scan_faces">فحص الوجوه… %1$d / %2$d</string>
 </resources>

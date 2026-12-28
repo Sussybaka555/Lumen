@@ -97,9 +97,9 @@
     <string name="main_zoom_months">Luni</string>
     <string name="main_zoom_all">Toate</string>
     <plurals name="main_item_count">
-        <item quantity="one">%1$d articol</item>
-        <item quantity="few">%1$d articole</item>
-        <item quantity="other">%1$d de articole</item>
+        <item quantity="one">%1$,d articol</item>
+        <item quantity="few">%1$,d articole</item>
+        <item quantity="other">%1$,d de articole</item>
     </plurals>
     <string name="main_section_none">Nimic</string>
     <string name="main_section_months">Luni</string>
@@ -237,4 +237,16 @@
     <string name="hidden_organize">Organizează după dosarul original…</string>
     <string name="hidden_organize_preview">%1$d fișiere vor fi mutate în %2$d dosare. %3$d fișiere fără origine cunoscută vor rămâne în Ascunse.</string>
     <string name="hidden_organize_failed">Organizarea a eșuat. Verifică accesul la stocare și încearcă din nou.</string>
+    <string name="quick_hide">Ascundere rapidă</string>
+    <string name="quick_guard">Dezactivează criptarea elementelor ascunse pentru comutare instantanee.</string>
+    <string name="quick_active">Dezactivează întâi ascunderea rapidă.</string>
+    <string name="quick_summary">%1$d elemente procesate · dosare omise: %2$d</string>
+    <string name="quick_failed">Operație întreruptă. Verifică dosarele și reîncearcă.</string>
+    <string name="quick_restore">Restaurare %1$d / %2$d</string>
+    <string name="hidden_origin">Inițial în %1$s</string>
+    <string name="hidden_health">Spațiu și stare seif</string>
+    <string name="hidden_reset_faces">Resetează și caută din nou fețe</string>
+    <string name="hidden_reset_warning">Ștergi grupurile și numele fețelor ascunse? Scanarea reîncepe în Persoane.</string>
+    <string name="hidden_other">Altele (%1$d)</string>
+    <string name="hidden_scan_faces">Scanare fețe… %1$d / %2$d</string>
 </resources>

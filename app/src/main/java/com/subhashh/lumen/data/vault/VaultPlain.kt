@@ -366,6 +366,7 @@ object VaultPlain {
         context: Context,
         sources: List<File>,
         folder: String = "",
+        beforeMove: (Map<File, File>) -> Unit = {},
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): List<File?> = withContext(Dispatchers.IO) {
         if (sources.isEmpty()) return@withContext emptyList()
@@ -383,19 +384,20 @@ object VaultPlain {
             val from = place(source)?.takeIf { !inside(source) }
             val modified = source.lastModified()
             var candidate = File(dest, source.name.trimStart('.'))
-            if (candidate.exists() || candidate.absolutePath in reserved) {
+            if (candidate.exists() || candidate.absolutePath.lowercase() in reserved) {
                 val base = candidate.nameWithoutExtension
                 val ext = candidate.extension.let { if (it.isEmpty()) "" else ".$it" }
                 candidate = generateSequence(1) { it + 1 }
                     .map { File(dest, "$base ($it)$ext") }
-                    .first { !it.exists() && it.absolutePath !in reserved }
+                    .first { !it.exists() && it.absolutePath.lowercase() !in reserved }
             }
-            reserved.add(candidate.absolutePath)
+            reserved.add(candidate.absolutePath.lowercase())
             valid.add(Entry(index, source, candidate, from, modified))
         }
 
         val movedPaths = ArrayList<String>(valid.size)
         if (valid.isNotEmpty()) {
+            beforeMove(valid.associate { it.target to it.source })
             val batchOk = if (ShizukuShell.usable()) {
                 ShizukuShell.moveBatch(valid.map { it.source to it.target })
             } else {
@@ -607,7 +609,7 @@ object VaultPlain {
     }
 
     /** Takes the kept original back out of the vault, to where the photo was restored. */
-    private fun releaseOriginal(context: Context, file: File, restored: File) {
+    internal fun releaseOriginal(context: Context, file: File, restored: File) {
         val packed = packedOriginal(file) ?: return
         val root = Environment.getExternalStorageDirectory()
         val relative = restored.parentFile?.relativeTo(root)?.invariantSeparatorsPath
@@ -682,7 +684,7 @@ object VaultPlain {
         return parts.joinToString("/")
     }
 
-    private fun unique(file: File): File {
+    internal fun unique(file: File): File {
         if (!file.exists()) return file
         val base = file.nameWithoutExtension
         val ext = file.extension.let { if (it.isEmpty()) "" else ".$it" }

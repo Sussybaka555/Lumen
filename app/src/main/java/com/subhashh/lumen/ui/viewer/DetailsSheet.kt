@@ -26,7 +26,6 @@ import androidx.compose.foundation.clickable
 import com.subhashh.lumen.data.AllMetadata
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import android.widget.Toast
 import android.content.Intent
 import android.content.Context
@@ -294,6 +293,13 @@ fun DetailsSheet(
             Spacer(Modifier.height(14.dp))
         }
 
+        val origin by produceState<String?>(null, item.uri) {
+            value = withContext(Dispatchers.IO) {
+                val vault = com.subhashh.lumen.data.vault.VaultPlain
+                if (vault.isPlain(item)) vault.originOf(item) else null
+            }
+        }
+        origin?.let { Text(stringResource(R.string.hidden_origin, it), color = colors.secondary, modifier = Modifier.padding(10.dp)) }
         if (d == null) return@Column
         if (material) {
             // Material lays the rest out its own way: what Lumen sees first, then one list of details.

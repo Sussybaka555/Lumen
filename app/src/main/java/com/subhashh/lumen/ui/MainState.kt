@@ -192,6 +192,7 @@ internal class MainState(
     /** The folders inside Hidden (the private vault), by their path in it ("Trip 2024/"). */
     var hiddenFolders by mutableStateOf<List<String>>(emptyList())
     /** Active tab inside the Hidden vault (Media, Folders, People). */
+    var hiddenFilter by mutableStateOf(0)
     var hiddenTab by mutableStateOf(com.subhashh.lumen.ui.hidden.HiddenTab.Folders)
     /** Non-null when the `+` picker is open to hide visible items into this vault folder. */
     var hiddenAddTargetFolder by mutableStateOf<String?>(null)

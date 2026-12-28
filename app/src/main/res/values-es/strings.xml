@@ -96,9 +96,9 @@
     <string name="main_zoom_months">Meses</string>
     <string name="main_zoom_all">Todo</string>
     <plurals name="main_item_count">
-        <item quantity="one">%1$d elemento</item>
-        <item quantity="many">%1$d elementos</item>
-        <item quantity="other">%1$d elementos</item>
+        <item quantity="one">%1$,d elemento</item>
+        <item quantity="many">%1$,d elementos</item>
+        <item quantity="other">%1$,d elementos</item>
     </plurals>
     <string name="main_section_none">Ninguno</string>
     <string name="main_section_months">Meses</string>
@@ -413,4 +413,16 @@
     <string name="hidden_organize">Organizar por carpeta original…</string>
     <string name="hidden_organize_preview">Se moverán %1$d archivos a %2$d carpetas. %3$d archivos sin registro de origen seguirán en Oculto.</string>
     <string name="hidden_organize_failed">No se pudo organizar Oculto. Revisa el acceso al almacenamiento e inténtalo de nuevo.</string>
+    <string name="quick_hide">Ocultar rápido</string>
+    <string name="quick_guard">Desactiva el cifrado de los elementos ocultos para cambiar al instante.</string>
+    <string name="quick_active">Desactiva primero Ocultar rápido.</string>
+    <string name="quick_summary">%1$d elementos procesados · carpetas omitidas: %2$d</string>
+    <string name="quick_failed">Operación interrumpida. Revisa las carpetas y vuelve a intentarlo.</string>
+    <string name="quick_restore">Restaurando %1$d / %2$d</string>
+    <string name="hidden_origin">Originalmente en %1$s</string>
+    <string name="hidden_health">Espacio y estado de la bóveda</string>
+    <string name="hidden_reset_faces">Restablecer y buscar caras</string>
+    <string name="hidden_reset_warning">¿Eliminar grupos y nombres de caras ocultas? La búsqueda continúa en Personas.</string>
+    <string name="hidden_other">Otros (%1$d)</string>
+    <string name="hidden_scan_faces">Buscando caras… %1$d / %2$d</string>
 </resources>

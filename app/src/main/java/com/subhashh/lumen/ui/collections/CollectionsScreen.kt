@@ -18,6 +18,7 @@ import com.subhashh.lumen.ui.components.pinchColumns
 import com.subhashh.lumen.ui.library.SelectionMark
 import com.subhashh.lumen.ui.selection.dragToSelect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.HorizontalDivider
@@ -53,9 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -454,6 +453,7 @@ internal fun AlbumCard(
                         scaleX = scale
                         scaleY = scale
                     }
+                    .border(1.dp, Color.White.copy(alpha = .06f), Lumen.shapes.cover)
                     .clip(Lumen.shapes.cover)
                     .background(onBackground.copy(alpha = 0.07f)),
                 contentAlignment = Alignment.Center,
@@ -492,6 +492,9 @@ internal fun AlbumCard(
         }
         Text(
             subtitle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
             fontSize = 13.sp,
             color = onBackground.copy(alpha = 0.55f),
             modifier = Modifier.padding(horizontal = 2.dp),

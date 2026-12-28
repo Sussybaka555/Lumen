@@ -211,7 +211,7 @@ internal fun BoxScope.MainPages(
                         },
                         gridState = searchGrid,
                         // Material's field is at the bottom: the page starts right under the status bar.
-                        contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 96.dp),
+                        contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 116.dp),
                         topPeople = if (inHiddenSearch) emptyList() else people,
                         selection = selection.takeIf { pick == null },
                         onSelectionChange = { section, chosen ->
@@ -244,7 +244,7 @@ internal fun BoxScope.MainPages(
                 }
                 library == null -> Unit
                 nav.settingsPage == SettingsLicenses -> LicensesScreen(
-                    contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+                    contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 116.dp),
                 )
                 nav.settingsPage == SettingsMain || nav.settingsPage?.startsWith(SettingsCategoryPrefix) == true -> SettingsScreen(
                     category = SettingsCategory.of(nav.settingsPage?.removePrefix(SettingsCategoryPrefix)),
@@ -253,7 +253,7 @@ internal fun BoxScope.MainPages(
                         settingsHighlight = highlight
                         settingsPage = settingsCategoryPage(category)
                     },
-                    contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+                    contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 116.dp),
                     onOpenLicenses = { settingsPage = SettingsLicenses },
                     onConfirm = { confirmation = it },
                     onEnterHfToken = { enteringHfToken = true },
@@ -346,7 +346,7 @@ internal fun BoxScope.MainPages(
                         exclusions = excluded,
                         tree = remember(all, hiddenFiles) { com.subhashh.lumen.data.FolderTree.of(all + hiddenFiles) },
                         suggestions = remember(excluded, all) { ExcludedFolders.suggestions(all, excluded) },
-                        contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+                        contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 116.dp),
                         onExclude = { viewModel.exclude(listOf(it)) },
                         onInclude = viewModel::include,
                         onShowAnyway = viewModel::showAnyway,
@@ -422,6 +422,10 @@ internal fun BoxScope.MainPages(
                     }
                 } }
                 nav.openCollection == CollectionKeys.Hidden -> com.subhashh.lumen.ui.hidden.HiddenScreen(
+                    filter = hiddenFilter,
+                    onFilter = { hiddenFilter = it },
+                    visible = itemsOf(CollectionKeys.Hidden),
+                    library = library.orEmpty(),
                     encrypted = encryptHidden,
                     folders = hiddenFolderList,
                     gridState = hiddenGrid,
@@ -444,7 +448,7 @@ internal fun BoxScope.MainPages(
                     onColumnsChange = onAlbumColumns,
                     selection = albumSelection,
                     onSelectionChange = { if (pick == null) albumSelection = it },
-                    contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+                    contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 116.dp),
                     onOpen = { openCollection = it },
                     // A folder of one's own, to put photos in.
                     onNewFolder = { hiddenFolderNameRequest = HiddenFolderNameRequest(folder = null, parent = "") },
@@ -484,7 +488,7 @@ internal fun BoxScope.MainPages(
                             stack = stack,
                             albums = com.subhashh.lumen.data.MediaCollections.stackAlbums(deviceFolders, stack),
                             gridState = collectionGrid,
-                            contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 96.dp),
+                            contentPadding = PaddingValues(top = statusTop + 72.dp, bottom = navBottom + 116.dp),
                             columns = albumColumns,
                             onColumnsChange = onAlbumColumns,
                             coverTransition = coverTransition,
@@ -575,7 +579,7 @@ internal fun BoxScope.MainPages(
                             showMonth = sort == LibrarySort.Date || key == CollectionKeys.RecentlyDeleted,
                             scrollLabel = if (key == CollectionKeys.RecentlyDeleted) { item -> ScrollMonth.format(java.util.Date(item.takenAt)) } else scrollLabel,
                             gridState = collectionGrid,
-                            contentPadding = PaddingValues(top = if (split) statusTop + 72.dp else if (cover != null) heroHeight + 2.dp else statusTop + 152.dp, bottom = navBottom + 96.dp),
+                            contentPadding = PaddingValues(top = if (split) statusTop + 72.dp else if (cover != null) heroHeight + 2.dp else statusTop + 152.dp, bottom = navBottom + 116.dp),
                             titleTopPadding = if (split) 8.dp else 64.dp,
                             // Beside the cover's column, the title is there already: over the grid only for a selection's count.
                             showHeader = docQuery == null && (!split || selection != null),

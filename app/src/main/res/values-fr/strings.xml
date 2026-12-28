@@ -679,7 +679,6 @@
     <string name="hidden_unlocking_vault_detail">Vos fichiers sont en sécurité ; ils sont simplement cryptés.</string>
     <string name="hidden_scanning">À la recherche de photos cachées…</string>
     <string name="hidden_empty">Rien n\'est encore masqué.\nUtilisez ⋯ → Masquer ou Masquer le dossier sur n\'importe quelle photo.</string>
-    <string name="hidden_folder_count">Dossier caché · %1$d</string>
     <string name="hidden_lock_pin">CODE PIN</string>
     <string name="hidden_lock_pattern">Motif</string>
     <string name="hidden_unlock_named">Débloquer %1$s</string>
@@ -796,9 +795,9 @@
         <item quantity="other">%1$,d Vidéos</item>
     </plurals>
     <plurals name="main_item_count">
-        <item quantity="one">%1$d article</item>
-        <item quantity="many">%1$d articles</item>
-        <item quantity="other">%1$d articles</item>
+        <item quantity="one">%1$,d article</item>
+        <item quantity="many">%1$,d articles</item>
+        <item quantity="other">%1$,d articles</item>
     </plurals>
     <plurals name="main_favorites_import_none">
         <item quantity="one">Aucun de ses %1$d favoris ne figure sur ce téléphone</item>
@@ -990,11 +989,6 @@
         <item quantity="many">Cela permet de définir le premier des %d éléments ; les autres sont décalés de la même valeur, tout en conservant leur ordre.</item>
         <item quantity="other">Cela permet de définir le premier des %d éléments ; les autres sont décalés de la même valeur, tout en conservant leur ordre.</item>
     </plurals>
-    <plurals name="hidden_file_count">
-        <item quantity="one">%1$d fichier caché</item>
-        <item quantity="many">%1$d fichiers cachés</item>
-        <item quantity="other">%1$d fichiers cachés</item>
-    </plurals>
     <string name="licenses_used_backdrop">Le Liquid Glass que vous voyez partout dans Lumen</string>
     <string name="settings_kw_strip_metadata">supprimer métadonnées exif localisation confidentialité partage détails appareil photo</string>
     <string name="hidden_tab_media">Médias</string>
@@ -1025,4 +1019,16 @@
     <string name="hidden_organize">Classer par dossier d’origine…</string>
     <string name="hidden_organize_preview">%1$d fichiers seront déplacés vers %2$d dossiers. %3$d fichiers sans origine connue resteront dans Masqué.</string>
     <string name="hidden_organize_failed">Classement impossible. Vérifiez l’accès au stockage et réessayez.</string>
+    <string name="quick_hide">Masquage rapide</string>
+    <string name="quick_guard">Désactivez le chiffrement des éléments masqués pour basculer instantanément.</string>
+    <string name="quick_active">Désactivez d’abord le masquage rapide.</string>
+    <string name="quick_summary">%1$d éléments traités · dossiers ignorés : %2$d</string>
+    <string name="quick_failed">Opération interrompue. Vérifiez les dossiers et réessayez.</string>
+    <string name="quick_restore">Restauration %1$d / %2$d</string>
+    <string name="hidden_origin">À l’origine dans %1$s</string>
+    <string name="hidden_health">Stockage et état du coffre</string>
+    <string name="hidden_reset_faces">Réinitialiser et rechercher les visages</string>
+    <string name="hidden_reset_warning">Supprimer les groupes et noms masqués ? La recherche reprend dans Personnes.</string>
+    <string name="hidden_other">Autres (%1$d)</string>
+    <string name="hidden_scan_faces">Recherche de visages… %1$d / %2$d</string>
 </resources>

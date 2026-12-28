@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -391,13 +392,22 @@ private fun MainState.Scaffold(
     // Pages that open with a cover across the top start at the top, so by date the newest
     // photos come first, right under it.
     val coverPageDescending = sort == LibrarySort.Date || sortDescending
+    val filteredHidden = remember(hidden, hiddenUnlocked, hiddenFilter, hiddenFavoriteIds, hiddenTab) {
+        val media = if (hiddenUnlocked) hidden.orEmpty() else emptyList()
+        if (hiddenTab != com.subhashh.lumen.ui.hidden.HiddenTab.Media) media else when (hiddenFilter) {
+            1 -> media.filterNot { it.isVideo }
+            2 -> media.filter { it.isVideo }
+            3 -> media.filter { it.id in hiddenFavoriteIds }
+            else -> media
+        }
+    }
     val itemsOf = { key: String ->
         // A stack has a page of its own, listing its albums (StackAlbumsScreen): nothing here
         // is photos, so it opens like any other page, with no cover to fly.
         if (CollectionKeys.stackId(key) != null) emptyList() else when (key) {
             CollectionKeys.Library -> libraryItems
             CollectionKeys.Search -> searchSections?.firstOrNull { it.id == searchSection }?.ordered()?.items.orEmpty()
-            CollectionKeys.Hidden -> if (hiddenUnlocked) hidden.orEmpty() else emptyList()
+            CollectionKeys.Hidden -> filteredHidden
             CollectionKeys.HiddenFavorites -> if (hiddenUnlocked) hidden.orEmpty().filter { it.id in hiddenFavoriteIds } else emptyList()
             CollectionKeys.HiddenScreenshots -> if (hiddenUnlocked) hidden.orEmpty().filter { it.relativePath.contains("screenshot", ignoreCase = true) || it.name.contains("screenshot", ignoreCase = true) } else emptyList()
             CollectionKeys.HiddenVideos -> if (hiddenUnlocked) hidden.orEmpty().filter { it.isVideo } else emptyList()
@@ -644,8 +654,7 @@ private fun MainState.Scaffold(
         searching -> if (searchQuery.isNotBlank() && pick == null) CollectionKeys.Search else null
         tab == LumenTab.Library && zoomLevel == ZoomLevel.All -> CollectionKeys.Library
         tab == LumenTab.Library -> null
-        // Hidden's top level is a list of folders, not photos.
-        openCollection == CollectionKeys.Hidden -> null
+        openCollection == CollectionKeys.Hidden && hiddenTab != com.subhashh.lumen.ui.hidden.HiddenTab.Media -> null
         else -> openCollection
     }
     val selectableItems = selectableKey?.let(itemsOf).orEmpty()
@@ -765,7 +774,7 @@ private fun MainState.Scaffold(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // Material's Photos page has no title over it: the grid starts right under the top buttons.
-    val gridPadding = PaddingValues(top = statusTop + (if (material) 64.dp else 96.dp), bottom = navBottom + 96.dp)
+    val gridPadding = PaddingValues(top = statusTop + (if (material) 64.dp else 96.dp), bottom = navBottom + 116.dp)
 
     // Grow the tapped photo out of its cell, then build the viewer behind it before revealing,
     // so the viewer's setup cost never stutters the animation.
@@ -944,6 +953,10 @@ private fun MainState.Scaffold(
                     .padding(start = 12.dp),
             )
         } else run {
+            if (!tabBarHidden) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navBottom + 116.dp)
+                .graphicsLayer { alpha = tabBarAlpha }
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+                    androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = .58f)))))
             GlassTabBar(
                 backdrop = backdrop,
                 enabled = !tabBarHidden,
