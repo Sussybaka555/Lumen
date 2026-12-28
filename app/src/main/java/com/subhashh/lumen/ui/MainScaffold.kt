@@ -373,18 +373,20 @@ private fun MainState.Scaffold(
             }
         }
     }
-    val search = searchResults(
-        inHidden = inHiddenSearch,
-        library = library,
-        folders = folders,
-        people = people,
-        allPeople = allPeople,
-        hidden = hidden,
-        hiddenFolders = hiddenFolderCollections,
-        hiddenUtilities = hiddenUtilityCollections,
-        hiddenPeople = hiddenPeople,
-        hiddenFavoriteIds = hiddenFavoriteIds,
-    )
+    val search = androidx.compose.runtime.key(inHiddenSearch) {
+        searchResults(
+            inHidden = inHiddenSearch,
+            library = library,
+            folders = folders,
+            people = people,
+            allPeople = allPeople,
+            hidden = hidden,
+            hiddenFolders = hiddenFolderCollections,
+            hiddenUtilities = hiddenUtilityCollections,
+            hiddenPeople = hiddenPeople,
+            hiddenFavoriteIds = hiddenFavoriteIds,
+        )
+    }
     val searchSections = search.searchSections
     val smartPending = search.smartPending
     val personMatches = search.personMatches

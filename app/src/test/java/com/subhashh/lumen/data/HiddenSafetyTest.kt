@@ -16,6 +16,21 @@ import org.robolectric.annotation.GraphicsMode
 class HiddenSafetyTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
 
+    @Test fun privateMetadataSurvivesClearingVectorsButFollowsMovesAndRemoval() {
+        HiddenIndex(context).use { index ->
+            index.save("-7", "mirror, beach", "blue")
+            index.save("folder", "sky", "")
+            index.clear()
+            index.move("-7", "-8")
+            assertEquals("mirror, beach" to "blue", index.notes()["-8"])
+            assertNull(index.notes()["-7"])
+            index.purge(listOf(-8L))
+            assertEquals(setOf("folder"), index.notes().keys)
+            index.save("folder", "", "")
+            assertTrue(index.notes().isEmpty())
+        }
+    }
+
     @Test fun malformed() {
         for (raw in listOf(null, "", "1,2", "x,0,1,1", "NaN,0,1,1", "0,0,0,1", "-1,0,1,1", "0,1,1,0", "0,0,2,1"))
             assertTrue(HiddenFaceStore.parseBox(raw).isEmpty())

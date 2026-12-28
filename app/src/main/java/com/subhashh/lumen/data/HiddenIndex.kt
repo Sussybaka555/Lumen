@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.subhashh.lumen.ai.ModelDownloads
 import com.subhashh.lumen.ai.OcrModel
+import com.subhashh.lumen.ai.Npu
 import com.subhashh.lumen.ai.OnnxEmbedder
 import com.subhashh.lumen.ai.TextReader
 import com.subhashh.lumen.data.HiddenFaceStore.Companion.guarded
@@ -49,8 +50,8 @@ internal class HiddenIndex(context: Context) : AutoCloseable {
         val ocr = OcrModel.installed(app)
         if (model == null && !ocr) return -1
         var failed = 0
-        guarded { model?.let { OnnxEmbedder(it.dir(app), it.spec, 2) } }.use { encoder ->
-            guarded { if (ocr) TextReader(OcrModel.dir(app), OcrModel.recFile(app), 2) else null }.use { reader ->
+        guarded { model?.let { OnnxEmbedder(it.dir(app), it.spec, 2, npu = if (File(it.dir(app), it.spec.visualFile).isFile) null else Npu.searchModel(app, it)) } }.use { encoder ->
+            guarded { if (ocr) TextReader(OcrModel.dir(app), OcrModel.recFile(app), 2, npu = Npu.textDetector(app)) else null }.use { reader ->
                 for ((i, item) in photos.withIndex()) {
                     yield()
                     val stamp = HiddenFaceStore.fingerprint(item.modified, item.size)
@@ -79,7 +80,7 @@ internal class HiddenIndex(context: Context) : AutoCloseable {
                                     }
                                 }
                                 currentCoroutineContext().ensureActive()
-                                db.execSQL("INSERT OR REPLACE INTO photos VALUES(?,?,?,?,?)", arrayOf(item.id, stamp, key, vector, words))
+                                db.execSQL("INSERT OR REPLACE INTO photos VALUES(?,?,?,?,?)", arrayOf<Any?>(item.id, stamp, key, vector, words))
                             } finally { bitmap.recycle() }
                         }
                         complete()

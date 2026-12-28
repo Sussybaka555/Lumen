@@ -330,62 +330,67 @@ class HiddenFaceStore internal constructor(context: Context) :
                 if (FaceModel.installed(app)) FaceReader(app, FaceModel.dir(app), 2, FaceModel.recognizer(app)) else null
             }
             neural.use { reader ->
-            for ((index, item) in todo.withIndex()) {
-                yield()
-                if (revision != generation.value) return@withContext
-                progress.value = index to todo.size
-                if (changed && publishAt(index)) {
-                    bump()
-                    changed = false
-                }
-                try {
-                    val bmp = decodeForDetection(item)
-                    if (bmp == null) {
-                        markIndexed(item.id, fingerprint(item.modified, item.size))
-                        continue
+                for ((index, item) in todo.withIndex()) {
+                    yield()
+                    if (revision != generation.value) return@withContext
+                    progress.value = index to todo.size
+                    if (changed && publishAt(index)) {
+                        bump()
+                        changed = false
                     }
                     try {
-                        val found = reader?.let { guarded { it.read(bmp) } }
-                        if (found != null && reader != null) {
-                            for (face in found) {
-                                val box = face.box.map { it.coerceIn(0f, 1f) }
-                                if (!validBox(box) || face.vector.any { !it.isFinite() } ||
-                                    face.quality < reader.recognizer.minQuality) continue
-                                matchOrCreateCluster(item.id, face.vector, box.joinToString(","),
-                                    reader.recognizer.id, reader.recognizer.samePerson)
-                                if (firstMatch) bump() else changed = true
-                                firstMatch = false
-                            }
-                        } else if (!bmp.isRecycled && bmp.config == Bitmap.Config.RGB_565 && bmp.width >= 2 && bmp.height >= 2 && bmp.width % 2 == 0) {
-                            val faces = Array<FaceDetector.Face?>(4) { null }
-                            val count = FaceDetector(bmp.width, bmp.height, faces.size).findFaces(bmp, faces).coerceIn(0, faces.size)
-                            val seen = mutableListOf<Pair<Float, Float>>()
-                            for (i in 0 until count) {
-                                val face = faces[i] ?: continue
-
-                                val mid = PointF().also { face.getMidPoint(it) }
-                                val d = face.eyesDistance()
-                                if (!eligible(face.confidence(), d, bmp.width, bmp.height) ||
-                                    duplicate(seen, mid.x, mid.y, d)) continue
-                                val (sig, box) = extractSignature(bmp, mid, d) ?: continue
-                                seen.add(mid.x to mid.y)
-                                matchOrCreateCluster(item.id, sig, box)
-                                if (firstMatch) {
-                                    bump()
-                                    firstMatch = false
-                                } else changed = true
-                            }
+                        val bmp = if (reader == null) decodeForDetection(item) else decodePhoto(item)
+                        if (bmp == null) {
+                            markIndexed(item.id, fingerprint(item.modified, item.size))
+                            continue
                         }
-                    } finally {
-                        if (!bmp.isRecycled) bmp.recycle()
+                        try {
+                            val found = reader?.let { guarded { it.read(bmp) } }
+                            if (found != null && reader != null) {
+                                for (face in found) {
+                                    val box = face.box.map { it.coerceIn(0f, 1f) }
+                                    if (!validBox(box) || face.vector.any { !it.isFinite() } ||
+                                        face.quality < reader.recognizer.minQuality) continue
+                                    matchOrCreateCluster(item.id, face.vector, box.joinToString(","),
+                                        reader.recognizer.id, reader.recognizer.samePerson)
+                                    if (firstMatch) bump() else changed = true
+                                    firstMatch = false
+                                }
+                            } else {
+                                val legacy = if (reader == null) bmp else evenRgb(bmp) ?: continue
+                                try {
+                                    val faces = Array<FaceDetector.Face?>(4) { null }
+                                    val count = FaceDetector(legacy.width, legacy.height, faces.size).findFaces(legacy, faces).coerceIn(0, faces.size)
+                                    val seen = mutableListOf<Pair<Float, Float>>()
+                                    for (i in 0 until count) {
+                                        val face = faces[i] ?: continue
+
+                                        val mid = PointF().also { face.getMidPoint(it) }
+                                        val d = face.eyesDistance()
+                                        if (!eligible(face.confidence(), d, legacy.width, legacy.height) ||
+                                            duplicate(seen, mid.x, mid.y, d)) continue
+                                        val (sig, box) = extractSignature(legacy, mid, d) ?: continue
+                                        seen.add(mid.x to mid.y)
+                                        matchOrCreateCluster(item.id, sig, box)
+                                        if (firstMatch) {
+                                            bump()
+                                            firstMatch = false
+                                        } else changed = true
+                                    }
+                                } finally {
+                                    if (legacy !== bmp) legacy.recycle()
+                                }
+                            }
+                        } finally {
+                            if (!bmp.isRecycled) bmp.recycle()
+                        }
+                        markIndexed(item.id, fingerprint(item.modified, item.size))
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (error: Throwable) {
+                        android.util.Log.w("HiddenFaces", error.javaClass.simpleName)
                     }
-                    markIndexed(item.id, fingerprint(item.modified, item.size))
-                } catch (ce: CancellationException) {
-                    throw ce
-                } catch (error: Throwable) {
-                    android.util.Log.w("HiddenFaces", error.javaClass.simpleName)
                 }
-            }
             }
             if (remaining(photos) == 0) saveState("done")
         } catch (ce: CancellationException) {
@@ -483,7 +488,7 @@ class HiddenFaceStore internal constructor(context: Context) :
                     },
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
-                db.execSQL("INSERT OR REPLACE INTO hidden_face_models VALUES(?,?)", arrayOf(pid, model))
+                db.execSQL("INSERT OR REPLACE INTO hidden_face_models VALUES(?,?)", arrayOf<Any>(pid, model))
                 pid
             }
             db.insertWithOnConflict(
@@ -545,6 +550,10 @@ class HiddenFaceStore internal constructor(context: Context) :
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         val raw = decode(opts) ?: return null
+        if (minOf(raw.width, raw.height) < 32 || maxOf(raw.width, raw.height) > 1024) {
+            raw.recycle()
+            return null
+        }
         // Skip transparent cutout stickers (mostly empty alpha) so RGB_565 black fill doesn't create bogus faces.
         if (raw.hasAlpha() && isMostlyTransparent(raw)) {
             raw.recycle()

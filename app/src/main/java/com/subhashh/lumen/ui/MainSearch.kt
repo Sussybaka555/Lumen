@@ -52,6 +52,8 @@ internal fun MainState.searchResults(
     hiddenPeople: List<Pair<HiddenPerson, MediaItem>>,
     hiddenFavoriteIds: Set<Long> = emptySet(),
 ): SearchResults {
+    // Capture one query per composition. A delayed library job must never reread the vault field.
+    val searchQuery = this.searchQuery
     val activeItems = remember(inHidden, library, hidden) {
         if (inHidden) hidden else library?.filter { it.id >= 0L }
     }
@@ -225,18 +227,19 @@ internal fun MainState.searchResults(
         val id = smart?.second?.unnamedSubject?.id ?: return@remember null
         allPeople.firstOrNull { it.first.id == id && !it.first.hidden && it.first.name == null }
     }
-    val searchAlbums = remember(activeFolders, searchQuery) {
+    val searchAlbums = remember(activeFolders, searchQuery, notes, inHidden) {
         val terms = SearchIndex.terms(searchQuery)
         if (terms.isEmpty()) emptyList()
         else activeFolders.filter { album ->
-            val words = SearchIndex.terms(album.title)
+            val extra = if (inHidden) notes[album.key] else null
+            val words = SearchIndex.terms(listOfNotNull(album.title, extra?.first, extra?.second).joinToString(" "))
             terms.all { term -> words.any { SearchIndex.matchScore(term, it) > 0 } }
         }
     }
     val searchSuggestions = remember(inHidden, activeItems, hiddenFolders, activeFolders, notes) {
         if (inHidden) {
             val topHidden = hiddenFolders.filter { it.count > 0 }.sortedByDescending { it.count }.take(4).map { it.title }
-            (notes.values.flatMap { it.first.split(",") }.map { it.trim() }.filter { it.isNotEmpty() } + listOf("Videos", "Favorites", "GIFs") + topHidden).distinct()
+            (notes.values.flatMap { it.first.split(",", "،", "，") }.map { it.trim() }.filter { it.isNotEmpty() } + listOf("Videos", "Favorites", "GIFs") + topHidden).distinct()
         } else {
             val years = activeItems.orEmpty().asReversed().asSequence()
                 .map { java.util.Calendar.getInstance().apply { timeInMillis = it.takenAt }.get(java.util.Calendar.YEAR).toString() }

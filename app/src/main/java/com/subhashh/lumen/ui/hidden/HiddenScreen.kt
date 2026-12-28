@@ -137,7 +137,7 @@ fun hiddenFolders(items: List<MediaItem>, vaultFolders: List<String> = emptyList
     val known = groups.mapTo(HashSet()) { it.collection.key }
     val empty = vaultFolders.mapNotNull { folder ->
         val key = CollectionKeys.hiddenFolder(VaultFolders.bucketId(folder))
-        if (key in known) null
+        if (!known.add(key)) null
         else HiddenFolder(
             collection = MediaCollection(
                 key = key,
@@ -629,7 +629,7 @@ fun HiddenScreen(
             var adding by remember { mutableStateOf(false) }
             Box(Modifier.align(Alignment.BottomEnd).padding(hiddenFabPadding(navBottom, isWideWindow()))) {
                 HiddenAddFab(backdrop, onClick = { adding = true })
-                DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+                DropdownMenu(shape = Lumen.shapes.menu, containerColor = vaultSurface(), expanded = adding, onDismissRequest = { adding = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.main_hide_to_folder), color = lumenColors.text) },
                         onClick = { adding = false; onAddMedia() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.main_hidden_new_folder), color = lumenColors.text) },
@@ -667,10 +667,8 @@ private fun HiddenUtilitiesRow(
             Row(
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.card)
-                    .border(1.dp, Color.White.copy(alpha = .06f), RoundedCornerShape(14.dp))
-                    .pressable({ onOpen(key) }, pressedScale = 0.97f, shape = RoundedCornerShape(14.dp))
+                    .vaultCard()
+                    .pressable({ onOpen(key) }, pressedScale = 0.97f, shape = Lumen.shapes.card)
                     .padding(horizontal = 10.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -719,9 +717,9 @@ private fun HiddenTabSwitcher(
             .horizontalScroll(rememberScrollState())
             .then(
                 if (material) {
-                    Modifier.clip(CircleShape).background(lumenColors.panel)
+                    Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 } else {
-                    Modifier.clip(CircleShape).background(glass.fallbackTint.copy(alpha = 1f))
+                    Modifier.clip(CircleShape).background(glass.fallbackTint).border(1.dp, Color.White.copy(.1f), CircleShape)
                 },
             )
             .padding(4.dp),
@@ -734,7 +732,7 @@ private fun HiddenTabSwitcher(
                     .clip(CircleShape)
                     .background(
                         when {
-                            selected && material -> lumenColors.accent
+                            selected && material -> MaterialTheme.colorScheme.primaryContainer
                             selected -> glass.content.copy(alpha = 0.18f)
                             else -> androidx.compose.ui.graphics.Color.Transparent
                         },
@@ -745,7 +743,7 @@ private fun HiddenTabSwitcher(
                 Text(
                     stringResource(label),
                     color = when {
-                        selected && material -> lumenColors.onAccent
+                        selected && material -> MaterialTheme.colorScheme.onPrimaryContainer
                         selected -> glass.content
                         material -> lumenColors.secondary
                         else -> glass.contentSecondary
@@ -817,9 +815,9 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
             LumenIcons.More,
             contentDescription = stringResource(R.string.main_more),
             tint = Lumen.colors.secondary,
-            modifier = Modifier.size(34.dp).clickable(enabled = !busy) { menu = true }.padding(6.dp),
+            modifier = Modifier.size(42.dp).clip(CircleShape).background(Lumen.colors.field).clickable(enabled = !busy) { menu = true }.padding(6.dp),
         )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false; sorting = false }) {
+        DropdownMenu(shape = Lumen.shapes.menu, containerColor = vaultSurface(), expanded = menu, onDismissRequest = { menu = false; sorting = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.main_duplicates), color = Lumen.colors.text) },
                 onClick = { menu = false; duplicates = true })
             DropdownMenuItem(text = { Text(stringResource(R.string.folder_sort), color = Lumen.colors.text) },
