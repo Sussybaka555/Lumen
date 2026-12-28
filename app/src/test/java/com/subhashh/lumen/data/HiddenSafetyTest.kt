@@ -46,13 +46,16 @@ class HiddenSafetyTest {
             store.writableDatabase.apply {
                 execSQL("UPDATE hidden_people SET cover_box='bad'")
                 execSQL("INSERT INTO hidden_indexed VALUES(-1,1),(-2,2)")
+                // Recreate the pre-weight signature schema as well as the version.
+                execSQL("DROP TABLE hidden_face_signatures")
+                execSQL("CREATE TABLE hidden_face_signatures(person_id INTEGER PRIMARY KEY, sig BLOB NOT NULL)")
                 version = 2
             }
         }
         HiddenFaceStore(context).use { store ->
             assertEquals("A", store.people().single().name)
             assertTrue(store.people().single().box.isEmpty())
-            assertEquals(3, store.readableDatabase.version)
+            assertEquals(4, store.readableDatabase.version)
             store.readableDatabase.rawQuery("SELECT media_id FROM hidden_indexed", null).use {
                 assertEquals(1, it.count)
                 assertTrue(it.moveToFirst())

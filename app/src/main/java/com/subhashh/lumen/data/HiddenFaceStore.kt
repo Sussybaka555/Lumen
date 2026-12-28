@@ -465,7 +465,7 @@ class HiddenFaceStore internal constructor(context: Context) :
             var weight = 1f
             // v3 legacy rows predate model identifiers. Keep incompatible vectors separate.
             db.execSQL("CREATE TABLE IF NOT EXISTS hidden_face_models(person_id INTEGER PRIMARY KEY, model TEXT)")
-            db.rawQuery("SELECT s.person_id, s.sig, s.weight FROM hidden_face_signatures s LEFT JOIN hidden_face_models m ON s.person_id=m.person_id WHERE coalesce(m.model,'legacy')=? AND length(s.sig)=?", arrayOf(model, (sig.size * 4).toString())).use { c ->
+            db.rawQuery("SELECT s.person_id, s.sig, s.weight FROM hidden_face_signatures s LEFT JOIN hidden_face_models m ON s.person_id=m.person_id WHERE coalesce(m.model,'legacy')=? AND length(s.sig)=CAST(? AS INTEGER)", arrayOf(model, (sig.size * 4).toString())).use { c ->
                 while (c.moveToNext()) {
                     val pid = c.getLong(0)
                     val other = bytesToFloats(c.getBlob(1))
