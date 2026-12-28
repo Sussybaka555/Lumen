@@ -8,6 +8,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import com.subhashh.lumen.data.vault.QuickHideStore
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -600,9 +601,10 @@ internal fun MainState.hiddenActions(
         }
     }
     // Re-lock when Hidden is left only if session-persistent unlock is turned off.
-    LaunchedEffect(openCollection, viewerSource, hiddenUnlocked, lockFlow, settingsPage) {
-        val timeout = prefs.hiddenTimeout
-        if (hiddenUnlocked && timeout >= 0 && !CollectionKeys.isHidden(openCollection) && !CollectionKeys.isHidden(viewerSource) && lockFlow == null) {
+    val outsideHidden = !CollectionKeys.isHidden(openCollection) && !CollectionKeys.isHidden(viewerSource)
+    val timeout = remember(settingsPage, outsideHidden) { prefs.hiddenTimeout }
+    LaunchedEffect(outsideHidden, hiddenUnlocked, lockFlow, timeout) {
+        if (hiddenUnlocked && timeout >= 0 && outsideHidden && lockFlow == null) {
             kotlinx.coroutines.delay(timeout * 1000L)
             hiddenUnlocked = false
         }

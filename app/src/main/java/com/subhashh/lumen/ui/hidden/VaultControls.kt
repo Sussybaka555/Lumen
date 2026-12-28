@@ -37,7 +37,7 @@ internal fun vaultSurface() = if (Lumen.material) MaterialTheme.colorScheme.surf
 @Composable
 internal fun Modifier.vaultCard(): Modifier {
     val shape = if (Lumen.material) RoundedCornerShape(24.dp) else Lumen.shapes.card
-    val base = clip(shape).background(if (Lumen.material) MaterialTheme.colorScheme.surfaceContainer else Lumen.colors.card)
+    val base = clip(shape).background(if (Lumen.material) MaterialTheme.colorScheme.surfaceContainer else LocalGlassColors.current.fallbackTint.copy(alpha = .88f))
     return if (Lumen.material) base else base.border(1.dp, Color.White.copy(.1f), shape)
 }
 
@@ -101,6 +101,14 @@ internal fun PrivateScan(items: List<MediaItem>) {
             (if (ModelDownloads.installed(context) != null) 1 else 0) + (if (OcrModel.installed(context)) 2 else 0)
         }
     }
+    LaunchedEffect(packs, items) {
+        if (!running && !clearing && packs != 0 && progress.second == 0) {
+            val saved = withContext(Dispatchers.IO) {
+                guarded { HiddenIndex(context).use { it.completed(items) } } ?: 0
+            }
+            if (!running && !clearing && saved > 0) progress = saved to items.count { !it.isVideo }
+        }
+    }
     LaunchedEffect(running, clearing) {
         if (!running && !clearing) return@LaunchedEffect
         result = withContext(Dispatchers.IO) {
@@ -124,6 +132,9 @@ internal fun PrivateScan(items: List<MediaItem>) {
             LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.private_count, done, total), color = Lumen.colors.text)
         }
+        if (!running && total > done && result == null) {
+            Text(stringResource(R.string.index_title_paused), color = Lumen.colors.secondary)
+        }
         result?.let {
             Text(when (it) {
                 -3 -> stringResource(R.string.private_cleared)
@@ -135,7 +146,7 @@ internal fun PrivateScan(items: List<MediaItem>) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             VaultButton(enabled = packs != 0 && !clearing && items.any { !it.isVideo }, onClick = {
                 result = null
-                if (!running) progress = 0 to items.count { !it.isVideo }
+                if (!running && total == done) progress = 0 to items.count { !it.isVideo }
                 running = !running
                 if (!running) PrivateChanges.revision++
             }) {

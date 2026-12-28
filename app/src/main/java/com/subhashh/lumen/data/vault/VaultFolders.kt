@@ -209,7 +209,7 @@ object VaultFolders {
             .getStringSet("pins", emptySet()).orEmpty()
         val quickMoved = runCatching {
             QuickHideStore(context.noBackupFilesDir).read().movedFiles
-        }.getOrDefault(emptyMap())
+        }.getOrElse { return emptyList() }
         val vaultRoot = VaultPlain.dir().canonicalPath.trimEnd('/') + "/"
         val protectedByQuick = quickMoved.keys.mapNotNullTo(HashSet()) { raw ->
             val path = runCatching { java.io.File(raw).canonicalPath }.getOrDefault(raw)

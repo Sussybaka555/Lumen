@@ -3,6 +3,8 @@ package com.subhashh.lumen
 import android.content.Intent
 import android.graphics.*
 import android.net.Uri
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -89,7 +91,28 @@ class VaultSmokeTest {
             }
             for (name in listOf("Media", "Folders", "Scan", "People", "Quick", "Search", "Info")) {
                 if (name == "People") {
-                    runBlocking { store.indexHidden(media) }
+                    val label = context.getString(R.string.hidden_scan_action)
+                    val node = driver.uiAutomation.rootInActiveWindow
+                        ?.findAccessibilityNodeInfosByText(label)?.firstOrNull()
+                    val bounds = Rect()
+                    node?.getBoundsInScreen(bounds)
+                    // Software rendering can expose a frame before the accessibility tree.
+                    val view = activity.window.decorView
+                    val x = if (bounds.isEmpty) view.width * .5f else bounds.exactCenterX()
+                    val y = if (bounds.isEmpty) view.height * .535f else bounds.exactCenterY()
+                    val now = SystemClock.uptimeMillis()
+                    for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                        val event = MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, x, y, 0)
+                        driver.sendPointerSync(event)
+                        event.recycle()
+                        Thread.sleep(80)
+                    }
+                    val deadline = now + 15000
+                    while (runBlocking { store.remaining(media) } > 0) {
+                        check(SystemClock.uptimeMillis() < deadline) { "Scan Faces did not finish" }
+                        Thread.sleep(100)
+                    }
+                    driver.waitForIdleSync()
                     // A deterministic first card even on devices without detection models.
                     store.createAndAssign("Sample", media.map { it.id })
                     people = store.people().map { p -> p to media.first { it.id == p.coverMediaId } }

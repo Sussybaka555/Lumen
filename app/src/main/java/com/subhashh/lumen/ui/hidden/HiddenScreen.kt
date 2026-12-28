@@ -871,7 +871,7 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
                     emptyCandidates = null
                     scope.launch {
                         val (removed, folders) = withContext(Dispatchers.IO) {
-                            val count = VaultFolders.deleteEmpty(context, targets)
+                            val count = VaultFolders.pruneEmpty(context, targets)
                             count to VaultFolders.folders(context)
                         }
                         onOrganized(folders)

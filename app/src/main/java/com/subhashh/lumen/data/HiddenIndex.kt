@@ -44,15 +44,37 @@ internal class HiddenIndex(context: Context) : AutoCloseable {
         db.execSQL("UPDATE OR REPLACE photos SET id=? WHERE id=?", arrayOf(to, from))
     }
 
+    private fun completedIds(items: List<MediaItem>): Set<Long> {
+        val stamps = items.associate { it.id to HiddenFaceStore.fingerprint(it.modified, it.size) }
+        val model = ModelDownloads.installed(app)
+        val ocr = OcrModel.installed(app)
+        val saved = HashSet<Long>()
+        db.rawQuery("SELECT id,stamp,model,vector IS NOT NULL,words IS NOT NULL FROM photos", null).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                if (stamps[id] != c.getLong(1) || (ocr && c.getInt(4) == 0)) continue
+                if (model != null && (c.getString(2) != model.id || c.getInt(3) == 0)) continue
+                saved.add(id)
+            }
+        }
+        return saved
+    }
+
+    fun completed(items: List<MediaItem>) = completedIds(items.filter { it.id < 0 && !it.isVideo }).size
+
     suspend fun scan(items: List<MediaItem>, progress: (Int, Int) -> Unit): Int {
         val photos = items.filter { it.id < 0 && !it.isVideo }
         val model = ModelDownloads.installed(app)
         val ocr = OcrModel.installed(app)
         if (model == null && !ocr) return -1
+        val saved = completedIds(photos)
+        val pending = photos.filterNot { it.id in saved }
+        progress(saved.size, photos.size)
+        if (pending.isEmpty()) return 0
         var failed = 0
         guarded { model?.let { OnnxEmbedder(it.dir(app), it.spec, 2, npu = if (File(it.dir(app), it.spec.visualFile).isFile) null else Npu.searchModel(app, it)) } }.use { encoder ->
             guarded { if (ocr) TextReader(OcrModel.dir(app), OcrModel.recFile(app), 2, npu = Npu.textDetector(app)) else null }.use { reader ->
-                for ((i, item) in photos.withIndex()) {
+                for ((i, item) in pending.withIndex()) {
                     yield()
                     val stamp = HiddenFaceStore.fingerprint(item.modified, item.size)
                     val ok = guarded {
@@ -86,7 +108,7 @@ internal class HiddenIndex(context: Context) : AutoCloseable {
                         complete()
                     }
                     if (ok != true) failed++
-                    progress(i + 1, photos.size)
+                    progress(saved.size + i + 1, photos.size)
                 }
             }
         }

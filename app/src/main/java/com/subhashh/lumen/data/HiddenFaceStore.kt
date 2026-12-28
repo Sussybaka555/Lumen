@@ -93,6 +93,7 @@ class HiddenFaceStore internal constructor(context: Context) :
     }
 
     private fun clearIndex(db: SQLiteDatabase) {
+        db.execSQL("DROP TABLE IF EXISTS hidden_face_models")
         for (table in listOf("hidden_person_media", "hidden_face_signatures", "hidden_indexed", "hidden_people"))
             db.delete(table, null, null)
     }
@@ -131,6 +132,9 @@ class HiddenFaceStore internal constructor(context: Context) :
             if (!it.moveToFirst()) return@transaction
         }
         db.execSQL("INSERT OR IGNORE INTO hidden_person_media SELECT ?,media_id FROM hidden_person_media WHERE person_id=?", arrayOf(into, from))
+        db.execSQL("CREATE TABLE IF NOT EXISTS hidden_face_models(person_id INTEGER PRIMARY KEY, model TEXT)")
+        db.execSQL("UPDATE OR REPLACE hidden_face_models SET person_id=? WHERE person_id=? AND NOT EXISTS " +
+            "(SELECT 1 FROM hidden_face_signatures WHERE person_id=?)", arrayOf(into, from, into))
         db.execSQL("UPDATE OR IGNORE hidden_face_signatures SET person_id=? WHERE person_id=?", arrayOf(into, from))
         db.execSQL("DELETE FROM hidden_person_media WHERE person_id=?", arrayOf(from))
         cleanupPerson(db, from)
