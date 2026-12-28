@@ -100,7 +100,6 @@ fun SelectionTopControls(
 fun SelectionActionBar(
     backdrop: Backdrop,
     hasSelection: Boolean,
-    hasHiddenFolders: Boolean,
     inTrash: Boolean,
     /** Hidden section: Share, Unhide, Delete (permanent), More. */
     inHidden: Boolean,
@@ -117,6 +116,7 @@ fun SelectionActionBar(
     modifier: Modifier = Modifier,
     /** Wide windows: the actions stand in a column on the right edge, where the side bar was. */
     vertical: Boolean = false,
+    hasHiddenFolders: Boolean = false,
 ) {
     val colors = LocalGlassColors.current
     val idle = colors.content.copy(alpha = 0.35f)
