@@ -74,8 +74,19 @@ class RecoveryTest {
         assertEquals("Aniyomi/", names.folder("Pictures/Aniyomi/"))
         // Backdrops/ is occupied by a different origin, so reuse empty Backdrops (2)/ before minting (3).
         assertEquals("Backdrops (2)/", names.folder("Pictures/Backdrops/"))
-        // Already claimed in the same session, so a third distinct parent gets Backdrops (3)/.
-        assertEquals("Backdrops (3)/", names.folder("Pictures/ThirdBackdrops/"))
+        // Already claimed in the same session, so a third distinct parent with the same leaf gets Backdrops (3)/.
+        assertEquals("Backdrops (3)/", names.folder("DCIM/Backdrops/"))
+    }
+}
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+class HiddenCoverTest {
+    @Test fun preferredThenNewestPhotoThenVideo() {
+        val media = listOf(com.subhashh.lumen.data.media(1), com.subhashh.lumen.data.media(2),
+            com.subhashh.lumen.data.media(3, isVideo = true))
+        fun order(id: Long) = com.subhashh.lumen.ui.hidden.coverCandidates(media, id).map { it.id }
+        assertEquals(listOf(1L, 2L, 3L), order(1))
+        assertEquals(listOf(2L, 1L, 3L), order(99))
     }
 
     @Test fun removableEmptyFoldersRespectsPinsEncryptedQuickHideAndChildren() {
@@ -90,16 +101,5 @@ class RecoveryTest {
             protectedPaths = setOf("quick/"),
         )
         assertEquals(listOf("EmptyA/", "Parent/Child/"), found)
-    }
-}
-
-@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
-class HiddenCoverTest {
-    @Test fun preferredThenNewestPhotoThenVideo() {
-        val media = listOf(com.subhashh.lumen.data.media(1), com.subhashh.lumen.data.media(2),
-            com.subhashh.lumen.data.media(3, isVideo = true))
-        fun order(id: Long) = com.subhashh.lumen.ui.hidden.coverCandidates(media, id).map { it.id }
-        assertEquals(listOf(1L, 2L, 3L), order(1))
-        assertEquals(listOf(2L, 1L, 3L), order(99))
     }
 }
