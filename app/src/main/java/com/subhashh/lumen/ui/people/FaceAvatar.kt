@@ -6,8 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.unit.dp
+import com.subhashh.lumen.data.HiddenFaceStore
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -62,7 +61,7 @@ fun FaceAvatar(item: MediaItem, box: List<Float>, modifier: Modifier = Modifier,
             .clip(if (square) Lumen.shapes.cover else CircleShape)
             .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.08f)),
     ) {
-        AsyncImage(
+        if (item.uri.toString().isNotBlank()) AsyncImage(
             model = remember(item.version, box) {
                 ImageRequest.Builder(context)
                     .data(GridThumbnail(item, photoPx))
@@ -80,6 +79,7 @@ fun FaceAvatar(item: MediaItem, box: List<Float>, modifier: Modifier = Modifier,
 
 /** Long side to load a photo at so its face crop is about [FacePx] across; a few sizes, for cache hits. */
 private fun photoSizeFor(box: List<Float>): Int {
+    if (!HiddenFaceStore.validBox(box)) return 512
     val faceShare = maxOf(box[2] - box[0], box[3] - box[1]).coerceAtLeast(0.01f) * Margin
     val needed = ceil(FacePx / faceShare).toInt()
     return listOf(512, 1024, 2048).firstOrNull { it >= needed } ?: 2048
@@ -93,6 +93,8 @@ private class FaceCrop(private val box: List<Float>) : Transformation() {
     override val cacheKey = "faceCrop:${box.joinToString(",")}"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
+        if (input.isRecycled) return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        if (!HiddenFaceStore.validBox(box)) return input
         val cx = (box[0] + box[2]) / 2 * input.width
         val cy = (box[1] + box[3]) / 2 * input.height
         val side = (maxOf((box[2] - box[0]) * input.width, (box[3] - box[1]) * input.height) * Margin)
@@ -101,6 +103,6 @@ private class FaceCrop(private val box: List<Float>) : Transformation() {
         // Slide the square inside the photo rather than shrinking it at the edges.
         val left = (cx - side / 2).roundToInt().coerceIn(0, input.width - s)
         val top = (cy - side / 2).roundToInt().coerceIn(0, input.height - s)
-        return Bitmap.createBitmap(input, left, top, s, s)
+        return HiddenFaceStore.guarded { Bitmap.createBitmap(input, left, top, s, s) } ?: input
     }
 }

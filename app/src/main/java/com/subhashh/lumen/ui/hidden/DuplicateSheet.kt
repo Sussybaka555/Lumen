@@ -86,7 +86,7 @@ internal fun DuplicateSheet(media: List<MediaItem>, refresh: (List<String>) -> U
         }
     }
     val group = groups?.firstOrNull()
-    ModalBottomSheet(onDismissRequest = { if (!busy) close() }, containerColor = colors.sheet) {
+    ModalBottomSheet(onDismissRequest = { if (!busy) close() }, shape = Lumen.shapes.dialog, containerColor = vaultSurface()) {
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Text(stringResource(R.string.dup_exact), style = Lumen.type.dialogTitle, color = colors.text)
             if (groups == null || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -94,26 +94,26 @@ internal fun DuplicateSheet(media: List<MediaItem>, refresh: (List<String>) -> U
             else {
                 LazyColumn(Modifier.heightIn(max = 300.dp)) {
                     items(group) { item ->
-                        Row(Modifier.fillMaxWidth().clickable { chosen = item }.padding(vertical = 6.dp)) {
+                        Row(Modifier.fillMaxWidth().vaultCard().clickable { chosen = item }.padding(vertical = 6.dp)) {
                             RadioButton((chosen ?: group.first()) == item, onClick = { chosen = item })
                             Box(Modifier.size(72.dp)) { Cover(item) }
                             Text(item.relativePath + item.name, Modifier.weight(1f).padding(8.dp), color = colors.text)
                         }
                     }
                 }
-                TextButton(onClick = { keep = group.first() }) { Text(stringResource(R.string.dup_keep_best), color = colors.text) }
-                TextButton(onClick = { keep = chosen ?: group.first() }) { Text(stringResource(R.string.dup_keep_selected), color = colors.text) }
-                TextButton(onClick = { groups = groups?.drop(1); chosen = null }) { Text(stringResource(R.string.dup_keep_all), color = colors.text) }
+                VaultButton(onClick = { keep = group.first() }) { Text(stringResource(R.string.dup_keep_best), color = colors.text) }
+                VaultButton(onClick = { keep = chosen ?: group.first() }) { Text(stringResource(R.string.dup_keep_selected), color = colors.text) }
+                VaultButton(onClick = { groups = groups?.drop(1); chosen = null }) { Text(stringResource(R.string.dup_keep_all), color = colors.text) }
             }
         }
     }
     val survivor = keep
-    if (survivor != null && group != null) AlertDialog(onDismissRequest = { keep = null },
+    if (survivor != null && group != null) AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = { keep = null },
         title = { Text(stringResource(R.string.main_delete_forever), color = colors.text) },
         text = { Text(stringResource(R.string.main_delete_hidden_message) + "\n" +
             stringResource(R.string.dup_keep_selected) + " · " + survivor.relativePath + survivor.name, color = colors.text) },
-        dismissButton = { TextButton(onClick = { keep = null }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
-        confirmButton = { TextButton(onClick = {
+        dismissButton = { VaultButton(onClick = { keep = null }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
+        confirmButton = { VaultButton(onClick = {
             keep = null
             busy = true
             scope.launch {

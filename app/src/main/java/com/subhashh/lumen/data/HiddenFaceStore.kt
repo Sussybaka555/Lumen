@@ -2,6 +2,8 @@ package com.subhashh.lumen.data
 
 import android.content.ContentValues
 import android.content.Context
+import com.subhashh.lumen.ai.FaceModel
+import com.subhashh.lumen.ai.FaceReader
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.PointF
@@ -35,8 +37,10 @@ data class HiddenPerson(
  * Isolated face detection, clustering, and person storage for Hidden vault items.
  * Never shares rows, IDs, or cover thumbnails with [com.subhashh.lumen.ai.FaceStore].
  */
-class HiddenFaceStore private constructor(context: Context) :
+class HiddenFaceStore internal constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, "hidden_faces.db", null, 3) {
+
+    private val app = context.applicationContext
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -103,8 +107,10 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     suspend fun remaining(items: List<MediaItem>): Int = withContext(indexing) {
-        val already = indexedMap()
-        items.count { eligibleForScan(it) && needsScan(already[it.id], it.modified, it.size) }
+        guarded {
+            val already = indexedMap()
+            items.count { eligibleForScan(it) && needsScan(already[it.id], it.modified, it.size) }
+        } ?: items.size
     }
 
     val generation = MutableStateFlow(0)
@@ -163,7 +169,7 @@ class HiddenFaceStore private constructor(context: Context) :
                 if (members.isEmpty()) continue
                 val cover = if (rawCover in members) rawCover else members.first()
                 out.add(HiddenPerson(id = id, name = name, mediaIds = members, coverMediaId = cover,
-                    box = if (cover == rawCover) c.getString(3)?.split(",")?.map { it.toFloat() }.orEmpty() else emptyList()))
+                    box = if (cover == rawCover) parseBox(c.getString(3)) else emptyList()))
             }
         }
         return out.sortedWith(compareBy<HiddenPerson> { it.name == null }.thenByDescending { it.mediaIds.size })
@@ -309,7 +315,7 @@ class HiddenFaceStore private constructor(context: Context) :
 
     suspend fun indexHidden(items: List<MediaItem>) = withContext(indexing) {
         try {
-            val photos = items.filter(::eligibleForScan)
+            val photos = items.toList().distinctBy { it.id }.filter(::eligibleForScan)
             if (photos.isEmpty()) return@withContext
             val already = indexedMap()
             val todo = photos.filter { needsScan(already[it.id], it.modified, it.size) }
@@ -320,6 +326,10 @@ class HiddenFaceStore private constructor(context: Context) :
             val revision = generation.value
             var changed = false
             var firstMatch = true
+            val neural = guarded {
+                if (FaceModel.installed(app)) FaceReader(app, FaceModel.dir(app), 2, FaceModel.recognizer(app)) else null
+            }
+            neural.use { reader ->
             for ((index, item) in todo.withIndex()) {
                 yield()
                 if (revision != generation.value) return@withContext
@@ -329,11 +339,26 @@ class HiddenFaceStore private constructor(context: Context) :
                     changed = false
                 }
                 try {
-                    val bmp = decodeForDetection(item) ?: continue
+                    val bmp = decodeForDetection(item)
+                    if (bmp == null) {
+                        markIndexed(item.id, fingerprint(item.modified, item.size))
+                        continue
+                    }
                     try {
-                        if (!bmp.isRecycled && bmp.config == Bitmap.Config.RGB_565 && bmp.width >= 2 && bmp.height >= 2 && bmp.width % 2 == 0) {
+                        val found = reader?.let { guarded { it.read(bmp) } }
+                        if (found != null && reader != null) {
+                            for (face in found) {
+                                val box = face.box.map { it.coerceIn(0f, 1f) }
+                                if (!validBox(box) || face.vector.any { !it.isFinite() } ||
+                                    face.quality < reader.recognizer.minQuality) continue
+                                matchOrCreateCluster(item.id, face.vector, box.joinToString(","),
+                                    reader.recognizer.id, reader.recognizer.samePerson)
+                                if (firstMatch) bump() else changed = true
+                                firstMatch = false
+                            }
+                        } else if (!bmp.isRecycled && bmp.config == Bitmap.Config.RGB_565 && bmp.width >= 2 && bmp.height >= 2 && bmp.width % 2 == 0) {
                             val faces = Array<FaceDetector.Face?>(4) { null }
-                            val count = FaceDetector(bmp.width, bmp.height, faces.size).findFaces(bmp, faces)
+                            val count = FaceDetector(bmp.width, bmp.height, faces.size).findFaces(bmp, faces).coerceIn(0, faces.size)
                             val seen = mutableListOf<Pair<Float, Float>>()
                             for (i in 0 until count) {
                                 val face = faces[i] ?: continue
@@ -357,14 +382,16 @@ class HiddenFaceStore private constructor(context: Context) :
                     markIndexed(item.id, fingerprint(item.modified, item.size))
                 } catch (ce: CancellationException) {
                     throw ce
-                } catch (error: Exception) {
+                } catch (error: Throwable) {
                     android.util.Log.w("HiddenFaces", error.javaClass.simpleName)
                 }
+            }
             }
             if (remaining(photos) == 0) saveState("done")
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Exception) {
+        } catch (error: Throwable) {
+            android.util.Log.w("HiddenFaces", error.javaClass.simpleName)
         } finally {
             progress.value = null
             bump()
@@ -409,14 +436,17 @@ class HiddenFaceStore private constructor(context: Context) :
         )
     }
 
-    private fun matchOrCreateCluster(mediaId: Long, sig: FloatArray, box: String) {
+    private fun matchOrCreateCluster(mediaId: Long, sig: FloatArray, box: String,
+        model: String = "legacy", threshold: Float = .82f) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             var bestId = -1L
             var bestSim = -1f
             var centroid = sig
-            db.rawQuery("SELECT person_id, sig FROM hidden_face_signatures", null).use { c ->
+            // v3 legacy rows predate model identifiers. Keep incompatible vectors separate.
+            db.execSQL("CREATE TABLE IF NOT EXISTS hidden_face_models(person_id INTEGER PRIMARY KEY, model TEXT)")
+            db.rawQuery("SELECT s.person_id, s.sig FROM hidden_face_signatures s LEFT JOIN hidden_face_models m ON s.person_id=m.person_id WHERE coalesce(m.model,'legacy')=? AND length(s.sig)=?", arrayOf(model, (sig.size * 4).toString())).use { c ->
                 while (c.moveToNext()) {
                     val pid = c.getLong(0)
                     val other = bytesToFloats(c.getBlob(1))
@@ -428,7 +458,7 @@ class HiddenFaceStore private constructor(context: Context) :
                     }
                 }
             }
-            val targetId = if (bestId > 0L && bestSim >= 0.82f) {
+            val targetId = if (bestId > 0L && bestSim >= threshold) {
                 val n = android.database.DatabaseUtils.longForQuery(db,
                     "SELECT COUNT(*) FROM hidden_person_media WHERE person_id=?", arrayOf(bestId.toString()))
                 val avg = normalized(FloatArray(sig.size) { centroid[it] * n.toFloat() + sig[it] })
@@ -453,6 +483,7 @@ class HiddenFaceStore private constructor(context: Context) :
                     },
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
+                db.execSQL("INSERT OR REPLACE INTO hidden_face_models VALUES(?,?)", arrayOf(pid, model))
                 pid
             }
             db.insertWithOnConflict(
@@ -470,7 +501,16 @@ class HiddenFaceStore private constructor(context: Context) :
         }
     }
 
-    private fun decodeForDetection(item: MediaItem): Bitmap? {
+    internal fun decodeForDetection(item: MediaItem): Bitmap? {
+        val decoded = decodePhoto(item) ?: return null
+        return try {
+            evenRgb(decoded)
+        } finally {
+            decoded.recycle()
+        }
+    }
+
+    internal fun decodePhoto(item: MediaItem): Bitmap? {
         fun <T> readVault(block: (InputStream) -> T): T? =
             checkNotNull(Vault.reader(item)).use { reader ->
                 val stream = object : InputStream() {
@@ -506,7 +546,7 @@ class HiddenFaceStore private constructor(context: Context) :
         }
         val raw = decode(opts) ?: return null
         // Skip transparent cutout stickers (mostly empty alpha) so RGB_565 black fill doesn't create bogus faces.
-        if (raw.hasAlpha() && (item.mimeType == "image/png" || item.mimeType == "image/webp") && isMostlyTransparent(raw)) {
+        if (raw.hasAlpha() && isMostlyTransparent(raw)) {
             raw.recycle()
             return null
         }
@@ -525,30 +565,17 @@ class HiddenFaceStore private constructor(context: Context) :
                 if (it !== raw) raw.recycle()
             }
         } else raw
-        val rgb = if (decoded.config == Bitmap.Config.RGB_565) {
-            decoded
-        } else {
-            val converted = decoded.copy(Bitmap.Config.RGB_565, false)
-            decoded.recycle()
-            converted ?: return null
-        }
-        // FaceDetector requires even width >= 2, height >= 2, and RGB_565.
-        val evenW = rgb.width and 1.inv()
-        val evenH = rgb.height and 1.inv()
-        if (evenW < 2 || evenH < 2) {
-            rgb.recycle()
-            return null
-        }
-        if (evenW == rgb.width && evenH == rgb.height) return rgb
-        val cropped = Bitmap.createBitmap(rgb, 0, 0, evenW, evenH)
-        rgb.recycle()
-        return if (cropped.config == Bitmap.Config.RGB_565) {
-            cropped
-        } else {
-            val finalBmp = cropped.copy(Bitmap.Config.RGB_565, false)
-            cropped.recycle()
-            finalBmp
-        }
+        return decoded
+    }
+
+    internal fun evenRgb(decoded: Bitmap): Bitmap? {
+        if (decoded.isRecycled) return null
+        val w = decoded.width and -2
+        val h = decoded.height and -2
+        if (minOf(w, h) < 32) return null
+        val rgb = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+        android.graphics.Canvas(rgb).drawBitmap(decoded, 0f, 0f, null)
+        return rgb
     }
 
     private fun isMostlyTransparent(bmp: Bitmap): Boolean {
@@ -568,6 +595,7 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     private fun extractSignature(bmp: Bitmap, mid: PointF, eyes: Float): Pair<FloatArray, String>? {
+        if (!mid.x.isFinite() || !mid.y.isFinite() || !eyes.isFinite()) return null
         val half = (eyes * 1.4f).coerceAtLeast(8f)
         val left = (mid.x - half).toInt().coerceIn(0, bmp.width - 1)
         val top = (mid.y - half).toInt().coerceIn(0, bmp.height - 1)
@@ -613,9 +641,27 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     companion object {
+        internal fun validBox(b: List<Float>) = b.size == 4 && b.all { it in 0f..1f } &&
+            b[0] < b[2] && b[1] < b[3]
+
+        internal fun parseBox(raw: String?): List<Float> {
+            val parts = raw?.takeIf { it.length <= 128 }?.split(",") ?: return emptyList()
+            return parts.map { it.toFloatOrNull() ?: return emptyList() }.takeIf(::validBox).orEmpty()
+        }
+
+        internal inline fun <T> guarded(action: () -> T): T? = try {
+            action()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (failure: Throwable) {
+            android.util.Log.w("HiddenIndex", failure.javaClass.simpleName)
+            null
+        }
+
         internal fun <T> groups(rows: List<Pair<HiddenPerson, T>>): Pair<List<Pair<HiddenPerson, T>>, List<Pair<HiddenPerson, T>>> {
-            val groups = rows.partition { it.first.name != null || it.first.mediaIds.size >= 2 }
-            return if (groups.first.isEmpty()) rows to emptyList() else groups
+            val unique = rows.distinctBy { it.first.id }
+            val groups = unique.partition { it.first.name != null || it.first.mediaIds.size >= 2 }
+            return if (groups.first.isEmpty()) unique to emptyList() else groups
         }
 
         internal fun eligibleForScan(item: MediaItem): Boolean =
@@ -638,6 +684,7 @@ class HiddenFaceStore private constructor(context: Context) :
         }
 
         internal fun descriptor(gray: FloatArray): FloatArray? {
+            if (gray.size != 64 || gray.any { !it.isFinite() }) return null
             val mean = gray.average().toFloat()
             val sigma = sqrt(gray.map { (it-mean)*(it-mean) }.average()).toFloat()
             if (sigma < 1.5f) return null

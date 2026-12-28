@@ -187,7 +187,7 @@ object VaultPlain {
     }
 
     internal fun isDirectoryEmpty(folder: File): Boolean =
-        folder.isDirectory && folder.listFiles()?.none { it.name != NoMedia } != false
+        folder.isDirectory && folder.listFiles()?.none { it.name != NoMedia || !it.isFile || it.length() != 0L } == true
 
     fun importFolders(
         context: Context,
@@ -606,8 +606,9 @@ object VaultPlain {
         val folder = File(dir(), clean)
         if (!folder.isDirectory) return false
         // The .nomedia marker is ours, not content.
-        if (folder.listFiles()?.any { it.name != NoMedia } == true) return false
-        return folder.deleteRecursively()
+        if (!isDirectoryEmpty(folder)) return false
+        File(folder, NoMedia).delete()
+        return folder.delete()
     }
 
     /** Where the item came from, as a storage-relative path ("Pictures/hot/IMG_1.jpg"); null if unknown. */

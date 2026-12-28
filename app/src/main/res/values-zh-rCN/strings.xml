@@ -1050,8 +1050,7 @@
     <string name="hidden_lock_vault">锁定隐藏相册</string>
     <string name="hidden_progress_hiding">正在隐藏 %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">正在取消隐藏 %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">在应用内保持解锁</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">切换标签页或设置时保持解锁，直到 Lumen 进入后台</string>
+    <string name="settings_keep_hidden_unlocked">离开隐藏空间后锁定</string>
     <string name="settings_kw_keep_hidden_unlocked">隐藏 保险库 解锁 会话 后台 锁定</string>
     <string name="settings_shizuku_status_connected">已连接</string>
     <string name="settings_shizuku_status_permission">需要权限</string>
@@ -1100,4 +1099,21 @@
     <plurals name="hidden_empty_folders_removed">
         <item quantity="other">已移除 %1$d 个空文件夹</item>
     </plurals>
+    <string name="private_tags">标签（用逗号分隔）</string>
+    <string name="private_note">备注</string>
+    <string name="private_edit">标签和备注</string>
+    <string name="private_error">无法访问私人索引</string>
+    <string name="private_title">搜索隐藏照片</string>
+    <string name="private_install">请在设置中安装智能搜索或文字识别</string>
+    <string name="private_visual">仅图像 · 请安装文字识别</string>
+    <string name="private_ocr">仅文字 · 请安装智能搜索</string>
+    <string name="private_both">图像搜索和文字识别</string>
+    <string name="private_count">已检查 %1$d / %2$d</string>
+    <string name="private_cleared">索引已清除</string>
+    <string name="private_done">完成 · 已跳过 %1$d 项</string>
+    <string name="private_scan">扫描</string>
+    <string name="private_clear">清除索引</string>
+    <string name="private_instant">立即</string>
+    <string name="private_minute">1 分钟</string>
+    <string name="private_session">本次会话</string>
 </resources>

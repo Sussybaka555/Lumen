@@ -263,8 +263,7 @@
     <string name="hidden_lock_vault">非表示をロック</string>
     <string name="hidden_progress_hiding">非表示中 %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">再表示中 %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">アプリ内ではロック解除を維持</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">バックグラウンドに移行するまでタブや設定を切り替えてもロック解除を維持します</string>
+    <string name="settings_keep_hidden_unlocked">非表示を離れた後にロック</string>
     <string name="settings_kw_keep_hidden_unlocked">非表示 ロック解除 セッション バックグラウンド</string>
     <string name="settings_shizuku_status_connected">接続済み</string>
     <string name="settings_shizuku_status_permission">権限が必要</string>
@@ -315,4 +314,21 @@
     <plurals name="hidden_empty_folders_removed">
         <item quantity="other">空のフォルダを%1$d件削除しました</item>
     </plurals>
+    <string name="private_tags">タグ（コンマ区切り）</string>
+    <string name="private_note">メモ</string>
+    <string name="private_edit">タグとメモ</string>
+    <string name="private_error">非公開インデックスにアクセスできません</string>
+    <string name="private_title">非表示の写真を検索</string>
+    <string name="private_install">設定でスマート検索または文字認識をインストールしてください</string>
+    <string name="private_visual">画像のみ · 文字認識をインストール</string>
+    <string name="private_ocr">文字のみ · スマート検索をインストール</string>
+    <string name="private_both">画像検索と文字認識</string>
+    <string name="private_count">確認済み %1$d / %2$d</string>
+    <string name="private_cleared">インデックスを消去しました</string>
+    <string name="private_done">完了 · %1$d 件スキップ</string>
+    <string name="private_scan">スキャン</string>
+    <string name="private_clear">インデックスを消去</string>
+    <string name="private_instant">すぐに</string>
+    <string name="private_minute">1 分</string>
+    <string name="private_session">セッション中</string>
 </resources>

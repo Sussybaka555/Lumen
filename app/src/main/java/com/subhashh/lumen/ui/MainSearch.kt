@@ -1,7 +1,5 @@
 package com.subhashh.lumen.ui
 
-import android.provider.Settings
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,6 +9,9 @@ import androidx.compose.runtime.setValue
 import com.subhashh.lumen.R
 import com.subhashh.lumen.ai.SmartSearch
 import com.subhashh.lumen.data.HiddenPerson
+import com.subhashh.lumen.data.HiddenIndex
+import com.subhashh.lumen.data.HiddenFaceStore.Companion.guarded
+import com.subhashh.lumen.ui.hidden.PrivateChanges
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.SearchIndex
@@ -57,17 +58,33 @@ internal fun MainState.searchResults(
     val activeFolders = remember(inHidden, folders, hiddenFolders, hiddenUtilities) {
         if (inHidden) hiddenUtilities + hiddenFolders else folders
     }
-    val hiddenOrigins by produceState<Map<Long, String>>(emptyMap(), inHidden, activeItems) {
+    val notes by produceState<Map<String, Pair<String, String>>>(emptyMap(), inHidden, PrivateChanges.revision, searching) {
+        value = if (!inHidden || !searching) emptyMap() else withContext(Dispatchers.IO) {
+            guarded { HiddenIndex(context).use { it.notes() } }.orEmpty()
+        }
+    }
+    val privateHits by produceState<List<Long>>(emptyList(), inHidden, searching, searchQuery, activeItems, PrivateChanges.revision) {
+        value = emptyList()
+        val q = searchQuery.trim()
+        if (inHidden && searching && q.isNotEmpty()) {
+            delay(300)
+            value = withContext(Dispatchers.IO) {
+                guarded { HiddenIndex(context).use { it.matches(q, activeItems.orEmpty()) } }.orEmpty()
+            }
+        }
+    }
+    val hiddenOrigins by produceState<Map<Long, String>>(emptyMap(), inHidden, activeItems, notes) {
         if (!inHidden || activeItems.isNullOrEmpty()) {
             value = emptyMap()
             return@produceState
         }
         value = withContext(Dispatchers.IO) {
             val byPath = com.subhashh.lumen.data.vault.VaultPlain.originsSnapshot()
-            if (byPath.isEmpty()) emptyMap()
-            else activeItems.mapNotNull { item ->
+            activeItems.mapNotNull { item ->
                 val rel = item.relativePath + item.name
-                byPath[rel]?.let { item.id to it }
+                val photo = notes[item.id.toString()]
+                val folder = notes[com.subhashh.lumen.data.CollectionKeys.hiddenFolder(item.bucketId)]
+                item.id to listOfNotNull(byPath[rel], photo?.first, photo?.second, folder?.first, folder?.second).joinToString(" ")
             }.toMap()
         }
     }
@@ -162,7 +179,7 @@ internal fun MainState.searchResults(
     // Exact name, folder and date matches first, then people of that name and photos with the
     // words in them (newest first), then Smart Search's, best first; each photo once.
     // With Search Details, one section per way of matching instead, each complete on its own.
-    val searchSections = remember(inHidden, keywordResults, captionMatches, personMatches, hiddenPersonMatches, peopleGroup, queryPhrases, textMatches, smartHits, activeItems, searchDetails) {
+    val searchSections = remember(inHidden, privateHits, keywordResults, captionMatches, personMatches, hiddenPersonMatches, peopleGroup, queryPhrases, textMatches, smartHits, activeItems, searchDetails) {
         // Quoted: exact text only, no name or date matches.
         val keyword = if (queryPhrases != null && !inHidden) emptyList() else keywordResults ?: return@remember null
         val byId = activeItems.orEmpty().associateBy { it.id }
@@ -173,14 +190,15 @@ internal fun MainState.searchResults(
             peopleGroup?.map { it.mediaIds }?.reduce { a, b -> a intersect b }?.toList()
                 ?: personMatches.flatMap { it.first.mediaIds }
         }
-        if (!searchDetails) {
+        if (!searchDetails || inHidden) {
             val seen = keyword.mapTo(HashSet()) { it.id }
             val ofCaptions = captionMatches.orEmpty().mapNotNull { byId[it] }.filter { seen.add(it.id) }.sortedByDescending { it.takenAt }
             val ofPeople = personIds.mapNotNull { byId[it] }
                 .filter { seen.add(it.id) }.sortedByDescending { it.takenAt }
             val ofText = textMatches.orEmpty().mapNotNull { byId[it] }.filter { seen.add(it.id) }.sortedByDescending { it.takenAt }
             val ofSmart = smartHits.orEmpty().mapNotNull { hit -> byId[hit.mediaId]?.takeIf { seen.add(it.id) } }
-            return@remember listOf(SearchSection(SearchSection.All, 0, keyword + ofCaptions + ofPeople + ofText + ofSmart))
+            return@remember listOf(SearchSection(SearchSection.All, 0, keyword.filter { it.id in byId } + ofCaptions + ofPeople + ofText + ofSmart +
+                (if (inHidden) privateHits.mapNotNull { byId[it] }.filter { seen.add(it.id) } else emptyList())))
         }
         listOf(
             SearchSection(SearchSection.Names, R.string.main_search_section_names, keyword),
@@ -215,10 +233,10 @@ internal fun MainState.searchResults(
             terms.all { term -> words.any { SearchIndex.matchScore(term, it) > 0 } }
         }
     }
-    val searchSuggestions = remember(inHidden, activeItems, hiddenFolders, activeFolders) {
+    val searchSuggestions = remember(inHidden, activeItems, hiddenFolders, activeFolders, notes) {
         if (inHidden) {
             val topHidden = hiddenFolders.filter { it.count > 0 }.sortedByDescending { it.count }.take(4).map { it.title }
-            (listOf("Videos", "Favorites", "GIFs") + topHidden).distinct()
+            (notes.values.flatMap { it.first.split(",") }.map { it.trim() }.filter { it.isNotEmpty() } + listOf("Videos", "Favorites", "GIFs") + topHidden).distinct()
         } else {
             val years = activeItems.orEmpty().asReversed().asSequence()
                 .map { java.util.Calendar.getInstance().apply { timeInMillis = it.takenAt }.get(java.util.Calendar.YEAR).toString() }

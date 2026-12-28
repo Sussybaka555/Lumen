@@ -84,6 +84,12 @@ object VaultFolders {
         }
         if (Vault.renameFolder(context, source, target) != encrypted) return false
         val prefs = LumenPrefs(context)
+        runCatching {
+            com.subhashh.lumen.data.HiddenIndex(context).use {
+                it.move(com.subhashh.lumen.data.CollectionKeys.hiddenFolder(bucketId(source)),
+                    com.subhashh.lumen.data.CollectionKeys.hiddenFolder(bucketId(target)))
+            }
+        }
         val registry = prefs.hiddenFolders
         if (registry.any { it == source || it.startsWith(source) }) {
             prefs.hiddenFolders = registry.mapTo(HashSet()) {
@@ -272,8 +278,14 @@ object VaultFolders {
     /** Deletes any plain vault subfolder in [candidates] that became empty after an edit. */
     suspend fun pruneEmpty(context: Context, candidates: Collection<String>): Int {
         if (candidates.isEmpty()) return 0
-        val empty = removableEmptyFolders(context, candidates)
-        return deleteEmpty(context, empty)
+        val paths = candidates.mapNotNull(::path).flatMap { folder ->
+            generateSequence(folder) { it.trimEnd('/').substringBeforeLast('/', "").takeIf(String::isNotEmpty)?.plus("/") }.toList()
+        }.toSet()
+        var removed = 0
+        for (level in paths.groupBy { it.count { c -> c == '/' } }.toSortedMap(reverseOrder()).values) {
+            removed += deleteEmpty(context, removableEmptyFolders(context, level))
+        }
+        return removed
     }
 
     /** Keeps [folder] listed even while it's empty. */

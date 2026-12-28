@@ -403,8 +403,7 @@
     <string name="hidden_lock_vault">Bloquear Ocultos</string>
     <string name="hidden_progress_hiding">Ocultando %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">Mostrando %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">Mantener desbloqueado en la app</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">Permanecer desbloqueado al cambiar de pestaña o ajustes hasta que Lumen pase a segundo plano</string>
+    <string name="settings_keep_hidden_unlocked">Bloquear al salir de Ocultos</string>
     <string name="settings_kw_keep_hidden_unlocked">oculto bóveda desbloquear sesión segundo plano bloquear</string>
     <string name="settings_shizuku_status_connected">Conectado</string>
     <string name="settings_shizuku_status_permission">Permiso requerido</string>
@@ -457,4 +456,21 @@
         <item quantity="one">Se eliminó %1$d carpeta vacía</item>
         <item quantity="other">Se eliminaron %1$d carpetas vacías</item>
     </plurals>
+    <string name="private_tags">Etiquetas (separadas por comas)</string>
+    <string name="private_note">Nota</string>
+    <string name="private_edit">Etiquetas y notas</string>
+    <string name="private_error">No se pudo abrir el índice privado</string>
+    <string name="private_title">Buscar en fotos ocultas</string>
+    <string name="private_install">Instala la búsqueda inteligente o la lectura de texto en Ajustes</string>
+    <string name="private_visual">Solo imágenes · Instala la lectura de texto</string>
+    <string name="private_ocr">Solo texto · Instala la búsqueda inteligente</string>
+    <string name="private_both">Búsqueda visual y lectura de texto</string>
+    <string name="private_count">%1$d de %2$d revisadas</string>
+    <string name="private_cleared">Índice borrado</string>
+    <string name="private_done">Listo · %1$d omitidas</string>
+    <string name="private_scan">Escanear</string>
+    <string name="private_clear">Borrar índice</string>
+    <string name="private_instant">Al instante</string>
+    <string name="private_minute">1 minuto</string>
+    <string name="private_session">Sesión</string>
 </resources>

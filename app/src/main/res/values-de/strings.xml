@@ -233,8 +233,7 @@
     <string name="hidden_lock_vault">Versteckte sperren</string>
     <string name="hidden_progress_hiding">Ausblenden %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">Einblenden %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">In der App entsperrt lassen</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">Beim Wechseln von Tabs oder Einstellungen entsperrt bleiben, bis Lumen in den Hintergrund geht</string>
+    <string name="settings_keep_hidden_unlocked">Nach Verlassen des privaten Bereichs sperren</string>
     <string name="settings_kw_keep_hidden_unlocked">versteckt tresor entsperren sitzung hintergrund sperren</string>
     <string name="settings_shizuku_status_connected">Verbunden</string>
     <string name="settings_shizuku_status_permission">Berechtigung erforderlich</string>
@@ -287,4 +286,21 @@
         <item quantity="one">%1$d leerer Ordner entfernt</item>
         <item quantity="other">%1$d leere Ordner entfernt</item>
     </plurals>
+    <string name="private_tags">Tags (durch Kommas getrennt)</string>
+    <string name="private_note">Notiz</string>
+    <string name="private_edit">Tags und Notizen</string>
+    <string name="private_error">Kein Zugriff auf den privaten Index</string>
+    <string name="private_title">Private Fotos durchsuchen</string>
+    <string name="private_install">Intelligente Suche oder Texterkennung in Einstellungen installieren</string>
+    <string name="private_visual">Nur Bildsuche · Texterkennung installieren</string>
+    <string name="private_ocr">Nur Text · Intelligente Suche installieren</string>
+    <string name="private_both">Bildsuche und Texterkennung</string>
+    <string name="private_count">%1$d von %2$d geprüft</string>
+    <string name="private_cleared">Index gelöscht</string>
+    <string name="private_done">Fertig · %1$d übersprungen</string>
+    <string name="private_scan">Scannen</string>
+    <string name="private_clear">Index löschen</string>
+    <string name="private_instant">Sofort</string>
+    <string name="private_minute">1 Minute</string>
+    <string name="private_session">Sitzung</string>
 </resources>

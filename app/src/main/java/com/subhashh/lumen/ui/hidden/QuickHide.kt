@@ -70,7 +70,7 @@ internal fun QuickHide(
     val count = current.folders.size
     val selectedLabel = pluralStringResource(R.plurals.main_n_selected, count, count)
     var expanded by remember { mutableStateOf(false) }
-    if (!editing && progress == null && !confirm) ModalBottomSheet(onDismissRequest = close, containerColor = colors.sheet) {
+    if (!editing && progress == null && !confirm) ModalBottomSheet(onDismissRequest = close, shape = Lumen.shapes.dialog, containerColor = vaultSurface()) {
         LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -116,11 +116,11 @@ internal fun QuickHide(
             }
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false },
+    if (confirm) AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = { confirm = false },
         title = { Text(action, color = colors.text) },
         text = { Text(pluralStringResource(R.plurals.main_folders_selected, count, count), color = colors.text) },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
-        confirmButton = { TextButton(onClick = {
+        dismissButton = { VaultButton(onClick = { confirm = false }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
+        confirmButton = { VaultButton(onClick = {
             confirm = false
             scope.launch {
                 progress = 0 to 0
@@ -135,7 +135,7 @@ internal fun QuickHide(
             }
         }) { Text(action, color = colors.text) } })
     progress?.let { (n, total) ->
-        AlertDialog(onDismissRequest = {}, confirmButton = {}, title = {
+        AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = {}, confirmButton = {}, title = {
             Text(stringResource(if (current.active) R.string.quick_restore else R.string.hidden_progress_hiding, n, total), color = colors.text)
         }, text = { LinearProgressIndicator(Modifier.fillMaxWidth()) })
     }
@@ -152,10 +152,10 @@ internal fun QuickHide(
             library.groupingBy { it.relativePath }.eachCount() +
                 hidden.groupingBy { "/" + it.relativePath }.eachCount()
         }
-        ModalBottomSheet(onDismissRequest = { editing = false }, containerColor = colors.sheet) {
+        ModalBottomSheet(onDismissRequest = { editing = false }, shape = Lumen.shapes.dialog, containerColor = vaultSurface()) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f), color = colors.text)
-                TextButton(onClick = {
+                VaultButton(onClick = {
                     scope.launch {
                         val updated = runCatching { store.update(current, selected) }.getOrNull()
                         if (updated != null) profile = updated else Toast.makeText(context, R.string.quick_failed, Toast.LENGTH_LONG).show()
@@ -165,7 +165,7 @@ internal fun QuickHide(
             }
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 items(choices, key = { it }) { path ->
-                    Row(Modifier.fillMaxWidth().clickable {
+                    Row(Modifier.fillMaxWidth().vaultCard().clickable {
                         selected = if (path in selected) selected - path else selected + path
                     }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(path in selected, onCheckedChange = null)
@@ -184,7 +184,7 @@ internal fun QuickHide(
 @Composable
 private fun QuickGroup(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(Lumen.shapes.card).background(Lumen.colors.card)
-        .border(1.dp, Color.White.copy(.06f), Lumen.shapes.card), content = content)
+        .border(1.dp, Color.White.copy(.1f), Lumen.shapes.card), content = content)
 }
 
 @Composable
@@ -197,7 +197,7 @@ private fun QuickRow(
     open: () -> Unit,
 ) {
     val colors = Lumen.colors
-    Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(16.dp),
+    Row(Modifier.fillMaxWidth().vaultCard().clickable(onClick = open).padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.secondary)
         Text(label, Modifier.weight(1f), color = if (muted) colors.secondary else colors.text,
@@ -213,7 +213,7 @@ internal fun QuickLink(open: () -> Unit) {
     val colors = Lumen.colors
     Box(Modifier.padding(vertical = 8.dp)) {
         QuickGroup {
-            Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(16.dp),
+            Row(Modifier.fillMaxWidth().vaultCard().clickable(onClick = open).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(LumenIcons.Hide, contentDescription = null, tint = colors.accent)
                 Column(Modifier.weight(1f)) {

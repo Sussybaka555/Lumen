@@ -216,6 +216,7 @@ fun SearchScreen(
     hiddenPeople: List<Pair<HiddenPerson, MediaItem>> = emptyList(),
     /** True when searching inside the unlocked Hidden vault (disables AI description hints). */
     inHidden: Boolean = false,
+    privateItems: List<MediaItem> = emptyList(),
 ) {
     val colors = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
@@ -235,6 +236,14 @@ fun SearchScreen(
     val bucket = ImageKeys.thumbBucket(cellPx)
 
     if (query.isBlank()) {
+        if (inHidden) {
+            Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(contentPadding)
+                .padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                com.subhashh.lumen.ui.hidden.PrivateScan(privateItems)
+                Chips(suggestions, onSuggestion)
+            }
+            return
+        }
         Suggestions(recent, suggested, suggestions, contentPadding, onSuggestion, onClearRecent, modifier, topPeople) { onOpenPerson(CollectionKeys.person(it.id)) }
         return
     }

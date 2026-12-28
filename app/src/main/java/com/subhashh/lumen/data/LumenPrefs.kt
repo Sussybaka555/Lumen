@@ -493,6 +493,10 @@ class LumenPrefs(context: Context) {
         get() = prefs.getBoolean(KeyKeepHiddenUnlocked, true)
         set(value) = prefs.edit { putBoolean(KeyKeepHiddenUnlocked, value) }
 
+    var hiddenTimeout: Int
+        get() = prefs.getInt("hidden_timeout", if (keepHiddenUnlocked) -1 else 0)
+        set(value) = prefs.edit { putInt("hidden_timeout", value); putBoolean(KeyKeepHiddenUnlocked, value == -1) }
+
     private companion object {
         const val KeyEncryptHidden = "encrypt_hidden"
         const val KeyKeepHiddenUnlocked = "keep_hidden_unlocked"

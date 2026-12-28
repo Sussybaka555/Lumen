@@ -939,16 +939,16 @@ private fun ColumnScope.PrivacyPage(
             )
         }
         Divider()
-        var keepUnlocked by remember { mutableStateOf(prefs.keepHiddenUnlocked) }
+        var timeout by remember { mutableStateOf(prefs.hiddenTimeout) }
         Anchor("keep-hidden-unlocked", highlight) {
-            ToggleRow(
+            val times = listOf(0, 30, 60, -1)
+            PickerRow(
                 title = stringResource(R.string.settings_keep_hidden_unlocked),
-                subtitle = stringResource(R.string.settings_keep_hidden_unlocked_subtitle),
-                checked = keepUnlocked,
-                onCheckedChange = {
-                    keepUnlocked = it
-                    prefs.keepHiddenUnlocked = it
-                },
+                options = listOf(stringResource(R.string.private_instant),
+                    pluralStringResource(R.plurals.settings_slide_seconds, 30, 30),
+                    stringResource(R.string.private_minute), stringResource(R.string.private_session)),
+                selected = times.indexOf(timeout).coerceAtLeast(0),
+                onSelect = { timeout = times[it]; prefs.hiddenTimeout = timeout },
                 icon = LumenIcons.Lock,
                 iconColor = Blue,
             )

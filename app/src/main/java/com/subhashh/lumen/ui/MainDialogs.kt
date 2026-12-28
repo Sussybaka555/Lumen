@@ -2,9 +2,7 @@ package com.subhashh.lumen.ui
 
 import android.app.Activity
 import android.os.Environment
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -457,6 +455,7 @@ internal fun BoxScope.MainDialogs(
         hiddenBatchProgress?.let { batch ->
             val colors = Lumen.colors
             androidx.compose.material3.AlertDialog(
+                shape = Lumen.shapes.dialog, containerColor = com.subhashh.lumen.ui.hidden.vaultSurface(),
                 onDismissRequest = {},
                 confirmButton = {},
                 title = {

@@ -167,8 +167,7 @@
     <string name="hidden_lock_vault">Blocca Nascosti</string>
     <string name="hidden_progress_hiding">Nascondo %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">Ripristino %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">Mantieni sbloccato nell’app</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">Resta sbloccato cambiando scheda o impostazioni finché Lumen non va in background</string>
+    <string name="settings_keep_hidden_unlocked">Blocca dopo aver lasciato i contenuti nascosti</string>
     <string name="settings_kw_keep_hidden_unlocked">nascosti cassaforte sblocca sessione background blocca</string>
     <string name="settings_shizuku_status_connected">Connesso</string>
     <string name="settings_shizuku_status_permission">Autorizzazione richiesta</string>
@@ -221,4 +220,21 @@
         <item quantity="one">%1$d cartella vuota rimossa</item>
         <item quantity="other">%1$d cartelle vuote rimosse</item>
     </plurals>
+    <string name="private_tags">Tag (separati da virgole)</string>
+    <string name="private_note">Nota</string>
+    <string name="private_edit">Tag e note</string>
+    <string name="private_error">Indice privato non accessibile</string>
+    <string name="private_title">Cerca nelle foto nascoste</string>
+    <string name="private_install">Installa ricerca intelligente o lettura testo nelle impostazioni</string>
+    <string name="private_visual">Solo immagini · Installa lettura testo</string>
+    <string name="private_ocr">Solo testo · Installa ricerca intelligente</string>
+    <string name="private_both">Ricerca visiva e lettura testo</string>
+    <string name="private_count">%1$d di %2$d controllate</string>
+    <string name="private_cleared">Indice cancellato</string>
+    <string name="private_done">Fine · %1$d saltate</string>
+    <string name="private_scan">Scansiona</string>
+    <string name="private_clear">Cancella indice</string>
+    <string name="private_instant">Subito</string>
+    <string name="private_minute">1 minuto</string>
+    <string name="private_session">Sessione</string>
 </resources>

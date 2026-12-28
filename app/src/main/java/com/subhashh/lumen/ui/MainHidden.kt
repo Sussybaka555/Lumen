@@ -600,8 +600,10 @@ internal fun MainState.hiddenActions(
         }
     }
     // Re-lock when Hidden is left only if session-persistent unlock is turned off.
-    LaunchedEffect(openCollection, viewerSource) {
-        if (!prefs.keepHiddenUnlocked && !CollectionKeys.isHidden(openCollection) && !CollectionKeys.isHidden(viewerSource) && lockFlow == null) {
+    LaunchedEffect(openCollection, viewerSource, hiddenUnlocked, lockFlow, settingsPage) {
+        val timeout = prefs.hiddenTimeout
+        if (hiddenUnlocked && timeout >= 0 && !CollectionKeys.isHidden(openCollection) && !CollectionKeys.isHidden(viewerSource) && lockFlow == null) {
+            kotlinx.coroutines.delay(timeout * 1000L)
             hiddenUnlocked = false
         }
     }
@@ -609,6 +611,7 @@ internal fun MainState.hiddenActions(
     LaunchedEffect(hiddenUnlocked) {
         if (!hiddenUnlocked) {
             hiddenTab = com.subhashh.lumen.ui.hidden.HiddenTab.Folders
+            forgetVaultQuery()
             Vault.close()
             Vault.clearCache(appContext)
             viewModel.clearVault()
@@ -619,7 +622,7 @@ internal fun MainState.hiddenActions(
         if (hiddenUnlocked && lockFlow == null && activity?.isChangingConfigurations != true) {
             if (CollectionKeys.isHidden(viewerSource) ||
                 (viewerSource == CollectionKeys.Search && CollectionKeys.isHidden(openCollection))) viewerSource = null
-            if (CollectionKeys.isHidden(openCollection)) openCollection = null
+            if (CollectionKeys.isHidden(openCollection)) { searchQuery = ""; searching = false; openCollection = null }
             hiddenUnlocked = false
         }
     }

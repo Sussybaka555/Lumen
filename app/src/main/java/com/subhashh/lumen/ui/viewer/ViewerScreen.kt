@@ -261,6 +261,10 @@ fun ViewerScreen(
             delay(650)
             snapshotFlow { !pager.isScrollInProgress }.first { it }
         }
+        if (item.id < 0 || inHidden) {
+            liveText.show(item, com.subhashh.lumen.ai.LiveText.read(context, item.toRef(), false))
+            return@LaunchedEffect
+        }
         val (stored, known) = com.subhashh.lumen.ai.LiveText.stored(context, item.toRef())
         if (stored != null || known == com.subhashh.lumen.ai.TextStore.Known.NoText) {
             liveText.show(item, stored)
@@ -268,7 +272,7 @@ fun ViewerScreen(
         }
         if (known == com.subhashh.lumen.ai.TextStore.Known.NotRead) delay(300)
         // Text from Hidden (and encrypted files) stays in memory: the text index on disk is plain.
-        val persist = !inHidden && !com.subhashh.lumen.data.vault.Vault.isVault(item)
+        val persist = item.id >= 0 && !inHidden && !com.subhashh.lumen.data.vault.Vault.isVault(item)
         liveText.show(item, com.subhashh.lumen.ai.LiveText.read(context, item.toRef(), persist))
     }
     // The text models load as the viewer opens, not on its first photo, and stay a little after
@@ -330,6 +334,7 @@ fun ViewerScreen(
     var moreOpen by remember { mutableStateOf(false) }
     // Slideshow: hides the chrome and advances on a timer (Settings → Slideshow: interval, slide
     // or fade, shuffle, repeat); any tap stops it.
+    var hiddenShuffle by remember { mutableStateOf(LumenPrefs(context).slideshowShuffle) }
     var hiddenInterval by remember { mutableStateOf(3) }
     var slideshow by remember { mutableStateOf(slideshowOf != null) }
     val reduceMotion = LocalMotion.current.reduce
@@ -342,7 +347,7 @@ fun ViewerScreen(
         val eligible = items.indices.filter { slideshowOf.isNullOrEmpty() || items[it].id in slideshowOf }
         // What's still to show: the rest in order, or the rest shuffled.
         fun queueAfter(page: Int): ArrayDeque<Int> = ArrayDeque(
-            if (prefs.slideshowShuffle) eligible.filter { it != page }.shuffled() else eligible.filter { it > page },
+            if (if (inHidden) hiddenShuffle else prefs.slideshowShuffle) eligible.filter { it != page }.shuffled() else eligible.filter { it > page },
         )
         var queue = queueAfter(pager.currentPage)
         try {
@@ -350,7 +355,7 @@ fun ViewerScreen(
                 delay((if (inHidden) hiddenInterval else prefs.slideshowSeconds) * 1000L)
                 if (queue.isEmpty()) {
                     if (!prefs.slideshowRepeat) break
-                    queue = if (prefs.slideshowShuffle) queueAfter(pager.currentPage) else ArrayDeque(eligible)
+                    queue = if (if (inHidden) hiddenShuffle else prefs.slideshowShuffle) queueAfter(pager.currentPage) else ArrayDeque(eligible)
                     if (queue.isEmpty()) break
                 }
                 val next = queue.removeFirst()
@@ -444,7 +449,7 @@ fun ViewerScreen(
             readAt = at
             liveText.clear()
             liveText.show(item, null)
-            val persist = !inHidden && !com.subhashh.lumen.data.vault.Vault.isVault(item)
+            val persist = item.id >= 0 && !inHidden && !com.subhashh.lumen.data.vault.Vault.isVault(item)
             val result = com.subhashh.lumen.ai.LiveText.readVideoFrame(context, item.toRef(), at, persist)
             if (p.currentPosition == at && !p.isPlaying) liveText.show(item, result)
         }
@@ -1066,7 +1071,8 @@ fun ViewerScreen(
                 sections = when {
                     external -> externalMenu(context, current)
                     inHidden -> hiddenViewerMenu(context, current, onAssignToPerson, notPerson) + listOf(
-                        listOf(2, 3, 5).map { seconds ->
+                        listOf(MenuItem(context.getString(R.string.settings_shuffle), checked = hiddenShuffle,
+                            keepOpen = true) { hiddenShuffle = !hiddenShuffle }) + listOf(2, 3, 5).map { seconds ->
                             MenuItem(context.getString(R.string.viewer_slideshow) + " · " +
                                 context.resources.getQuantityString(R.plurals.settings_slide_seconds, seconds, seconds)) {
                                 hiddenInterval = seconds

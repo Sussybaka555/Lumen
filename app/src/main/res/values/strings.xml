@@ -1907,8 +1907,7 @@
     <string name="hidden_lock_vault">Lock Hidden</string>
     <string name="hidden_progress_hiding">Hiding %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">Unhiding %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">Keep unlocked in app</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">Stay unlocked while switching tabs or settings until Lumen goes to the background</string>
+    <string name="settings_keep_hidden_unlocked">Lock after leaving Hidden</string>
     <string name="settings_kw_keep_hidden_unlocked">hidden vault unlock session background lock</string>
     <string name="settings_shizuku_status_connected">Connected</string>
     <string name="settings_shizuku_status_permission">Permission required</string>
@@ -1959,4 +1958,21 @@
         <item quantity="one">Removed %1$d empty folder</item>
         <item quantity="other">Removed %1$d empty folders</item>
     </plurals>
+    <string name="private_tags">Tags (comma separated)</string>
+    <string name="private_note">Note</string>
+    <string name="private_edit">Tags and notes</string>
+    <string name="private_error">Could not access the private index</string>
+    <string name="private_title">Hidden search · Photos</string>
+    <string name="private_install">Install Smart Search or Text Reading in Settings</string>
+    <string name="private_visual">Visual search only · Install Text Reading for OCR</string>
+    <string name="private_ocr">Text only · Install Smart Search for visual matches</string>
+    <string name="private_both">Visual search and text reading</string>
+    <string name="private_count">Checked %1$d of %2$d</string>
+    <string name="private_cleared">Index cleared</string>
+    <string name="private_done">Finished · %1$d skipped</string>
+    <string name="private_scan">Scan</string>
+    <string name="private_clear">Clear index</string>
+    <string name="private_instant">Instant</string>
+    <string name="private_minute">1 minute</string>
+    <string name="private_session">Session</string>
 </resources>

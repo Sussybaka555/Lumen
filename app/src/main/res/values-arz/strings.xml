@@ -98,8 +98,7 @@
     <string name="hidden_lock_vault">اقفل المخفي</string>
     <string name="hidden_progress_hiding">بنخفي %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">بنرجع %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">سيبه مفتوح جوه التطبيق</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">يفضل مفتوح وانت بتتنقل في التطبيق لحد ما يروح الخلفية</string>
+    <string name="settings_keep_hidden_unlocked">القفل بعد مغادرة المخفي</string>
     <string name="settings_kw_keep_hidden_unlocked">مخفي خزنة فتح قفل جلسة خلفية</string>
     <string name="settings_shizuku_status_connected">متوصل</string>
     <string name="settings_shizuku_status_permission">محتاج إذن</string>
@@ -152,4 +151,21 @@
         <item quantity="one">اتمسح %1$d فولدر فاضي</item>
         <item quantity="other">اتمسح %1$d فولدرات فاضية</item>
     </plurals>
+    <string name="private_tags">وسوم (افصل بينها بفاصلة)</string>
+    <string name="private_note">ملاحظة</string>
+    <string name="private_edit">الوسوم والملاحظات</string>
+    <string name="private_error">تعذر فتح الفهرس الخاص</string>
+    <string name="private_title">بحث في الصور المخفية</string>
+    <string name="private_install">ثبّت البحث الذكي أو قراءة النص من الإعدادات</string>
+    <string name="private_visual">صور فقط · ثبّت قراءة النص</string>
+    <string name="private_ocr">نص فقط · ثبّت البحث الذكي</string>
+    <string name="private_both">بحث مرئي وقراءة النص</string>
+    <string name="private_count">تم فحص %1$d من %2$d</string>
+    <string name="private_cleared">تم مسح الفهرس</string>
+    <string name="private_done">اكتمل · تم تخطي %1$d</string>
+    <string name="private_scan">فحص</string>
+    <string name="private_clear">مسح الفهرس</string>
+    <string name="private_instant">فورًا</string>
+    <string name="private_minute">دقيقة واحدة</string>
+    <string name="private_session">الجلسة</string>
 </resources>

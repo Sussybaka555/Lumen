@@ -207,6 +207,7 @@ internal fun BoxScope.MainPages(
                             recentSearches = emptyList()
                         },
                         inHidden = inHiddenSearch,
+                        privateItems = if (inHiddenSearch) hidden.orEmpty() else emptyList(),
                         gridState = searchGrid,
                         // Material's field is at the bottom: the page starts right under the status bar.
                         contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 116.dp),

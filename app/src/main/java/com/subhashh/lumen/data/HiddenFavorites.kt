@@ -49,6 +49,7 @@ object HiddenFavorites {
     @Synchronized
     fun purge(context: Context, targetIds: Collection<Long>) {
         if (targetIds.isEmpty()) return
+        runCatching { HiddenIndex(context).use { it.purge(targetIds) } }
         val current = ids(context).toMutableSet()
         if (current.removeAll(targetIds.toSet())) {
             save(context, current)
@@ -57,6 +58,7 @@ object HiddenFavorites {
 
     @Synchronized
     fun remap(context: Context, moves: Map<Long, Long>) {
+        runCatching { HiddenIndex(context).use { index -> moves.forEach { (a, b) -> index.move(a.toString(), b.toString()) } } }
         save(context, ids(context).mapTo(HashSet()) { moves[it] ?: it })
     }
 

@@ -227,8 +227,7 @@
     <string name="hidden_lock_vault">Blochează Ascunse</string>
     <string name="hidden_progress_hiding">Se ascund %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">Se afișează %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">Păstrează deblocat în aplicație</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">Rămâne deblocat la schimbarea filelor sau setărilor până când Lumen trece în fundal</string>
+    <string name="settings_keep_hidden_unlocked">Blocare după ieșirea din Ascunse</string>
     <string name="settings_kw_keep_hidden_unlocked">ascunse seif deblocare sesiune fundal blocare</string>
     <string name="settings_shizuku_status_connected">Conectat</string>
     <string name="settings_shizuku_status_permission">Permisiune necesară</string>
@@ -281,4 +280,21 @@
         <item quantity="one">%1$d folder gol eliminat</item>
         <item quantity="other">%1$d foldere goale eliminate</item>
     </plurals>
+    <string name="private_tags">Etichete (separate prin virgulă)</string>
+    <string name="private_note">Notă</string>
+    <string name="private_edit">Etichete și note</string>
+    <string name="private_error">Indexul privat este inaccesibil</string>
+    <string name="private_title">Caută în pozele ascunse</string>
+    <string name="private_install">Instalează căutarea inteligentă sau citirea textului în Setări</string>
+    <string name="private_visual">Doar imagini · Instalează citirea textului</string>
+    <string name="private_ocr">Doar text · Instalează căutarea inteligentă</string>
+    <string name="private_both">Căutare vizuală și citirea textului</string>
+    <string name="private_count">%1$d din %2$d verificate</string>
+    <string name="private_cleared">Index șters</string>
+    <string name="private_done">Gata · %1$d omise</string>
+    <string name="private_scan">Scanează</string>
+    <string name="private_clear">Șterge indexul</string>
+    <string name="private_instant">Imediat</string>
+    <string name="private_minute">1 minut</string>
+    <string name="private_session">Sesiune</string>
 </resources>

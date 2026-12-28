@@ -1009,8 +1009,7 @@
     <string name="hidden_lock_vault">Verrouiller Masqués</string>
     <string name="hidden_progress_hiding">Masquage %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">Affichage %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">Garder déverrouillé dans l’app</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">Rester déverrouillé en changeant d’onglet ou de paramètres jusqu’à la mise en arrière-plan</string>
+    <string name="settings_keep_hidden_unlocked">Verrouiller après avoir quitté les photos masquées</string>
     <string name="settings_kw_keep_hidden_unlocked">masqué coffre déverrouiller session arrière-plan verrouiller</string>
     <string name="settings_shizuku_status_connected">Connecté</string>
     <string name="settings_shizuku_status_permission">Autorisation requise</string>
@@ -1063,4 +1062,21 @@
         <item quantity="one">%1$d dossier vide supprimé</item>
         <item quantity="other">%1$d dossiers vides supprimés</item>
     </plurals>
+    <string name="private_tags">Étiquettes (séparées par des virgules)</string>
+    <string name="private_note">Note</string>
+    <string name="private_edit">Étiquettes et notes</string>
+    <string name="private_error">Index privé inaccessible</string>
+    <string name="private_title">Recherche dans les photos masquées</string>
+    <string name="private_install">Installez la recherche intelligente ou la lecture de texte dans les réglages</string>
+    <string name="private_visual">Images seules · Installez la lecture de texte</string>
+    <string name="private_ocr">Texte seul · Installez la recherche intelligente</string>
+    <string name="private_both">Recherche visuelle et lecture de texte</string>
+    <string name="private_count">%1$d sur %2$d vérifiées</string>
+    <string name="private_cleared">Index effacé</string>
+    <string name="private_done">Terminé · %1$d ignorées</string>
+    <string name="private_scan">Analyser</string>
+    <string name="private_clear">Effacer l’index</string>
+    <string name="private_instant">Immédiatement</string>
+    <string name="private_minute">1 minute</string>
+    <string name="private_session">Session</string>
 </resources>

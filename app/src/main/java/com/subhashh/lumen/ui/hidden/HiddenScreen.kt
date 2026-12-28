@@ -21,7 +21,6 @@ import com.subhashh.lumen.data.HiddenFaceStore
 import com.subhashh.lumen.ui.people.FaceAvatar
 import com.subhashh.lumen.ui.components.isWideWindow
 import com.subhashh.lumen.ui.components.GlassIconButton
-import com.subhashh.lumen.ui.components.GlassTextButton
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.ui.theme.LocalGlassColors
@@ -36,7 +35,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.TextButton
 import com.subhashh.lumen.data.vault.VaultPlain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -211,7 +209,7 @@ fun HiddenScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val lumenColors = Lumen.colors
-    val shown = com.subhashh.lumen.ui.components.scaledColumns(mediaColumns)
+    val shown = com.subhashh.lumen.ui.components.scaledColumns(mediaColumns.coerceIn(1, 12))
     val width = com.subhashh.lumen.ui.components.pageWidth() - 32.dp
     val density = LocalDensity.current
     val bucket = ImageKeys.thumbBucket(with(density) { width.roundToPx() } / shown)
@@ -268,14 +266,14 @@ fun HiddenScreen(
     val backdrop = rememberLayerBackdrop()
     var confirmScan by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    if (confirmScan) AlertDialog(onDismissRequest = { confirmScan = false },
+    if (confirmScan) AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = { confirmScan = false },
         title = { Text(stringResource(R.string.hidden_reset_faces), color = lumenColors.text) },
         text = { Text(stringResource(R.string.hidden_reset_warning), color = lumenColors.text) },
-        confirmButton = { TextButton(onClick = {
+        confirmButton = { VaultButton(onClick = {
             confirmScan = false
             scope.launch { store.reset(); scanning = true }
         }) { Text(stringResource(R.string.main_reset), color = lumenColors.text) } },
-        dismissButton = { TextButton(onClick = { confirmScan = false }) { Text(stringResource(R.string.common_cancel), color = lumenColors.text) } })
+        dismissButton = { VaultButton(onClick = { confirmScan = false }) { Text(stringResource(R.string.common_cancel), color = lumenColors.text) } })
     Box(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
         when {
@@ -510,14 +508,14 @@ fun HiddenScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
-                                GlassTextButton(backdrop, stringResource(R.string.backup_pause), onClick = { scanning = false })
+                                VaultButton(onClick = { scanning = false }) { Text(stringResource(R.string.backup_pause), color = Lumen.colors.text) }
                             } else if (pending >= 0 && total > 0) {
                                 Spacer(Modifier.height(12.dp))
-                                GlassTextButton(
-                                    backdrop = backdrop,
-                                    text = stringResource(if (pending == 0) R.string.hidden_reset_faces else R.string.hidden_scan_action),
-                                    onClick = { if (pending == 0) confirmScan = true else scanning = true },
-                                )
+                                // This content records the backdrop. Sampling it here recurses on Glass.
+                                VaultButton(onClick = { if (pending == 0) confirmScan = true else scanning = true }) {
+                                    Text(stringResource(if (pending == 0) R.string.hidden_reset_faces else R.string.hidden_scan_action),
+                                        color = Lumen.colors.text)
+                                }
                             }
                         }
                     }
@@ -565,7 +563,7 @@ fun HiddenScreen(
                         cards(primary)
                         if (other.isNotEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                TextButton(onClick = { expanded = !expanded }) {
+                                VaultButton(onClick = { expanded = !expanded }) {
                                     Text(stringResource(R.string.hidden_other, other.size) + if (expanded) " ▴" else " ▾", color = Lumen.colors.text)
                                 }
                             }
@@ -603,7 +601,7 @@ fun HiddenScreen(
                         }
                     }
                     if (peopleTab && hiddenPeople.isNotEmpty() && !scanning && pending > 0) {
-                        TextButton(onClick = { scanning = true }) {
+                        VaultButton(onClick = { scanning = true }) {
                             val count = stringResource(R.string.hidden_scan_count, pending)
                             Text(if (paused) stringResource(R.string.backup_resume) + " · " + count else count,
                                 color = lumenColors.accent)
@@ -611,13 +609,13 @@ fun HiddenScreen(
                     }
                     if (peopleTab && scanning) progress?.let { (done, total) ->
                         Row(Modifier.fillMaxWidth().background(lumenColors.card, Lumen.shapes.card)
-                            .border(1.dp, Color.White.copy(.06f), Lumen.shapes.card).padding(horizontal = 12.dp),
+                            .border(1.dp, Color.White.copy(.1f), Lumen.shapes.card).padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(R.string.hidden_scan_faces, done, total), color = colors.onBackground, fontSize = 13.sp)
                                 androidx.compose.material3.LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(2.dp))
                             }
-                            TextButton(onClick = { scanning = false }) {
+                            VaultButton(onClick = { scanning = false }) {
                                 Text(stringResource(R.string.backup_pause), color = colors.onBackground)
                             }
                         }
@@ -793,7 +791,7 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
     if (health) {
         val videos = items.count { it.isVideo }
         val plain = items.count { VaultPlain.isPlain(it) }
-        AlertDialog(onDismissRequest = { health = false }, title = { Text(stringResource(R.string.hidden_health), color = Lumen.colors.text) },
+        AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = { health = false }, title = { Text(stringResource(R.string.hidden_health), color = Lumen.colors.text) },
             text = {
                 Column {
                     Text(android.text.format.Formatter.formatFileSize(context, items.sumOf { it.size }), color = Lumen.colors.text)
@@ -801,19 +799,19 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
                     Text(stringResource(R.string.data_filter_videos) + " · " + videos, color = Lumen.colors.text)
                     Text(stringResource(R.string.backup_not_encrypted) + " · " + plain, color = Lumen.colors.text)
                     Text(stringResource(R.string.backup_encrypted) + " · " + (items.size - plain), color = Lumen.colors.text)
-                    TextButton(onClick = { organize() }) { Text(title, color = Lumen.colors.text) }
-                    TextButton(onClick = { health = false; reset = true }) { Text(stringResource(R.string.hidden_reset_faces), color = Lumen.colors.text) }
+                    VaultButton(onClick = { organize() }) { Text(title, color = Lumen.colors.text) }
+                    VaultButton(onClick = { health = false; reset = true }) { Text(stringResource(R.string.hidden_reset_faces), color = Lumen.colors.text) }
                 }
-            }, confirmButton = { TextButton(onClick = { health = false }) { Text(stringResource(android.R.string.ok), color = Lumen.colors.text) } })
+            }, confirmButton = { VaultButton(onClick = { health = false }) { Text(stringResource(android.R.string.ok), color = Lumen.colors.text) } })
     }
-    if (reset) AlertDialog(onDismissRequest = { reset = false },
+    if (reset) AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = { reset = false },
         title = { Text(stringResource(R.string.hidden_reset_faces), color = Lumen.colors.text) },
         text = { Text(stringResource(R.string.hidden_reset_warning), color = Lumen.colors.text) },
-        confirmButton = { TextButton(onClick = {
+        confirmButton = { VaultButton(onClick = {
             reset = false
             scope.launch { HiddenFaceStore.of(context).reset() }
         }) { Text(stringResource(R.string.main_reset), color = Lumen.colors.text) } },
-        dismissButton = { TextButton(onClick = { reset = false }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) } })
+        dismissButton = { VaultButton(onClick = { reset = false }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) } })
     Box {
         Icon(
             LumenIcons.More,
@@ -853,7 +851,7 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
         }
     }
     emptyCandidates?.let { candidates ->
-        AlertDialog(
+        AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(),
             onDismissRequest = { emptyCandidates = null },
             title = { Text(stringResource(R.string.hidden_remove_empty_title), color = Lumen.colors.text) },
             text = {
@@ -867,10 +865,10 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
                 }
             },
             dismissButton = {
-                TextButton(onClick = { emptyCandidates = null }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) }
+                VaultButton(onClick = { emptyCandidates = null }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) }
             },
             confirmButton = {
-                TextButton(onClick = {
+                VaultButton(onClick = {
                     val targets = candidates
                     emptyCandidates = null
                     scope.launch {
@@ -890,7 +888,7 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
         )
     }
     if (busy) {
-        AlertDialog(
+        AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(),
             onDismissRequest = {},
             title = { Text(title, color = Lumen.colors.text) },
             text = { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) },
@@ -899,7 +897,7 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
     }
     val plan = preview ?: return
     val total = plan.counts.values.sum()
-    AlertDialog(
+    AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(),
         onDismissRequest = { preview = null },
         title = { Text(title, color = Lumen.colors.text) },
         text = {
@@ -910,10 +908,10 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
             }
         },
         dismissButton = {
-            TextButton(onClick = { preview = null }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) }
+            VaultButton(onClick = { preview = null }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) }
         },
         confirmButton = {
-            TextButton(enabled = total > 0, onClick = {
+            VaultButton(enabled = total > 0, onClick = {
                 preview = null
                 busy = true
                 scope.launch {
@@ -1002,7 +1000,7 @@ private fun PersonMenu(
             close()
         }
     }
-    AlertDialog(onDismissRequest = close, title = {
+    AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = close, title = {
         Text(stringResource(if (merge) R.string.cover_side_merge else R.string.common_rename), color = Lumen.colors.text)
     }, text = {
         Column {
@@ -1010,7 +1008,7 @@ private fun PersonMenu(
                 androidx.compose.foundation.lazy.LazyColumn {
                     items(people.size) { index ->
                         val (other, cover) = people[index]
-                        if (other.id != person.id) Row(Modifier.fillMaxWidth().clickable {
+                        if (other.id != person.id) Row(Modifier.fillMaxWidth().vaultCard().clickable {
                             applyChange { store.merge(person.id, other.id) }
                         }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             FaceAvatar(cover, other.box.ifEmpty { listOf(0f, 0f, 1f, 1f) }, Modifier.size(48.dp))
@@ -1020,13 +1018,13 @@ private fun PersonMenu(
                 }
             } else {
                 OutlinedTextField(name, { name = it }, singleLine = true)
-                TextButton(enabled = people.size > 1, onClick = { merge = true }) { Text(stringResource(R.string.cover_side_merge), color = Lumen.colors.text) }
-                TextButton(onClick = { applyChange { store.hide(person.id) } }) { Text(stringResource(R.string.main_hide_person), color = Lumen.colors.text) }
+                VaultButton(enabled = people.size > 1, onClick = { merge = true }) { Text(stringResource(R.string.cover_side_merge), color = Lumen.colors.text) }
+                VaultButton(onClick = { applyChange { store.hide(person.id) } }) { Text(stringResource(R.string.main_hide_person), color = Lumen.colors.text) }
             }
         }
     }, confirmButton = {
-        if (!merge) TextButton(enabled = name.isNotBlank(), onClick = { applyChange { store.rename(person.id, name) } }) {
+        if (!merge) VaultButton(enabled = name.isNotBlank(), onClick = { applyChange { store.rename(person.id, name) } }) {
             Text(stringResource(R.string.common_save), color = Lumen.colors.text)
         }
-    }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) } })
+    }, dismissButton = { VaultButton(onClick = close) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) } })
 }

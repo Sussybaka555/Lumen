@@ -126,6 +126,7 @@ internal class QuickHideStore(private val dir: File) {
                                 skipped.add(key)
                                 if (!source.exists()) {
                                     if (source.parentFile?.let { it.exists() && !it.canRead() } == true) continue
+                                    emptiedCandidates.add(VaultPlain.folderOf(source))
                                     ids.add(VaultPlain.plainId(source))
                                     VaultPlain.forget(source)
                                 }

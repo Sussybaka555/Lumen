@@ -1,8 +1,6 @@
 package com.subhashh.lumen.ui
 
 import android.content.Context
-import android.provider.MediaStore
-import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -79,7 +77,15 @@ internal class MainState(
     var excludePicker by mutableStateOf(false)
     var tab by tabState
     var searching by searchingState
-    var searchQuery by searchQueryState
+    private var publicQuery by searchQueryState
+    private var vaultQuery by mutableStateOf("")
+    var searchQuery: String
+        get() = if (hiddenUnlocked && com.subhashh.lumen.data.CollectionKeys.isHidden(openCollection)) vaultQuery else publicQuery
+        set(value) {
+            if (hiddenUnlocked && com.subhashh.lumen.data.CollectionKeys.isHidden(openCollection)) vaultQuery = value
+            else publicQuery = value
+        }
+    fun forgetVaultQuery() { vaultQuery = "" }
     /** Keyboard up when search is opened, but not when the field returns after the viewer. */
     var focusSearch by mutableStateOf(false)
     /** Collection open inside the Collections tab, if any. */

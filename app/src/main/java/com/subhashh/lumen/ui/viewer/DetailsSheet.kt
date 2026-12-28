@@ -161,7 +161,7 @@ fun DetailsSheet(
     // Every face here, read again when faces change (one was just named).
     val faceVersion by FaceStore.changes.collectAsState()
     val inPhoto by produceState(emptyList<com.subhashh.lumen.ai.FaceIn>(), item.id, faceVersion) {
-        value = withContext(Dispatchers.IO) { runCatching { FaceStore.of(context).facesIn(item.id) }.getOrDefault(emptyList()) }
+        value = if (item.id < 0) emptyList() else withContext(Dispatchers.IO) { runCatching { FaceStore.of(context).facesIn(item.id) }.getOrDefault(emptyList()) }
     }
     val shown = remember(inPhoto, people) {
         val byId = people.associateBy { it.first.id }
@@ -224,10 +224,12 @@ fun DetailsSheet(
 
         val d = details
         WhenHeader(item, d, colors, onAdjustDate)
+        if (item.id < 0) com.subhashh.lumen.ui.hidden.VaultNotes(item.id.toString()) else {
         val caption by produceState<String?>(null, item.id, captionVersion) {
             value = withContext(Dispatchers.IO) { CaptionStore.of(context).get(item.id) }
         }
         CaptionRow(caption, colors) { onEditCaption(item, caption) }
+        }
         Spacer(Modifier.height(14.dp))
 
         if (shown.isNotEmpty() || waiting.isNotEmpty()) {
@@ -303,7 +305,7 @@ fun DetailsSheet(
         if (d == null) return@Column
         if (material) {
             // Material lays the rest out its own way: what Lumen sees first, then one list of details.
-            WhatLumenSees(item, colors, onSearch, player)
+            if (item.id >= 0) WhatLumenSees(item, colors, onSearch, player)
             MaterialDetails(item, d, colors, showMaps, onOpenMap, onAllowLocation, onRename, onEditMetadata)
             return@Column
         }
@@ -341,7 +343,7 @@ fun DetailsSheet(
             }
         }
 
-        WhatLumenSees(item, colors, onSearch, player)
+        if (item.id >= 0) WhatLumenSees(item, colors, onSearch, player)
 
         Spacer(Modifier.height(10.dp))
         Group(colors) { FileGroup(item, d, colors, onRename) }

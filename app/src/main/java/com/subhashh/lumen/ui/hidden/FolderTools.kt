@@ -60,30 +60,17 @@ internal fun MainState.folderTools(
         FolderTools.revision++
         end()
     }
-    if (dialog != 0) {
+    if (dialog == R.string.folder_info) FolderInfo(keys, media) { dialog = 0 }
+    else if (dialog != 0) {
         var name by remember { mutableStateOf("") }
         val merging = dialog == R.string.folder_merge
-        AlertDialog(onDismissRequest = { dialog = 0 },
+        AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = { dialog = 0 },
             title = { Text(stringResource(dialog), color = colors.text) },
             text = {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (dialog) {
-                        R.string.folder_info -> item {
-                            val videos = media.count { it.isVideo }
-                            val dates = media.map { it.takenAt }.filter { it > 0 }
-                            val format = android.text.format.DateFormat.getDateFormat(appContext)
-                            Column {
-                                Text(stringResource(R.string.hidden_tab_folders) + " · " + keys.size, color = colors.text)
-                                Text(stringResource(R.string.hidden_tab_media) + " · " + media.size, color = colors.text)
-                                Text(stringResource(R.string.data_filter_photos) + " · " + (media.size - videos), color = colors.text)
-                                Text(stringResource(R.string.data_filter_videos) + " · " + videos, color = colors.text)
-                                Text(Formatter.formatFileSize(appContext, media.sumOf { it.size }), color = colors.text)
-                                if (dates.isNotEmpty()) Text(format.format(java.util.Date(dates.min())) + " – " +
-                                    format.format(java.util.Date(dates.max())), color = colors.secondary)
-                            }
-                        }
                         R.string.viewer_make_album_cover -> items(media.filterNot { it.isVideo }) { photo ->
-                            Row(Modifier.fillMaxWidth().clickable {
+                            Row(Modifier.fillMaxWidth().vaultCard().clickable {
                                 display.edit().putLong("cover:$single", photo.id).apply()
                                 dialog = 0
                                 finishChange()
@@ -93,22 +80,22 @@ internal fun MainState.folderTools(
                             }
                         }
                         else -> {
-                            item { OutlinedTextField(name, { name = it }, singleLine = true,
+                            item { OutlinedTextField(name, { name = it }, singleLine = true, shape = Lumen.shapes.field,
                                 label = { Text(stringResource(R.string.main_hidden_new_folder), color = colors.secondary) }) }
                             items(if (merging) paths else (hiddenFolders + "").distinct().minus(paths.toSet())) { path ->
-                                Text(VaultFolders.name(path), Modifier.fillMaxWidth().clickable { name = path.ifEmpty { "/" } }.padding(12.dp),
+                                Text(VaultFolders.name(path), Modifier.fillMaxWidth().vaultCard().clickable { name = path.ifEmpty { "/" } }.padding(12.dp),
                                     color = if (name == path) colors.accent else colors.text)
                             }
                         }
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = { dialog = 0 }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
+            dismissButton = { VaultButton(onClick = { dialog = 0 }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
             confirmButton = {
-                if (merging || dialog == R.string.main_hidden_move_to_folder) TextButton(
+                if (merging || dialog == R.string.main_hidden_move_to_folder) VaultButton(
                     enabled = name.isNotBlank() && VaultFolders.path(name) != null && name.none { it.isISOControl() },
                     onClick = {
-                        val target = VaultFolders.path(name) ?: return@TextButton
+                        val target = VaultFolders.path(name) ?: return@VaultButton
                         dialog = 0
                         scope.launch {
                             hiddenBatchProgress = com.subhashh.lumen.ui.HiddenBatchProgress(false, 0, media.size, R.string.main_hidden_move_to_folder)
@@ -169,4 +156,33 @@ internal fun MainState.folderTools(
         })
         add(MenuItem(stringResource(R.string.folder_info)) { dialog = R.string.folder_info })
     }
+}
+
+@Composable
+internal fun FolderInfo(keys: Set<String>, media: List<MediaItem>, close: () -> Unit) {
+    val single = keys.singleOrNull()
+    val colors = Lumen.colors
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    AlertDialog(shape = Lumen.shapes.dialog, containerColor = vaultSurface(), onDismissRequest = close,
+        title = { Text(stringResource(R.string.folder_info), color = colors.text) },
+        confirmButton = { VaultButton(onClick = close) { Text(stringResource(android.R.string.ok), color = colors.text) } },
+        text = {
+            LazyColumn {
+                item {
+                    val videos = media.count { it.isVideo }
+                    val dates = media.map { it.takenAt }.filter { it > 0 }
+                    val format = android.text.format.DateFormat.getDateFormat(appContext)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (single != null) VaultNotes(single)
+                        Text(stringResource(R.string.hidden_tab_folders) + " · " + keys.size, color = colors.text)
+                        Text(stringResource(R.string.hidden_tab_media) + " · " + media.size, color = colors.text)
+                        Text(stringResource(R.string.data_filter_photos) + " · " + (media.size - videos), color = colors.text)
+                        Text(stringResource(R.string.data_filter_videos) + " · " + videos, color = colors.text)
+                        Text(Formatter.formatFileSize(appContext, media.sumOf { it.size }), color = colors.text)
+                        if (dates.isNotEmpty()) Text(format.format(java.util.Date(dates.min())) + " – " +
+                            format.format(java.util.Date(dates.max())), color = colors.secondary)
+                    }
+                }
+            }
+        })
 }

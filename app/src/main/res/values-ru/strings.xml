@@ -1580,8 +1580,7 @@
     <string name="hidden_lock_vault">Заблокировать скрытое</string>
     <string name="hidden_progress_hiding">Скрытие %1$d / %2$d</string>
     <string name="hidden_progress_unhiding">Возврат %1$d / %2$d</string>
-    <string name="settings_keep_hidden_unlocked">Не блокировать внутри приложения</string>
-    <string name="settings_keep_hidden_unlocked_subtitle">Оставаться разблокированным при переключении вкладок и настроек до сворачивания</string>
+    <string name="settings_keep_hidden_unlocked">Блокировка после выхода из скрытых</string>
     <string name="settings_kw_keep_hidden_unlocked">скрытое хранилище разблокировка сеанс фон блокировка</string>
     <string name="settings_shizuku_status_connected">Подключено</string>
     <string name="settings_shizuku_status_permission">Требуется разрешение</string>
@@ -1632,4 +1631,21 @@
         <item quantity="one">Удалена %1$d пустая папка</item>
         <item quantity="other">Удалено %1$d пустых папок</item>
     </plurals>
+    <string name="private_tags">Метки (через запятую)</string>
+    <string name="private_note">Заметка</string>
+    <string name="private_edit">Метки и заметки</string>
+    <string name="private_error">Нет доступа к личному индексу</string>
+    <string name="private_title">Поиск по скрытым фото</string>
+    <string name="private_install">Установите умный поиск или распознавание текста в настройках</string>
+    <string name="private_visual">Только изображения · Установите распознавание текста</string>
+    <string name="private_ocr">Только текст · Установите умный поиск</string>
+    <string name="private_both">Поиск по изображениям и тексту</string>
+    <string name="private_count">Проверено %1$d из %2$d</string>
+    <string name="private_cleared">Индекс очищен</string>
+    <string name="private_done">Готово · Пропущено %1$d</string>
+    <string name="private_scan">Сканировать</string>
+    <string name="private_clear">Очистить индекс</string>
+    <string name="private_instant">Сразу</string>
+    <string name="private_minute">1 минута</string>
+    <string name="private_session">Сеанс</string>
 </resources>
