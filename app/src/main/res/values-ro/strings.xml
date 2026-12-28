@@ -249,4 +249,19 @@
     <string name="hidden_reset_warning">Ștergi grupurile și numele fețelor ascunse? Scanarea reîncepe în Persoane.</string>
     <string name="hidden_other">Altele (%1$d)</string>
     <string name="hidden_scan_faces">Scanare fețe… %1$d / %2$d</string>
+    <string name="quick_hide_now">Ascunde acum</string>
+    <string name="quick_restore_now">Restaurează acum</string>
+    <string name="quick_visible">Vizibil</string>
+    <string name="quick_manage">Gestionează dosare · %1$d</string>
+    <string name="quick_open">Deschide Ascunse</string>
+    <string name="quick_link">Alege dosare de ascuns sau restaurat împreună</string>
+    <string name="quick_add">Adaugă la ascundere rapidă</string>
+    <string name="quick_remove">Elimină din ascundere rapidă</string>
+    <string name="folder_merge">Combină dosare…</string>
+    <string name="folder_size">Dimensiune totală</string>
+    <string name="folder_sort">Sortează dosare</string>
+    <string name="folder_info">Informații dosare</string>
+    <string name="settings_hidden_screenshots">Protecție ecran</string>
+    <string name="settings_hidden_screenshots_subtitle">Blochează capturile, înregistrările și previzualizările recente în Ascunse</string>
+    <string name="quick_detail">Mută fișierele în Ascunse fără criptare. Restaurarea folosește dosarul de origine înregistrat inclusiv pentru fișierele deja ascunse. Verifică dosarele lipsă și reîncearcă restaurarea.</string>
 </resources>

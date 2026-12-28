@@ -491,8 +491,8 @@
     <string name="settings_encrypt_hidden">加密隐藏内容</string>
     <string name="settings_encrypt_hidden_subtitle">防止其他应用或文件管理器查看这些内容</string>
     <string name="settings_encrypt_weak_lock">加密内容由你的 PIN 或图案保护。如果有人将 Lumen 的保险箱文件夹复制到其他设备，凭借足够的算力，仍可能破解 PIN 或图案。要获得更强的保护，请使用上方的「更改 Lumen 锁」并选择密码。</string>
-    <string name="settings_hidden_screenshots">允许截屏</string>
-    <string name="settings_hidden_screenshots_subtitle">关闭后：「已隐藏」页面无法截屏或录屏，并在最近任务中显示为空白</string>
+    <string name="settings_hidden_screenshots">屏幕隐私保护</string>
+    <string name="settings_hidden_screenshots_subtitle">在已隐藏中禁止截屏、录屏和最近任务预览</string>
     <string name="settings_kw_hidden_screenshots">截屏 截图 录屏 最近任务 安全 隐藏 隐私</string>
     <string name="settings_group_android_permissions">Android 权限</string>
     <string name="settings_permissions_footer">不授予这些权限也能使用 Lumen；授予后可启用所列功能。点击各项会打开 Android 设置。</string>
@@ -1072,4 +1072,17 @@
     <string name="hidden_reset_warning">删除所有隐藏的人脸分组和姓名？进入人物页面后将重新扫描。</string>
     <string name="hidden_other">其他 (%1$d)</string>
     <string name="hidden_scan_faces">正在扫描人脸… %1$d / %2$d</string>
+    <string name="quick_hide_now">立即隐藏</string>
+    <string name="quick_restore_now">立即恢复</string>
+    <string name="quick_visible">可见</string>
+    <string name="quick_manage">管理文件夹 · %1$d</string>
+    <string name="quick_open">打开已隐藏</string>
+    <string name="quick_link">选择一起隐藏或恢复的文件夹</string>
+    <string name="quick_add">添加到快速隐藏</string>
+    <string name="quick_remove">从快速隐藏移除</string>
+    <string name="folder_merge">合并文件夹…</string>
+    <string name="folder_size">总大小</string>
+    <string name="folder_sort">文件夹排序</string>
+    <string name="folder_info">文件夹信息</string>
+    <string name="quick_detail">文件将移入已隐藏，不加密。恢复时会返回原文件夹，已隐藏的文件也需要原路径记录。请检查缺失的文件夹并重试中断的恢复。</string>
 </resources>

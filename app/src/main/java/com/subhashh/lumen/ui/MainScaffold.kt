@@ -128,8 +128,8 @@ private fun MainState.Scaffold(
         }
     }
     // Folder grouping stats each folder for .nomedia, so it runs off the main thread.
-    val hiddenFolderList by produceState<List<HiddenFolder>?>(null, hidden, vaultFolders) {
-        value = hidden?.let { withContext(Dispatchers.IO) { hiddenGroups(it, vaultFolders) } }
+    val hiddenFolderList by produceState<List<HiddenFolder>?>(null, hidden, vaultFolders, com.subhashh.lumen.ui.hidden.FolderTools.revision) {
+        value = hidden?.let { withContext(Dispatchers.IO) { hiddenGroups(it, vaultFolders, com.subhashh.lumen.ui.hidden.FolderTools.prefs(appContext)) } }
     }
     val trash by viewModel.trash.collectAsState()
     // Out of onboarding: always the Library's root, whatever was open before it restarted (Show
@@ -397,7 +397,9 @@ private fun MainState.Scaffold(
         if (hiddenTab != com.subhashh.lumen.ui.hidden.HiddenTab.Media) media else when (hiddenFilter) {
             1 -> media.filterNot { it.isVideo }
             2 -> media.filter { it.isVideo }
-            3 -> media.filter { it.id in hiddenFavoriteIds }
+            3 -> media.filter { it.mimeType.equals("image/gif", true) || it.name.endsWith(".gif", true) }
+            4 -> media.filter { it.id in hiddenFavoriteIds }
+            5 -> media.filter { it.size >= 10L * 1024 * 1024 }
             else -> media
         }
     }
@@ -766,7 +768,6 @@ private fun MainState.Scaffold(
     val confirmDelete = hiddenActions.confirmDelete
     val fileActions = fileActions(toast, endSelection)
     val excludeFolders = fileActions.excludeFolders
-    val excludeFromHidden = fileActions.excludeFromHidden
     val withWriteAccess = fileActions.withWriteAccess
     val finish = fileActions.finish
     val toAlbum = fileActions.toAlbum
@@ -956,7 +957,7 @@ private fun MainState.Scaffold(
             if (!tabBarHidden) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(navBottom + 116.dp)
                 .graphicsLayer { alpha = tabBarAlpha }
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
-                    androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = .58f)))))
+                    androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = .62f), androidx.compose.ui.graphics.Color.Black.copy(alpha = .90f)))))
             GlassTabBar(
                 backdrop = backdrop,
                 enabled = !tabBarHidden,
@@ -1021,7 +1022,7 @@ private fun MainState.Scaffold(
                 .padding(top = 64.dp, end = 16.dp),
         )
 
-        MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, customPersonOf, hiddenPersonOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, excludeFromHidden, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, hiddenActions.deleteFolder)
+        MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, customPersonOf, hiddenPersonOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, hiddenActions.deleteFolder)
 
         MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, customPersonOf, hiddenPersonOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, hiddenActions.hideToLastFolder, hiddenActions.lastHiddenFolder, unhide, shareHidden, deleteHidden, confirmDelete)
 

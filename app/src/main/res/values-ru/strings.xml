@@ -875,8 +875,8 @@
     <string name="settings_encrypt_hidden">Зашифровать скрытые файлы</string>
     <string name="settings_encrypt_hidden_subtitle">Чтобы другие приложения и файловые менеджеры не могли их видеть</string>
     <string name="settings_encrypt_weak_lock">Ваши зашифрованные файлы защищены PIN-кодом или графическим ключом. Если кто-то скопирует папку хранилища Lumen с этого телефона, PIN-код или графический ключ можно будет подобрать с помощью достаточно мощного оборудования. Для более надёжной защиты нажмите «Изменить блокировку Lumen» выше и выберите пароль.</string>
-    <string name="settings_hidden_screenshots">Разрешить создание скриншотов</string>
-    <string name="settings_hidden_screenshots_subtitle">При отключении скрытые файлы нельзя фотографировать с экрана или записывать. В списке последних приложений вместо них отображается пустой экран.</string>
+    <string name="settings_hidden_screenshots">Защита экрана</string>
+    <string name="settings_hidden_screenshots_subtitle">Запретить снимки, запись и предпросмотр скрытых файлов в недавних</string>
     <string name="settings_kw_hidden_screenshots">Скриншоты, запись экрана, список последних приложений, защита скрытых файлов и конфиденциальность</string>
     <string name="settings_group_android_permissions">Разрешения Android</string>
     <string name="settings_permissions_footer">Lumen работает и без этих разрешений. Они нужны только для доступа к соответствующим функциям. При нажатии на каждый пункт открываются настройки Android.</string>
@@ -1602,4 +1602,17 @@
     <string name="hidden_reset_warning">Удалить группы и имена скрытых лиц? Поиск возобновится в разделе «Люди».</string>
     <string name="hidden_other">Другие (%1$d)</string>
     <string name="hidden_scan_faces">Поиск лиц… %1$d / %2$d</string>
+    <string name="quick_hide_now">Скрыть сейчас</string>
+    <string name="quick_restore_now">Восстановить сейчас</string>
+    <string name="quick_visible">Видно</string>
+    <string name="quick_manage">Управление папками · %1$d</string>
+    <string name="quick_open">Открыть скрытые</string>
+    <string name="quick_link">Выберите папки для совместного скрытия или восстановления</string>
+    <string name="quick_add">Добавить в быстрое скрытие</string>
+    <string name="quick_remove">Убрать из быстрого скрытия</string>
+    <string name="folder_merge">Объединить папки…</string>
+    <string name="folder_size">Общий размер</string>
+    <string name="folder_sort">Сортировка папок</string>
+    <string name="folder_info">Сведения о папках</string>
+    <string name="quick_detail">Перемещает файлы в скрытые без шифрования. Для возврата нужна запись об исходной папке, в том числе для уже скрытых файлов. Проверьте отсутствующие папки и повторите восстановление.</string>
 </resources>

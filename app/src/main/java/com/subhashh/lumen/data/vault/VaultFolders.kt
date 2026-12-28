@@ -70,8 +70,19 @@ object VaultFolders {
         if (target == null || target.isEmpty() || target == source) return false
         if (target in folders(context)) return false
         // Encrypted files hold their folder in their own header; plain ones are a directory move.
-        Vault.renameFolder(context, source, target)
-        VaultPlain.renameFolder(source, target)
+        if (QuickHideStore(context.noBackupFilesDir).read().active) return false
+        val encrypted = Vault.list().count { it.relativePath.startsWith(source) }
+        val plain = VaultPlain.list().filter { it.relativePath.startsWith(source) }
+        val ids = plain.associate { item ->
+            val name = target + item.relativePath.removePrefix(source) + item.name
+            item.id to VaultPlain.plainId(java.io.File(VaultPlain.dir(), name))
+        }
+        if (VaultPlain.folderDir(source).exists()) {
+            if (!VaultPlain.renameFolder(source, target)) return false
+            com.subhashh.lumen.data.HiddenFaceStore.of(context).remapMedia(ids)
+            com.subhashh.lumen.data.HiddenFavorites.remap(context, ids)
+        }
+        if (Vault.renameFolder(context, source, target) != encrypted) return false
         val prefs = LumenPrefs(context)
         val registry = prefs.hiddenFolders
         if (registry.any { it == source || it.startsWith(source) }) {
@@ -103,6 +114,7 @@ object VaultFolders {
     /** Moves [items] into the vault's [folder], whichever half of the vault they're in. */
     suspend fun move(context: Context, items: List<MediaItem>, folder: String): Int {
         val target = path(folder) ?: return 0
+        if (QuickHideStore(context.noBackupFilesDir).read().active) return 0
         var done = VaultPlain.move(context, items.filter(VaultPlain::isPlain), target)
         for (item in items) {
             if (Vault.isVault(item) && Vault.moveToFolder(context, item, target)) done++

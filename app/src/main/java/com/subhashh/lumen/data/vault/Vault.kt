@@ -372,8 +372,15 @@ object Vault {
             temp.delete()
             if (replacement == null) return@withContext false
             val original = originalOf(f)
-            if (original.isFile) original.renameTo(originalOf(replacement))
+            if (original.isFile && !original.renameTo(originalOf(replacement))) {
+                replacement.delete()
+                return@withContext false
+            }
             if (!f.delete()) ShizukuShell.delete(listOf(f))
+            if (f.exists()) return@withContext false
+            val moves = mapOf(item.id to (-(replacement.name.hashCode().toLong() and 0x7fffffffL) - 1))
+            com.subhashh.lumen.data.HiddenFaceStore.of(context).remapMedia(moves)
+            com.subhashh.lumen.data.HiddenFavorites.remap(context, moves)
             synchronized(listed) { listed.keys.removeAll { it.startsWith(f.name) } }
             true
         }

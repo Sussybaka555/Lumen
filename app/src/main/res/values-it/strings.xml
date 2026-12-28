@@ -189,4 +189,19 @@
     <string name="hidden_reset_warning">Eliminare gruppi e nomi dei volti nascosti? La scansione riprende in Persone.</string>
     <string name="hidden_other">Altri (%1$d)</string>
     <string name="hidden_scan_faces">Ricerca volti… %1$d / %2$d</string>
+    <string name="quick_hide_now">Nascondi ora</string>
+    <string name="quick_restore_now">Ripristina ora</string>
+    <string name="quick_visible">Visibile</string>
+    <string name="quick_manage">Gestisci cartelle · %1$d</string>
+    <string name="quick_open">Apri Nascosti</string>
+    <string name="quick_link">Scegli cartelle da nascondere o ripristinare insieme</string>
+    <string name="quick_add">Aggiungi a Nascondi rapido</string>
+    <string name="quick_remove">Rimuovi da Nascondi rapido</string>
+    <string name="folder_merge">Unisci cartelle…</string>
+    <string name="folder_size">Dimensione totale</string>
+    <string name="folder_sort">Ordina cartelle</string>
+    <string name="folder_info">Info cartelle</string>
+    <string name="settings_hidden_screenshots">Protezione schermo</string>
+    <string name="settings_hidden_screenshots_subtitle">Blocca catture, registrazioni e anteprime recenti in Nascosti</string>
+    <string name="quick_detail">Sposta i file in Nascosti senza cifrarli. Il ripristino usa la cartella originale registrata anche per i file già nascosti. Controlla le cartelle mancanti e riprova dopo interruzioni.</string>
 </resources>

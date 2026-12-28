@@ -425,4 +425,19 @@
     <string name="hidden_reset_warning">¿Eliminar grupos y nombres de caras ocultas? La búsqueda continúa en Personas.</string>
     <string name="hidden_other">Otros (%1$d)</string>
     <string name="hidden_scan_faces">Buscando caras… %1$d / %2$d</string>
+    <string name="quick_hide_now">Ocultar ahora</string>
+    <string name="quick_restore_now">Restaurar ahora</string>
+    <string name="quick_visible">Visible</string>
+    <string name="quick_manage">Gestionar carpetas · %1$d</string>
+    <string name="quick_open">Abrir Oculto</string>
+    <string name="quick_link">Elige carpetas para ocultar o restaurar juntas</string>
+    <string name="quick_add">Añadir a Ocultación rápida</string>
+    <string name="quick_remove">Quitar de Ocultación rápida</string>
+    <string name="folder_merge">Combinar carpetas…</string>
+    <string name="folder_size">Tamaño total</string>
+    <string name="folder_sort">Ordenar carpetas</string>
+    <string name="folder_info">Información de carpetas</string>
+    <string name="settings_hidden_screenshots">Protección de pantalla</string>
+    <string name="settings_hidden_screenshots_subtitle">Bloquea capturas, grabación y vistas recientes en Oculto</string>
+    <string name="quick_detail">Mueve archivos a Oculto sin cifrar. Se restauran en las carpetas originales. Los archivos ya ocultos necesitan un origen registrado. Revisa las carpetas ausentes y vuelve a intentar la restauración.</string>
 </resources>

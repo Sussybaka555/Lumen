@@ -192,6 +192,7 @@ internal class MainState(
     /** The folders inside Hidden (the private vault), by their path in it ("Trip 2024/"). */
     var hiddenFolders by mutableStateOf<List<String>>(emptyList())
     /** Active tab inside the Hidden vault (Media, Folders, People). */
+    var quickRequested by mutableStateOf(false)
     var hiddenFilter by mutableStateOf(0)
     var hiddenTab by mutableStateOf(com.subhashh.lumen.ui.hidden.HiddenTab.Folders)
     /** Non-null when the `+` picker is open to hide visible items into this vault folder. */
@@ -272,4 +273,4 @@ internal fun rememberMainState(viewModel: LibraryViewModel, pick: PickRequest?):
 data class MetadataEdit(val item: MediaItem, val tag: String, val value: String)
 
 /** Progress pill state for multi-item or folder hide/unhide operations. */
-data class HiddenBatchProgress(val hiding: Boolean, val done: Int, val total: Int)
+data class HiddenBatchProgress(val hiding: Boolean, val done: Int, val total: Int, val action: Int? = null)

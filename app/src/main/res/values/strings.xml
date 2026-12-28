@@ -872,8 +872,8 @@
     <string name="settings_encrypt_hidden">Encrypt Hidden</string>
     <string name="settings_encrypt_hidden_subtitle">So no other app or file manager can see them</string>
     <string name="settings_encrypt_weak_lock">Your encrypted items are protected by your PIN or pattern. If someone copies Lumen’s vault folder off this phone, a PIN or pattern can be guessed with enough computing power. For stronger protection, use Change Lumen Lock above and choose a password.</string>
-    <string name="settings_hidden_screenshots">Allow Screenshots</string>
-    <string name="settings_hidden_screenshots_subtitle">Off: Hidden can’t be screenshotted or recorded, and is blank in recent apps</string>
+    <string name="settings_hidden_screenshots">Privacy screen shield</string>
+    <string name="settings_hidden_screenshots_subtitle">Block screenshots, recording and recent app previews in Hidden</string>
     <string name="settings_sharing">Sharing</string>
     <string name="main_share_without_details">Share without details</string>
     <string name="settings_strip_metadata">Strip details when sharing</string>
@@ -1929,4 +1929,17 @@
     <string name="hidden_reset_warning">Remove all Hidden face groups and names? Scanning resumes in People.</string>
     <string name="hidden_other">Other (%1$d)</string>
     <string name="hidden_scan_faces">Scanning faces… %1$d / %2$d</string>
+    <string name="quick_hide_now">Hide now</string>
+    <string name="quick_restore_now">Restore now</string>
+    <string name="quick_visible">Visible</string>
+    <string name="quick_manage">Manage folders · %1$d</string>
+    <string name="quick_open">Open Hidden</string>
+    <string name="quick_link">Choose folders to hide or restore together</string>
+    <string name="quick_add">Add to Quick Hide</string>
+    <string name="quick_remove">Remove from Quick Hide</string>
+    <string name="folder_merge">Merge folders…</string>
+    <string name="folder_size">Total size</string>
+    <string name="folder_sort">Sort folders</string>
+    <string name="folder_info">Folder info</string>
+    <string name="quick_detail">Move files into Hidden without encryption. Restore returns them to their original folders. Already hidden files need a recorded origin. Check missing folders and retry interrupted restores.</string>
 </resources>

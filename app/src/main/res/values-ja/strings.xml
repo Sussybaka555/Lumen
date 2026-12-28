@@ -285,4 +285,19 @@
     <string name="hidden_reset_warning">非表示の顔グループと名前を削除しますか？人物画面で再スキャンします。</string>
     <string name="hidden_other">その他 (%1$d)</string>
     <string name="hidden_scan_faces">顔をスキャン中… %1$d / %2$d</string>
+    <string name="quick_hide_now">今すぐ隠す</string>
+    <string name="quick_restore_now">今すぐ復元</string>
+    <string name="quick_visible">表示中</string>
+    <string name="quick_manage">フォルダを管理 · %1$d</string>
+    <string name="quick_open">非表示を開く</string>
+    <string name="quick_link">まとめて隠す、または復元するフォルダを選択</string>
+    <string name="quick_add">クイック非表示に追加</string>
+    <string name="quick_remove">クイック非表示から削除</string>
+    <string name="folder_merge">フォルダを統合…</string>
+    <string name="folder_size">合計サイズ</string>
+    <string name="folder_sort">フォルダの並べ替え</string>
+    <string name="folder_info">フォルダ情報</string>
+    <string name="settings_hidden_screenshots">画面保護</string>
+    <string name="settings_hidden_screenshots_subtitle">非表示でスクリーンショット、録画、履歴のプレビューを防止</string>
+    <string name="quick_detail">暗号化せずに非表示に移動します。復元には元のフォルダの記録が必要です。既に非表示のファイルも同様です。見つからないフォルダを確認し、復元を再試行してください。</string>
 </resources>

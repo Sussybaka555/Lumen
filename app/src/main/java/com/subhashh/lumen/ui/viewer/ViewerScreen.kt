@@ -7,9 +7,7 @@ import androidx.compose.foundation.shape.CircleShape
 import com.subhashh.lumen.ui.theme.Lumen
 import com.subhashh.lumen.data.toRef
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 
-import androidx.compose.foundation.layout.offset
 
 import androidx.compose.ui.layout.onSizeChanged
 
@@ -66,8 +64,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -328,6 +324,7 @@ fun ViewerScreen(
     var moreOpen by remember { mutableStateOf(false) }
     // Slideshow: hides the chrome and advances on a timer (Settings → Slideshow: interval, slide
     // or fade, shuffle, repeat); any tap stops it.
+    var hiddenInterval by remember { mutableStateOf(3) }
     var slideshow by remember { mutableStateOf(slideshowOf != null) }
     val reduceMotion = LocalMotion.current.reduce
     /** The pages' opacity, for the fade transition (always used with Reduce Motion). */
@@ -344,7 +341,7 @@ fun ViewerScreen(
         var queue = queueAfter(pager.currentPage)
         try {
             while (true) {
-                delay(prefs.slideshowSeconds * 1000L)
+                delay((if (inHidden) hiddenInterval else prefs.slideshowSeconds) * 1000L)
                 if (queue.isEmpty()) {
                     if (!prefs.slideshowRepeat) break
                     queue = if (prefs.slideshowShuffle) queueAfter(pager.currentPage) else ArrayDeque(eligible)
@@ -1056,7 +1053,15 @@ fun ViewerScreen(
                 onDismiss = { moreOpen = false },
                 sections = when {
                     external -> externalMenu(context, current)
-                    inHidden -> hiddenViewerMenu(context, current, onAssignToPerson, notPerson)
+                    inHidden -> hiddenViewerMenu(context, current, onAssignToPerson, notPerson) + listOf(
+                        listOf(2, 3, 5).map { seconds ->
+                            MenuItem(context.getString(R.string.viewer_slideshow) + " · " +
+                                context.resources.getQuantityString(R.plurals.settings_slide_seconds, seconds, seconds)) {
+                                hiddenInterval = seconds
+                                slideshow = true
+                            }
+                        }
+                    )
                     else -> viewerMenu(
                     context = context,
                     item = current,

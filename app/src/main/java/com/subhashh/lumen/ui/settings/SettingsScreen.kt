@@ -28,7 +28,6 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import com.subhashh.lumen.ui.theme.LocalDarkTheme
 import com.subhashh.lumen.ui.theme.Lumen
 import androidx.compose.foundation.shape.CircleShape
 import com.subhashh.lumen.ui.theme.Appearance
@@ -43,16 +42,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -64,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -210,6 +203,7 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit,
     onOpenExcluded: () -> Unit,
     onOpenHidden: () -> Unit,
+    onQuickHide: () -> Unit,
     hiddenLockSet: Boolean,
     onChangeLock: () -> Unit,
     biometricsOn: Boolean,
@@ -323,7 +317,7 @@ fun SettingsScreen(
                     SettingsCategory.Library -> LibraryPage(prefs, highlight, excludedCount, onOpenExcluded)
                     SettingsCategory.PhotosVideos -> PhotosPage(prefs, highlight)
                     SettingsCategory.Privacy -> PrivacyPage(
-                        prefs, highlight, appLockOn, onToggleAppLock, onOpenHidden, encryptHidden, onToggleEncryptHidden,
+                        prefs, highlight, appLockOn, onToggleAppLock, onOpenHidden, onQuickHide, encryptHidden, onToggleEncryptHidden,
                         hiddenLockSet, onChangeLock, biometricsOn, onToggleBiometrics,
                     )
                     SettingsCategory.SmartSearch ->
@@ -834,6 +828,7 @@ private fun ColumnScope.PrivacyPage(
     appLockOn: Boolean,
     onToggleAppLock: (Boolean) -> Unit,
     onOpenHidden: () -> Unit,
+    onQuickHide: () -> Unit,
     encryptHidden: Boolean,
     onToggleEncryptHidden: (Boolean) -> Unit,
     hiddenLockSet: Boolean,
@@ -910,6 +905,14 @@ private fun ColumnScope.PrivacyPage(
             )
         }
         Divider()
+        SettingsRow(
+            title = stringResource(R.string.quick_hide),
+            subtitle = stringResource(if (encryptHidden) R.string.quick_guard else R.string.quick_detail),
+            onClick = onQuickHide,
+            icon = LumenIcons.Hide,
+            iconColor = Indigo,
+        )
+        Divider()
         Anchor("encrypt", highlight) {
             ToggleRow(
                 title = stringResource(R.string.settings_encrypt_hidden),
@@ -926,10 +929,10 @@ private fun ColumnScope.PrivacyPage(
             ToggleRow(
                 title = stringResource(R.string.settings_hidden_screenshots),
                 subtitle = stringResource(R.string.settings_hidden_screenshots_subtitle),
-                checked = screenshots,
+                checked = !screenshots,
                 onCheckedChange = {
-                    screenshots = it
-                    prefs.hiddenScreenshots = it
+                    screenshots = !it
+                    prefs.hiddenScreenshots = !it
                 },
                 icon = LumenIcons.Image,
                 iconColor = Indigo,

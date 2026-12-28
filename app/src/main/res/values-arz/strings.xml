@@ -120,4 +120,19 @@
     <string name="hidden_reset_warning">حذف مجموعات الوجوه المخفية وأسمائها؟ سيبدأ الفحص في قسم الأشخاص.</string>
     <string name="hidden_other">أخرى (%1$d)</string>
     <string name="hidden_scan_faces">فحص الوجوه… %1$d / %2$d</string>
+    <string name="quick_hide_now">إخفاء الآن</string>
+    <string name="quick_restore_now">استعادة الآن</string>
+    <string name="quick_visible">ظاهر</string>
+    <string name="quick_manage">إدارة المجلدات · %1$d</string>
+    <string name="quick_open">فتح المخفي</string>
+    <string name="quick_link">اختر مجلدات لإخفائها أو استعادتها معًا</string>
+    <string name="quick_add">إضافة للإخفاء السريع</string>
+    <string name="quick_remove">إزالة من الإخفاء السريع</string>
+    <string name="folder_merge">دمج المجلدات…</string>
+    <string name="folder_size">الحجم الإجمالي</string>
+    <string name="folder_sort">ترتيب المجلدات</string>
+    <string name="folder_info">معلومات المجلدات</string>
+    <string name="settings_hidden_screenshots">حماية الشاشة</string>
+    <string name="settings_hidden_screenshots_subtitle">منع لقطات الشاشة والتسجيل ومعاينات التطبيقات الأخيرة في المخفي</string>
+    <string name="quick_detail">ينقل الملفات إلى المخفي دون تشفير. تتطلب الاستعادة تسجيل المجلد الأصلي حتى للملفات المخفية مسبقًا. تحقق من المجلدات المفقودة وأعد محاولة الاستعادة.</string>
 </resources>

@@ -433,6 +433,7 @@ internal fun AlbumCard(
     selected: Boolean? = null,
     /** On the square cover, e.g. for the open transition to find it. */
     coverModifier: Modifier = Modifier,
+    alternatives: List<MediaItem> = emptyList(),
     /** Holding the card: its own menu, where the grid has one (a stack's albums). */
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -463,7 +464,10 @@ internal fun AlbumCard(
                     // A stack: its albums' covers as a collage, so several albums show as one.
                     StackCollage(collection.stackCovers, collection.stackAlbums)
                 } else if (cover != null) {
-                    Cover(cover)
+                    var attempt by remember(cover.id, alternatives) { androidx.compose.runtime.mutableStateOf(0) }
+                    val candidate = if (attempt == 0) cover else alternatives.getOrNull(attempt - 1)
+                    if (candidate != null) Cover(candidate) { attempt++ }
+                    else Icon(LumenIcons.Folder, null, tint = onBackground.copy(.5f))
                 } else {
                     Icon(LumenIcons.Folder, contentDescription = null, tint = onBackground.copy(alpha = 0.3f))
                 }
@@ -503,11 +507,12 @@ internal fun AlbumCard(
 }
 
 @Composable
-internal fun Cover(item: MediaItem) {
+internal fun Cover(item: MediaItem, failed: () -> Unit = {}) {
     val context = LocalContext.current
     AsyncImage(
         // Own cache key: covers are larger than grid thumbnails, so they must not reuse those bitmaps.
-        model = remember(item.version) {
+        onError = { failed() },
+        model = remember(item.id, item.version) {
             ImageRequest.Builder(context)
                 // Saved on disk like grid thumbnails, at one size for every cover.
                 .data(GridThumbnail(item, CoverPx))

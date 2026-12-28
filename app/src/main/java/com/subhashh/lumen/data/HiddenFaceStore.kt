@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import com.subhashh.lumen.data.vault.VaultPlain
+import kotlinx.coroutines.flow.first
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
@@ -92,6 +92,7 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     val progress = MutableStateFlow<Pair<Int, Int>?>(null)
+    val paused = MutableStateFlow(false)
     val generation = MutableStateFlow(0)
 
     suspend fun reset() = withContext(indexing) {
@@ -247,7 +248,8 @@ class HiddenFaceStore private constructor(context: Context) :
         try {
             for ((old, new) in moves) {
                 val args = arrayOf<Any>(new, old)
-                db.execSQL("UPDATE hidden_person_media SET media_id=? WHERE media_id=?", args)
+                db.execSQL("UPDATE OR IGNORE hidden_person_media SET media_id=? WHERE media_id=?", args)
+                db.execSQL("DELETE FROM hidden_person_media WHERE media_id=?", arrayOf(old))
                 db.execSQL("UPDATE hidden_people SET cover_media_id=? WHERE cover_media_id=?", args)
                 db.execSQL("UPDATE OR REPLACE hidden_indexed SET media_id=? WHERE media_id=?", args)
             }
@@ -294,16 +296,17 @@ class HiddenFaceStore private constructor(context: Context) :
             val photos = items.filter { !it.isVideo && it.id < 0L }
             if (photos.isEmpty()) return@withContext
             val already = indexedMap()
-            val todo = photos.filter { already[it.id] != it.modified }
+            val todo = photos.filter { needsScan(already[it.id], it.modified, it.size) }
             if (todo.isEmpty()) return@withContext
 
             val revision = generation.value
             var changed = false
             for ((index, item) in todo.withIndex()) {
                 yield()
+                paused.first { !it }
                 if (revision != generation.value) return@withContext
                 progress.value = index to todo.size
-                if (changed && index % 40 == 0) {
+                if (changed && publishAt(index)) {
                     bump()
                     changed = false
                 }
@@ -317,10 +320,10 @@ class HiddenFaceStore private constructor(context: Context) :
                                 val seen = mutableListOf<Pair<Float, Float>>()
                                 for (i in 0 until count) {
                                     val face = faces[i] ?: continue
-                                    if (face.confidence() < 0.55f) continue
+
                                     val mid = PointF().also { face.getMidPoint(it) }
                                     val d = face.eyesDistance()
-                                    if (d < maxOf(18f, minOf(bmp.width, bmp.height) * .08f) ||
+                                    if (!eligible(face.confidence(), d, bmp.width, bmp.height) ||
                                         duplicate(seen, mid.x, mid.y, d)) continue
                                     val (sig, box) = extractSignature(bmp, mid, d) ?: continue
                                     seen.add(mid.x to mid.y)
@@ -332,16 +335,18 @@ class HiddenFaceStore private constructor(context: Context) :
                             if (!bmp.isRecycled) bmp.recycle()
                         }
                     }
-                    markIndexed(item.id, item.modified)
+                    markIndexed(item.id, fingerprint(item.modified, item.size))
                 } catch (ce: CancellationException) {
                     throw ce
-                } catch (_: Throwable) {
+                } catch (error: Exception) {
+                    android.util.Log.w("HiddenFaces", error.javaClass.simpleName)
                 }
             }
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Exception) {
         } finally {
+            paused.value = false
             progress.value = null
             bump()
         }
@@ -447,8 +452,6 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     private fun decodeForDetection(item: MediaItem): Bitmap? {
-        if (item.name.contains("screenshot", true) ||
-            VaultPlain.originOf(item)?.contains("screenshot", true) == true) return null
         fun decode(options: BitmapFactory.Options): Bitmap? {
             if (!Vault.isVault(item)) return BitmapFactory.decodeFile(item.uri.path ?: return null, options)
             return Vault.reader(item)?.use { reader ->
@@ -493,12 +496,6 @@ class HiddenFaceStore private constructor(context: Context) :
                 if (it !== raw) raw.recycle()
             }
         } else raw
-        if (decoded.hasAlpha() && listOf(0, decoded.width - 1).any { x ->
-                listOf(0, decoded.height - 1).any { y -> decoded.getPixel(x, y) ushr 24 < 128 }
-            }) {
-            decoded.recycle()
-            return null
-        }
         val rgb = if (decoded.config == Bitmap.Config.RGB_565) {
             decoded
         } else {
@@ -533,7 +530,7 @@ class HiddenFaceStore private constructor(context: Context) :
         val bottom = (mid.y + half).toInt().coerceIn(top + 1, bmp.height)
         val w = right - left
         val h = bottom - top
-        if (w * h < 3.2f * half * half) return null
+        if (!plausible(w, h, half)) return null
         val gray = FloatArray(64)
         val counts = IntArray(64)
         for (y in 0 until h) for (x in 0 until w) {
@@ -571,6 +568,13 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     companion object {
+        internal fun fingerprint(modified: Long, size: Long) = modified * 1000000007L + size
+        internal fun needsScan(previous: Long?, modified: Long, size: Long) = previous != fingerprint(modified, size)
+        internal fun publishAt(index: Int) = index > 0 && index % 25 == 0
+        internal fun eligible(confidence: Float, distance: Float, width: Int, height: Int) =
+            confidence >= .55f && distance >= maxOf(18f, minOf(width, height) * .08f)
+        internal fun plausible(width: Int, height: Int, half: Float) = width * height >= 3.2f * half * half
+
         internal fun duplicate(seen: List<Pair<Float, Float>>, x: Float, y: Float, d: Float) =
             seen.any { (a, b) -> (a-x)*(a-x) + (b-y)*(b-y) < .36f*d*d }
 

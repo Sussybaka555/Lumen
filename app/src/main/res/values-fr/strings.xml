@@ -1031,4 +1031,19 @@
     <string name="hidden_reset_warning">Supprimer les groupes et noms masqués ? La recherche reprend dans Personnes.</string>
     <string name="hidden_other">Autres (%1$d)</string>
     <string name="hidden_scan_faces">Recherche de visages… %1$d / %2$d</string>
+    <string name="quick_hide_now">Masquer maintenant</string>
+    <string name="quick_restore_now">Restaurer maintenant</string>
+    <string name="quick_visible">Visible</string>
+    <string name="quick_manage">Gérer les dossiers · %1$d</string>
+    <string name="quick_open">Ouvrir Masqué</string>
+    <string name="quick_link">Choisir les dossiers à masquer ou restaurer ensemble</string>
+    <string name="quick_add">Ajouter au masquage rapide</string>
+    <string name="quick_remove">Retirer du masquage rapide</string>
+    <string name="folder_merge">Fusionner les dossiers…</string>
+    <string name="folder_size">Taille totale</string>
+    <string name="folder_sort">Trier les dossiers</string>
+    <string name="folder_info">Infos des dossiers</string>
+    <string name="settings_hidden_screenshots">Protection de l’écran</string>
+    <string name="settings_hidden_screenshots_subtitle">Bloquer les captures, les enregistrements et les aperçus récents dans Masqué</string>
+    <string name="quick_detail">Déplace les fichiers dans Masqué sans chiffrement. La restauration utilise le dossier d’origine enregistré, même pour les fichiers déjà masqués. Vérifiez les dossiers absents et réessayez après une interruption.</string>
 </resources>

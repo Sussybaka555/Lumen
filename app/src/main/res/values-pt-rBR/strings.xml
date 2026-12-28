@@ -113,4 +113,19 @@
     <string name="hidden_reset_warning">Remover grupos e nomes de rostos ocultos? A busca continua em Pessoas.</string>
     <string name="hidden_other">Outros (%1$d)</string>
     <string name="hidden_scan_faces">Buscando rostos… %1$d / %2$d</string>
+    <string name="quick_hide_now">Ocultar agora</string>
+    <string name="quick_restore_now">Restaurar agora</string>
+    <string name="quick_visible">Visível</string>
+    <string name="quick_manage">Gerenciar pastas · %1$d</string>
+    <string name="quick_open">Abrir Ocultos</string>
+    <string name="quick_link">Escolha pastas para ocultar ou restaurar juntas</string>
+    <string name="quick_add">Adicionar à ocultação rápida</string>
+    <string name="quick_remove">Remover da ocultação rápida</string>
+    <string name="folder_merge">Mesclar pastas…</string>
+    <string name="folder_size">Tamanho total</string>
+    <string name="folder_sort">Ordenar pastas</string>
+    <string name="folder_info">Informações das pastas</string>
+    <string name="settings_hidden_screenshots">Proteção de tela</string>
+    <string name="settings_hidden_screenshots_subtitle">Bloqueia capturas, gravações e prévias recentes em Ocultos</string>
+    <string name="quick_detail">Move arquivos para Ocultos sem criptografia. A restauração usa a pasta original registrada mesmo para arquivos já ocultos. Confira as pastas ausentes e tente restaurar novamente.</string>
 </resources>

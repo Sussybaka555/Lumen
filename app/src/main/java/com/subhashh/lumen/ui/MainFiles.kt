@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.subhashh.lumen.R
-import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.MediaFiles
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.ui.albums.AlbumTarget
@@ -23,7 +22,6 @@ import kotlinx.coroutines.withContext
 /** What [MainState.fileActions] hands back to [MainScaffold]. */
 internal class FileActions(
     val excludeFolders: (List<MediaItem>) -> Unit,
-    val excludeFromHidden: (List<MediaItem>) -> Unit,
     val withWriteAccess: (List<MediaItem>, () -> Unit) -> Unit,
     val finish: (String?) -> Unit,
     val toAlbum: (AlbumRequest, AlbumTarget) -> Unit,
@@ -43,19 +41,6 @@ internal fun MainState.fileActions(
         val folders = items.map { it.relativePath }.distinct()
         viewModel.exclude(folders)
         endSelection()
-        val name = folders.singleOrNull()?.trimEnd('/')?.substringAfterLast('/')
-        toast(
-            if (name != null) context.getString(R.string.main_excluded_name, name)
-            else context.resources.getQuantityString(R.plurals.main_excluded_folders, folders.size, folders.size),
-        )
-    }
-
-    val excludeFromHidden: (List<MediaItem>) -> Unit = { items ->
-        val folders = items.map { it.relativePath }.distinct()
-        viewModel.exclude(folders)
-        endSelection()
-        // A folder whose contents just left Hidden would be empty: step back to the list.
-        if (CollectionKeys.hiddenFolderId(openCollection.orEmpty()) != null) openCollection = CollectionKeys.Hidden
         val name = folders.singleOrNull()?.trimEnd('/')?.substringAfterLast('/')
         toast(
             if (name != null) context.getString(R.string.main_excluded_name, name)
@@ -119,5 +104,5 @@ internal fun MainState.fileActions(
         renameName = renameItem?.let { item -> withContext(Dispatchers.IO) { MediaFiles.displayName(context, item) } }
     }
 
-    return FileActions(excludeFolders, excludeFromHidden, withWriteAccess, finish, toAlbum, rotate)
+    return FileActions(excludeFolders, withWriteAccess, finish, toAlbum, rotate)
 }

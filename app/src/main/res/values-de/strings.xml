@@ -255,4 +255,19 @@
     <string name="hidden_reset_warning">Alle verborgenen Gesichtsgruppen und Namen entfernen? Die Suche startet unter Personen.</string>
     <string name="hidden_other">Andere (%1$d)</string>
     <string name="hidden_scan_faces">Gesichtssuche… %1$d / %2$d</string>
+    <string name="quick_hide_now">Jetzt ausblenden</string>
+    <string name="quick_restore_now">Jetzt wiederherstellen</string>
+    <string name="quick_visible">Sichtbar</string>
+    <string name="quick_manage">Ordner verwalten · %1$d</string>
+    <string name="quick_open">Versteckt öffnen</string>
+    <string name="quick_link">Ordner gemeinsam ausblenden oder wiederherstellen</string>
+    <string name="quick_add">Zum schnellen Ausblenden hinzufügen</string>
+    <string name="quick_remove">Aus schnellem Ausblenden entfernen</string>
+    <string name="folder_merge">Ordner zusammenführen…</string>
+    <string name="folder_size">Gesamtgröße</string>
+    <string name="folder_sort">Ordner sortieren</string>
+    <string name="folder_info">Ordnerinfos</string>
+    <string name="settings_hidden_screenshots">Bildschirmschutz</string>
+    <string name="settings_hidden_screenshots_subtitle">Screenshots, Aufnahmen und Vorschauen unter Versteckt sperren</string>
+    <string name="quick_detail">Verschiebt Dateien unverschlüsselt nach Versteckt. Zum Wiederherstellen muss der Ursprungsordner auch bei bereits versteckten Dateien bekannt sein. Fehlende Ordner prüfen und abgebrochene Wiederherstellung erneut starten.</string>
 </resources>

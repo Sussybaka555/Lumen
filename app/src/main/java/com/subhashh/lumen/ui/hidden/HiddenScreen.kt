@@ -96,24 +96,39 @@ import com.subhashh.lumen.ui.images.version
 
 /** A folder in Hidden: hidden as a whole, or a normal folder holding some hidden files. */
 @Immutable
-data class HiddenFolder(val collection: MediaCollection, val wholeFolder: Boolean)
+data class HiddenFolder(
+    val collection: MediaCollection,
+    val wholeFolder: Boolean,
+    val alternatives: List<MediaItem> = emptyList(),
+    val bytes: Long = 0,
+    val recent: Long = 0,
+)
 
 /**
  * Groups hidden items by folder, most recently changed first. Touches the disk: call off the main thread.
  * [vaultFolders] are the folders of the private vault ("Trip 2024/"; "" is its root): the ones with
  * nothing in them are still listed, so a folder doesn't vanish when its last photo leaves.
  */
-fun hiddenFolders(items: List<MediaItem>, vaultFolders: List<String> = emptyList()): List<HiddenFolder> {
+fun hiddenFolders(items: List<MediaItem>, vaultFolders: List<String> = emptyList(), display: android.content.SharedPreferences? = null): List<HiddenFolder> {
+    val pins = display?.getStringSet("pins", emptySet()).orEmpty()
     val groups = items.groupBy { it.bucketId }
         .map { (bucketId, folderItems) ->
+            val key = CollectionKeys.hiddenFolder(bucketId)
+            val preferred = display?.getLong("cover:$key", 0)
+            val candidates = folderItems.sortedWith(compareByDescending<MediaItem> { it.id == preferred }
+                .thenBy { it.isVideo }.thenByDescending { it.takenAt })
             val folder = HiddenMedia.file(folderItems.last())?.parentFile
             HiddenFolder(
                 collection = MediaCollection(
                     key = CollectionKeys.hiddenFolder(bucketId),
                     title = folderItems.last().bucketName,
-                    cover = folderItems.last(),
+                    cover = candidates.first(),
+                    pinned = key in pins,
                     count = folderItems.size,
                 ),
+                alternatives = candidates.drop(1).take(8),
+                recent = folderItems.maxOf { it.takenAt },
+                bytes = folderItems.sumOf { it.size },
                 wholeFolder = folder != null && HiddenMedia.isHiddenFolder(folder),
             )
         }
@@ -125,13 +140,14 @@ fun hiddenFolders(items: List<MediaItem>, vaultFolders: List<String> = emptyList
             collection = MediaCollection(
                 key = key,
                 title = VaultFolders.name(folder),
+                pinned = key in pins,
                 cover = null,
                 count = 0,
             ),
             wholeFolder = false,
         )
     }
-    return (groups + empty).sortedByDescending { it.collection.cover?.takenAt ?: 0L }
+    return FolderTools.sorted(groups + empty, display?.getInt("sort", 0) ?: 0)
 }
 
 /** View modes inside the Hidden vault. */
@@ -144,6 +160,8 @@ enum class HiddenTab { Media, Folders, People }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HiddenScreen(
+    quickRequested: Boolean,
+    onQuick: (Boolean) -> Unit,
     needsAllFiles: () -> Boolean,
     library: List<MediaItem>,
     visible: List<MediaItem>,
@@ -195,8 +213,9 @@ fun HiddenScreen(
     val videoCount = remember(items) { items.count { it.isVideo } }
     val selecting = selection != null || mediaSelection != null
     val store = remember { HiddenFaceStore.of(context) }
+    if (quickRequested && folders != null) QuickHide({ onQuick(false) }, library, items, encrypted, needsAllFiles, onOrganized)
     val progress by store.progress.collectAsState()
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(true) }
     var manage by remember { mutableStateOf<HiddenPerson?>(null) }
     val (primary, other) = remember(hiddenPeople) {
         hiddenPeople.partition { it.first.name != null || it.first.mediaIds.size >= 2 }
@@ -206,7 +225,7 @@ fun HiddenScreen(
     var headerHeight by remember { mutableStateOf(top + 108.dp) }
     val gridPadding = PaddingValues(
         top = headerHeight + 8.dp,
-        bottom = contentPadding.calculateBottomPadding(),
+        bottom = contentPadding.calculateBottomPadding() + 84.dp,
     )
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
@@ -236,9 +255,9 @@ fun HiddenScreen(
                     }
                 }
                 if (encrypted) {
-                    Text(stringResource(R.string.hidden_unlocking_vault))
-                    Text(stringResource(R.string.hidden_unlocking_vault_detail))
-                } else Text(stringResource(R.string.hidden_scanning))
+                    Text(stringResource(R.string.hidden_unlocking_vault), color = Lumen.colors.text)
+                    Text(stringResource(R.string.hidden_unlocking_vault_detail), color = Lumen.colors.text)
+                } else Text(stringResource(R.string.hidden_scanning), color = Lumen.colors.text)
             }
             activeTab == HiddenTab.Folders -> {
                 if (folders.isEmpty()) {
@@ -254,7 +273,7 @@ fun HiddenScreen(
                             videos = videoCount,
                             onOpen = onOpen,
                         )
-                        if (!selecting) QuickHide(library, items, encrypted, needsAllFiles, onOrganized)
+                        if (!selecting) QuickLink { onQuick(true) }
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
@@ -294,13 +313,14 @@ fun HiddenScreen(
                                     videos = videoCount,
                                     onOpen = onOpen,
                                 )
-                                if (!selecting) QuickHide(library, items, encrypted, needsAllFiles, onOrganized)
+                                if (!selecting) QuickLink { onQuick(true) }
                             }
                         }
                         items(folders, contentType = { 1 }, key = { it.collection.key }) { folder ->
                             val n = folder.collection.count
                             AlbumCard(
                                 collection = folder.collection,
+                                alternatives = folder.alternatives,
                                 selected = selection?.let { folder.collection.key in it },
                                 onClick = { gestures.click(folder.collection.key) { onOpen(folder.collection.key) } },
                                 subtitle = pluralStringResource(R.plurals.main_item_count, n, n),
@@ -418,7 +438,7 @@ fun HiddenScreen(
                     ) {
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text(
-                                stringResource(R.string.hidden_people_empty),
+                                stringResource(if (progress == null) R.string.hidden_people_empty else R.string.hidden_scanning),
                                 color = colors.onBackground.copy(alpha = 0.6f),
                                 fontSize = 15.sp,
                                 textAlign = TextAlign.Center,
@@ -470,7 +490,7 @@ fun HiddenScreen(
                         if (other.isNotEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 TextButton(onClick = { expanded = !expanded }) {
-                                    Text(stringResource(R.string.hidden_other, other.size) + if (expanded) " ▴" else " ▾")
+                                    Text(stringResource(R.string.hidden_other, other.size) + if (expanded) " ▴" else " ▾", color = Lumen.colors.text)
                                 }
                             }
                         }
@@ -478,6 +498,11 @@ fun HiddenScreen(
                     }
                 }
             }
+        }
+        if (activeTab == HiddenTab.Media && !selecting) {
+            com.subhashh.lumen.ui.library.FastScroller(mediaGrid, visible.size,
+                { i -> visible.getOrNull(i)?.let { android.text.format.DateFormat.format("MMM yyyy", it.takenAt).toString() }.orEmpty() },
+                headerHeight, gridPadding.calculateBottomPadding(), Modifier.align(Alignment.CenterEnd))
         }
         // These controls are inside the scaffold recording and must never sample it.
         Column(Modifier.fillMaxWidth()
@@ -488,11 +513,14 @@ fun HiddenScreen(
                 ScreenTitle(title)
                 if (folders != null && !selecting) {
                     HiddenTabSwitcher(activeTab, onTabChange, onOrganized, items)
+                    if (activeTab == HiddenTab.Folders) {
+                        TextButton(onClick = onAddMedia) { Text("＋ " + stringResource(R.string.main_hide_to_folder), color = colors.onBackground) }
+                    }
                     if (activeTab == HiddenTab.Media) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(R.string.main_zoom_all, R.string.data_filter_photos, R.string.data_filter_videos,
-                                R.string.data_filter_favorites).forEachIndexed { i, label ->
+                                R.string.main_badge_gif, R.string.data_filter_favorites, R.string.data_size_large).forEachIndexed { i, label ->
                                 Text(stringResource(label), Modifier.background(
                                     if (filter == i) lumenColors.accent else lumenColors.field, CircleShape)
                                     .clickable { onFilter(i) }.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -501,15 +529,25 @@ fun HiddenScreen(
                         }
                     }
                     if (activeTab == HiddenTab.People) progress?.let { (done, total) ->
-                        Text(stringResource(R.string.hidden_scan_faces, done, total),
-                            Modifier.padding(top = 4.dp).background(lumenColors.field, CircleShape).padding(8.dp), fontSize = 13.sp)
+                        val paused by store.paused.collectAsState()
+                        Row(Modifier.fillMaxWidth().background(lumenColors.card, Lumen.shapes.card)
+                            .border(1.dp, Color.White.copy(.06f), Lumen.shapes.card).padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.hidden_scan_faces, done, total), color = colors.onBackground, fontSize = 13.sp)
+                                androidx.compose.material3.LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(2.dp))
+                            }
+                            TextButton(onClick = { store.paused.value = !paused }) {
+                                Text(stringResource(if (paused) R.string.backup_resume else R.string.backup_pause), color = colors.onBackground)
+                            }
+                        }
                     }
                 }
             }
             Spacer(Modifier.height(6.dp))
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.onBackground.copy(alpha = .09f)))
         }
-        if (folders != null && selection == null && mediaSelection == null) {
+        if (folders != null && !selecting && activeTab != HiddenTab.Folders) {
             HiddenAddFab(
                 backdrop = null,
                 onClick = onAddMedia,
@@ -649,6 +687,9 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
     var busy by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<VaultPlain.OrganizePlan?>(null) }
     val title = stringResource(R.string.hidden_organize)
+    var sorting by remember { mutableStateOf(false) }
+    var duplicates by remember { mutableStateOf(false) }
+    if (duplicates) DuplicateSheet(items, onOrganized) { duplicates = false }
     var health by remember { mutableStateOf(false) }
     var reset by remember { mutableStateOf(false) }
     fun organize() {
@@ -668,27 +709,27 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
     if (health) {
         val videos = items.count { it.isVideo }
         val plain = items.count { VaultPlain.isPlain(it) }
-        AlertDialog(onDismissRequest = { health = false }, title = { Text(stringResource(R.string.hidden_health)) },
+        AlertDialog(onDismissRequest = { health = false }, title = { Text(stringResource(R.string.hidden_health), color = Lumen.colors.text) },
             text = {
                 Column {
-                    Text(android.text.format.Formatter.formatFileSize(context, items.sumOf { it.size }))
-                    Text(stringResource(R.string.data_filter_photos) + " · " + (items.size - videos))
-                    Text(stringResource(R.string.data_filter_videos) + " · " + videos)
-                    Text(stringResource(R.string.backup_not_encrypted) + " · " + plain)
-                    Text(stringResource(R.string.backup_encrypted) + " · " + (items.size - plain))
-                    TextButton(onClick = { organize() }) { Text(title) }
-                    TextButton(onClick = { health = false; reset = true }) { Text(stringResource(R.string.hidden_reset_faces)) }
+                    Text(android.text.format.Formatter.formatFileSize(context, items.sumOf { it.size }), color = Lumen.colors.text)
+                    Text(stringResource(R.string.data_filter_photos) + " · " + (items.size - videos), color = Lumen.colors.text)
+                    Text(stringResource(R.string.data_filter_videos) + " · " + videos, color = Lumen.colors.text)
+                    Text(stringResource(R.string.backup_not_encrypted) + " · " + plain, color = Lumen.colors.text)
+                    Text(stringResource(R.string.backup_encrypted) + " · " + (items.size - plain), color = Lumen.colors.text)
+                    TextButton(onClick = { organize() }) { Text(title, color = Lumen.colors.text) }
+                    TextButton(onClick = { health = false; reset = true }) { Text(stringResource(R.string.hidden_reset_faces), color = Lumen.colors.text) }
                 }
-            }, confirmButton = { TextButton(onClick = { health = false }) { Text(stringResource(android.R.string.ok)) } })
+            }, confirmButton = { TextButton(onClick = { health = false }) { Text(stringResource(android.R.string.ok), color = Lumen.colors.text) } })
     }
     if (reset) AlertDialog(onDismissRequest = { reset = false },
-        title = { Text(stringResource(R.string.hidden_reset_faces)) },
-        text = { Text(stringResource(R.string.hidden_reset_warning)) },
+        title = { Text(stringResource(R.string.hidden_reset_faces), color = Lumen.colors.text) },
+        text = { Text(stringResource(R.string.hidden_reset_warning), color = Lumen.colors.text) },
         confirmButton = { TextButton(onClick = {
             reset = false
             scope.launch { HiddenFaceStore.of(context).reset() }
-        }) { Text(stringResource(R.string.main_reset)) } },
-        dismissButton = { TextButton(onClick = { reset = false }) { Text(stringResource(R.string.common_cancel)) } })
+        }) { Text(stringResource(R.string.main_reset), color = Lumen.colors.text) } },
+        dismissButton = { TextButton(onClick = { reset = false }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) } })
     Box {
         Icon(
             LumenIcons.More,
@@ -696,18 +737,30 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
             tint = Lumen.colors.secondary,
             modifier = Modifier.size(34.dp).clickable(enabled = !busy) { menu = true }.padding(6.dp),
         )
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(title) }, onClick = {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false; sorting = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.main_duplicates), color = Lumen.colors.text) },
+                onClick = { menu = false; duplicates = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.folder_sort), color = Lumen.colors.text) },
+                onClick = { sorting = !sorting })
+            if (sorting) FolderTools.sorts.forEachIndexed { index, label ->
+                DropdownMenuItem(text = { Text(stringResource(label), color = Lumen.colors.text) }, onClick = {
+                    FolderTools.prefs(context).edit().putInt("sort", index).apply()
+                    FolderTools.revision++
+                    sorting = false
+                    menu = false
+                })
+            }
+            DropdownMenuItem(text = { Text(title, color = Lumen.colors.text) }, onClick = {
                 organize()
             })
-            DropdownMenuItem(text = { Text(stringResource(R.string.hidden_health)) }, onClick = { menu = false; health = true })
-            DropdownMenuItem(text = { Text(stringResource(R.string.hidden_reset_faces)) }, onClick = { menu = false; reset = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.hidden_health), color = Lumen.colors.text) }, onClick = { menu = false; health = true })
+            DropdownMenuItem(text = { Text(stringResource(R.string.hidden_reset_faces), color = Lumen.colors.text) }, onClick = { menu = false; reset = true })
         }
     }
     if (busy) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(title) },
+            title = { Text(title, color = Lumen.colors.text) },
             text = { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) },
             confirmButton = {},
         )
@@ -716,16 +769,16 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
     val total = plan.counts.values.sum()
     AlertDialog(
         onDismissRequest = { preview = null },
-        title = { Text(title) },
+        title = { Text(title, color = Lumen.colors.text) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.hidden_organize_preview, total, plan.counts.size, plan.withoutOrigin))
+                Text(stringResource(R.string.hidden_organize_preview, total, plan.counts.size, plan.withoutOrigin), color = Lumen.colors.text)
                 Spacer(Modifier.height(12.dp))
-                for ((folder, count) in plan.counts) Text("${VaultFolders.name(folder)} · $count")
+                for ((folder, count) in plan.counts) Text("${VaultFolders.name(folder)} · $count", color = Lumen.colors.text)
             }
         },
         dismissButton = {
-            TextButton(onClick = { preview = null }) { Text(stringResource(R.string.common_cancel)) }
+            TextButton(onClick = { preview = null }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) }
         },
         confirmButton = {
             TextButton(enabled = total > 0, onClick = {
@@ -745,7 +798,7 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 }
-            }) { Text(title.removeSuffix("…")) }
+            }) { Text(title.removeSuffix("…"), color = Lumen.colors.text) }
         },
     )
 }
@@ -841,7 +894,7 @@ private fun PersonMenu(
         }
     }
     AlertDialog(onDismissRequest = close, title = {
-        Text(stringResource(if (merge) R.string.cover_side_merge else R.string.common_rename))
+        Text(stringResource(if (merge) R.string.cover_side_merge else R.string.common_rename), color = Lumen.colors.text)
     }, text = {
         Column {
             if (merge) {
@@ -852,19 +905,19 @@ private fun PersonMenu(
                             applyChange { store.merge(person.id, other.id) }
                         }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             FaceAvatar(cover, other.box.ifEmpty { listOf(0f, 0f, 1f, 1f) }, Modifier.size(48.dp))
-                            Text(other.name ?: stringResource(R.string.main_unnamed_person), Modifier.padding(8.dp))
+                            Text(other.name ?: stringResource(R.string.main_unnamed_person), Modifier.padding(8.dp), color = Lumen.colors.text)
                         }
                     }
                 }
             } else {
                 OutlinedTextField(name, { name = it }, singleLine = true)
-                TextButton(enabled = people.size > 1, onClick = { merge = true }) { Text(stringResource(R.string.cover_side_merge)) }
-                TextButton(onClick = { applyChange { store.hide(person.id) } }) { Text(stringResource(R.string.main_hide_person)) }
+                TextButton(enabled = people.size > 1, onClick = { merge = true }) { Text(stringResource(R.string.cover_side_merge), color = Lumen.colors.text) }
+                TextButton(onClick = { applyChange { store.hide(person.id) } }) { Text(stringResource(R.string.main_hide_person), color = Lumen.colors.text) }
             }
         }
     }, confirmButton = {
         if (!merge) TextButton(enabled = name.isNotBlank(), onClick = { applyChange { store.rename(person.id, name) } }) {
-            Text(stringResource(R.string.common_save))
+            Text(stringResource(R.string.common_save), color = Lumen.colors.text)
         }
-    }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_cancel)) } })
+    }, dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) } })
 }

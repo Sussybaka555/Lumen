@@ -226,13 +226,19 @@ object VaultPlain {
         commitFaces: (Map<Long, Long>) -> Unit,
     ): Map<Long, Long> {
         val planned = linkedMapOf<File, File>()
+        val reserved = HashSet<String>()
         val extras = listOf(OriginalExtension, OriginalExtension + ".json")
         for ((name, folder) in expected.targets) {
             val source = File(root, name)
             if (ids[plainId(source)] != 1 || !source.isFile) continue
             val dest = File(root, folder)
-            if (dest.canonicalFile.parentFile != root.canonicalFile || !prepare(folder)) continue
-            val target = unique(File(dest, name))
+            if (!source.canonicalFile.startsWith(root.canonicalFile) || !dest.canonicalFile.startsWith(root.canonicalFile) ||
+                source.canonicalFile.parentFile == dest.canonicalFile || !prepare(folder)) continue
+            var target = unique(File(dest, source.name))
+            var suffix = 2
+            while (target.exists() || !reserved.add(target.path.lowercase())) {
+                target = File(dest, source.nameWithoutExtension + " (" + suffix++ + ")." + source.extension)
+            }
             if (plainId(target) in ids || target.relativeTo(root).invariantSeparatorsPath in notes ||
                 extras.any { File(dest, target.name + it).exists() }) continue
             ids[plainId(target)] = 1
@@ -240,7 +246,9 @@ object VaultPlain {
         }
         if (planned.isEmpty()) return emptyMap()
         for ((source, target) in planned) {
-            notes[target.relativeTo(root).invariantSeparatorsPath] = notes.getValue(source.name)
+            notes[source.relativeTo(root).invariantSeparatorsPath]?.let {
+                notes[target.relativeTo(root).invariantSeparatorsPath] = it
+            }
         }
         if (!writeNotes(root, notes)) {
             planned.values.forEach { notes.remove(it.relativeTo(root).invariantSeparatorsPath) }
@@ -253,7 +261,7 @@ object VaultPlain {
                 if (target.exists() || !source.renameTo(target)) continue
                 moved[source] = target
                 for (suffix in extras) {
-                    val side = File(root, source.name + suffix)
+                    val side = File(source.parentFile, source.name + suffix)
                     if (side.exists()) {
                         val newSide = File(target.parentFile, target.name + suffix)
                         check(!newSide.exists() && side.renameTo(newSide))
@@ -270,7 +278,7 @@ object VaultPlain {
             remap.clear()
         }
         for ((source, target) in planned) {
-            if (!source.exists() && target.exists()) notes.remove(source.name)
+            if (!source.exists() && target.exists()) notes.remove(source.relativeTo(root).invariantSeparatorsPath)
             else if (!target.exists()) notes.remove(target.relativeTo(root).invariantSeparatorsPath)
         }
         writeNotes(root, notes)
@@ -490,19 +498,20 @@ object VaultPlain {
     suspend fun move(context: Context, items: List<MediaItem>, folder: String): Int = withContext(Dispatchers.IO) {
         val clean = clean(folder) ?: return@withContext 0
         if (!createFolder(clean)) return@withContext 0
-        val dest = if (clean.isEmpty()) dir() else File(dir(), clean)
-        items.count { item ->
-            if (!isPlain(item)) return@count false
-            val file = item.uri.path?.let(::File) ?: return@count false
-            if (!file.isFile || file.parentFile?.absolutePath == dest.absolutePath) return@count file.isFile
-            val origin = originOf(file)
-            val target = unique(File(dest, file.name))
-            // Shizuku renames it in one step; the plain route copies it into place by hand.
-            if (!ShizukuShell.move(file, target) && !file.renameTo(target)) return@count false
-            forget(file)
-            if (origin != null) note(target, origin)
-            moveOriginal(file, target)
-            true
+        synchronized(notes) {
+            loadNotes()
+            val sources = items.filter(::isPlain)
+            val targets = sources.mapNotNull { item ->
+                val file = item.uri.path?.let(::File) ?: return@mapNotNull null
+                if (item.relativePath == VaultFolders.path(clean) || !inside(file)) null
+                else relative(file) to clean
+            }.toMap()
+            val ids = list().groupingBy { it.id }.eachCount().toMutableMap()
+            val moves = organize(dir(), OrganizePlan(targets, 0), notes, ids, ::createFolder) {
+                HiddenFaceStore.of(context).remapMedia(it)
+            }
+            HiddenFavorites.remap(context, moves)
+            moves.size + sources.count { it.relativePath == VaultFolders.path(clean) }
         }
     }
 

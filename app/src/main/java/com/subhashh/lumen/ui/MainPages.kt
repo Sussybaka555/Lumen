@@ -259,6 +259,13 @@ internal fun BoxScope.MainPages(
                     onEnterHfToken = { enteringHfToken = true },
                     hfTokenVersion = hfTokenVersion,
                     onOpenExcluded = { settingsPage = SettingsExcluded },
+                    onQuickHide = {
+                        quickRequested = true
+                        hiddenTab = com.subhashh.lumen.ui.hidden.HiddenTab.Folders
+                        settingsPage = null
+                        tab = LumenTab.Collections
+                        openHidden()
+                    },
                     onOpenHidden = {
                         // Hidden lives in Collections; go there, then unlock.
                         settingsPage = null
@@ -423,6 +430,8 @@ internal fun BoxScope.MainPages(
                 } }
                 nav.openCollection == CollectionKeys.Hidden -> com.subhashh.lumen.ui.hidden.HiddenScreen(
                     needsAllFiles = needsAllFiles,
+                    quickRequested = quickRequested,
+                    onQuick = { quickRequested = it },
                     filter = hiddenFilter,
                     onFilter = { hiddenFilter = it },
                     visible = itemsOf(CollectionKeys.Hidden),

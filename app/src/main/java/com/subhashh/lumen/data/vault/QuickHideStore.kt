@@ -20,6 +20,10 @@ import java.io.File
 internal class QuickHideStore(private val dir: File) {
     // A leading slash identifies a vault folder, never an absolute source path.
     data class Profile(val folders: Set<String> = emptySet(), val movedFiles: Map<String, String> = emptyMap()) {
+        fun updated(paths: Set<String>, remove: Boolean): Profile {
+            check(!active)
+            return copy(folders = if (remove) folders - paths else folders + paths)
+        }
         val active get() = movedFiles.isNotEmpty()
     }
 

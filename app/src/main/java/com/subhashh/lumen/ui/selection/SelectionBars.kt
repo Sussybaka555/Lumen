@@ -139,7 +139,10 @@ fun SelectionActionBar(
                 Text(contentDescription, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            com.subhashh.lumen.ui.components.GlassIconButton(backdrop, icon, contentDescription, onClick, tint = tint)
+            androidx.compose.material3.IconButton(onClick = onClick) {
+                Icon(icon, contentDescription, tint = if (!hasSelection) Color.White.copy(.35f)
+                    else if (tint == destructive) destructive else Color.White)
+            }
         }
     }
     // The same actions in either layout.
@@ -203,7 +206,7 @@ fun SelectionActionBar(
                     .materialSurface(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .padding(vertical = 8.dp)
-            } else modifier.selectionCapsule(),
+            } else modifier.actionCapsule(),
             verticalArrangement = Arrangement.spacedBy(if (material) 0.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { actions() }
@@ -222,12 +225,18 @@ fun SelectionActionBar(
         } else {
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp).selectionCapsule()
+                .padding(horizontal = 12.dp).actionCapsule()
         },
-        horizontalArrangement = if (material) Arrangement.SpaceEvenly else Arrangement.SpaceBetween,
+        horizontalArrangement = if (material) Arrangement.SpaceEvenly else Arrangement.SpaceEvenly,
     ) {
         actions()
     }
+}
+
+private fun Modifier.actionCapsule(): Modifier {
+    val shape = RoundedCornerShape(32.dp)
+    return background(Color(0xE816161A), shape)
+        .border(1.dp, Color.White.copy(.12f), shape).padding(6.dp)
 }
 
 @Composable

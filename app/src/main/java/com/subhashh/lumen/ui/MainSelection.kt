@@ -1,6 +1,7 @@
 package com.subhashh.lumen.ui
 
 import com.subhashh.lumen.ui.components.placedAt
+import com.subhashh.lumen.ui.hidden.folderTools
 import androidx.activity.result.IntentSenderRequest
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -76,7 +77,6 @@ internal fun BoxScope.MainSelectionBars(
     openViewer: (String, Int) -> Unit,
     rotate: (List<MediaItem>, Int) -> Unit,
     excludeFolders: (List<MediaItem>) -> Unit,
-    excludeFromHidden: (List<MediaItem>) -> Unit,
     hide: (List<MediaItem>) -> Unit,
     hideFolders: (List<MediaItem>) -> Unit,
     unhide: (List<MediaItem>) -> Unit,
@@ -142,6 +142,14 @@ internal fun BoxScope.MainSelectionBars(
         }
 
         // Wide windows: the actions stand in the right column, where the side bar was.
+        fun confirmHidden(label: Int, items: List<MediaItem>, run: (List<MediaItem>) -> Unit) {
+            val n = items.size
+            confirmation = Confirmation(
+                title = context.getString(label),
+                message = context.resources.getQuantityString(R.plurals.main_item_count, n, n),
+                confirm = context.getString(label),
+            ) { run(items) }
+        }
         val wideSelection = com.subhashh.lumen.ui.components.isWideWindow()
         AnimatedVisibility(
             visible = selecting && peopleSelection == null && !viewerOpen,
@@ -176,7 +184,7 @@ internal fun BoxScope.MainSelectionBars(
                 showFavorite = albumSelection == null,
                 allFavorite = allFavorite,
                 onShare = {
-                    if (inHiddenSelection) shareHidden(selectedItems)
+                    if (inHiddenSelection) confirmHidden(R.string.common_share, selectedItems, shareHidden)
                     else MediaActions.share(context, selectedItems)
                 },
                 onFavorite = {
@@ -220,7 +228,7 @@ internal fun BoxScope.MainSelectionBars(
                         }
                     }
                 },
-                onUnhide = { unhide(selectedItems) },
+                onUnhide = { confirmHidden(R.string.common_unhide, selectedItems, unhide) },
                 onMore = {
                     selectionMenuAt = null
                     selectionMenuOpen = !selectionMenuOpen
@@ -234,15 +242,18 @@ internal fun BoxScope.MainSelectionBars(
             open = selectionMenuOpen && selecting && !viewerOpen,
             onDismiss = { selectionMenuOpen = false },
             sections = if (CollectionKeys.isHidden(selectionScope)) {
-                val many = if (albumSelection != null) albumSelection.orEmpty().size > 1
-                else selectedItems.map { it.relativePath }.distinct().size > 1
                 // The vault folder a card on Hidden's page stands for, by its id.
                 val vaultFolder = { id: Long ->
                     if (id == VaultFolders.bucketId("")) "" else hiddenFolders.find { VaultFolders.bucketId(it) == id }
                 }
                 if (albumSelection != null) {
                     // A folder of the vault is selected: it can be renamed or deleted.
-                    val folder = albumSelection?.mapNotNull { CollectionKeys.hiddenFolderId(it) }?.singleOrNull()?.let(vaultFolder)
+                    val keys = albumSelection.orEmpty().toSet()
+                    val paths = keys.mapNotNull { key ->
+                        selectedItems.firstOrNull { CollectionKeys.hiddenFolder(it.bucketId) == key }?.relativePath
+                            ?: CollectionKeys.hiddenFolderId(key)?.let(vaultFolder)
+                    }
+                    val folder = paths.singleOrNull()
                     listOf(
                         listOfNotNull(
                             folder?.takeIf { it.isNotEmpty() }?.let { picked ->
@@ -254,7 +265,7 @@ internal fun BoxScope.MainSelectionBars(
                                 MenuItem(stringResource(R.string.main_hidden_delete_folder)) { deleteFolder(picked) }
                             },
                         ),
-                        listOf(MenuItem(stringResource(if (many) R.string.main_exclude_folders else R.string.main_exclude_folder)) { excludeFromHidden(selectedItems) }),
+                        s.folderTools(keys, paths, selectedItems, endSelection, toast),
                     )
                 } else {
                     // Photos inside Hidden: they can be moved to another folder of the vault.
@@ -280,7 +291,6 @@ internal fun BoxScope.MainSelectionBars(
                                 assignPersonRequest = AssignPersonRequest(items = selectedItems, hidden = true)
                             },
                         ),
-                        listOf(MenuItem(stringResource(if (many) R.string.main_exclude_folders else R.string.main_exclude_folder)) { excludeFromHidden(selectedItems) }),
                     )
                 }
             } else if (albumSelection != null) {

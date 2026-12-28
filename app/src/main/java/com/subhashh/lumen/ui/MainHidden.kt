@@ -241,21 +241,20 @@ internal fun MainState.hiddenActions(
                     if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = 0, total = total)
                     val n = withContext(Dispatchers.IO) {
                         var done = 0
-                        var restored = 0
+                        val ids = mutableListOf<Long>()
                         for (item in vaulted) {
-                            if (Vault.restore(context, item, hidden = false) != null) restored++
+                            if (Vault.restore(context, item, hidden = false) != null) ids.add(item.id)
                             done++
                             if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = done, total = total)
                         }
                         for (item in plain) {
-                            if (VaultPlain.restore(context, item) != null) restored++
+                            if (VaultPlain.restore(context, item) != null) ids.add(item.id)
                             done++
                             if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = done, total = total)
                         }
-                        val ids = (vaulted + plain).map { it.id }
                         HiddenFaceStore.of(appContext).purgeMedia(ids)
                         HiddenFavorites.purge(appContext, ids)
-                        restored
+                        ids.size
                     }
                     afterHiddenChange(
                         if (n == total) context.getString(R.string.main_unhidden)
@@ -476,9 +475,14 @@ internal fun MainState.hiddenActions(
     /** Share from Hidden: encrypted items go out as decrypted copies in Lumen's private cache. */
     val shareHidden: (List<MediaItem>) -> Unit = { items ->
         scope.launch {
-            val shareable = items.mapNotNull { item ->
+            val shareable = try {
+                items.mapIndexedNotNull { index, item ->
+                hiddenBatchProgress = HiddenBatchProgress(false, index, items.size, R.string.common_share)
                 if (!Vault.isVault(item)) item
                 else Vault.cachedCopy(context, item)?.let { item.copy(uri = android.net.Uri.fromFile(it)) }
+                }
+            } finally {
+                hiddenBatchProgress = null
             }
             MediaActions.share(context, shareable)
         }
@@ -494,11 +498,24 @@ internal fun MainState.hiddenActions(
             scope.launch {
                 val (vaulted, rest) = items.partition(Vault::isVault)
                 val (plain, legacy) = rest.partition(VaultPlain::isPlain)
-                val deleted = HiddenMedia.delete(legacy) + plain.count(VaultPlain::delete) + vaulted.count(Vault::delete)
-                withContext(Dispatchers.IO) {
-                    val ids = items.map { it.id }
-                    HiddenFaceStore.of(appContext).purgeMedia(ids)
-                    HiddenFavorites.purge(appContext, ids)
+                val deleted = try {
+                    withContext(Dispatchers.IO) {
+                        val ids = mutableListOf<Long>()
+                        for ((index, item) in (plain + vaulted + legacy).withIndex()) {
+                            hiddenBatchProgress = HiddenBatchProgress(false, index, n, R.string.main_delete_forever)
+                            val ok = when {
+                                Vault.isVault(item) -> Vault.delete(item)
+                                VaultPlain.isPlain(item) -> VaultPlain.delete(item)
+                                else -> HiddenMedia.delete(listOf(item)) == 1
+                            }
+                            if (ok) ids.add(item.id)
+                        }
+                        HiddenFaceStore.of(appContext).purgeMedia(ids)
+                        HiddenFavorites.purge(appContext, ids)
+                        ids.size
+                    }
+                } finally {
+                    hiddenBatchProgress = null
                 }
                 afterHiddenChange(if (deleted == n) context.getString(R.string.main_deleted) else context.getString(R.string.main_delete_failed, n - deleted, n))
             }
@@ -595,9 +612,13 @@ internal fun MainState.hiddenActions(
     }
     // Index hidden photos strictly on Dispatchers.IO inside HiddenFaceStore, isolated from FaceStore.
     val generation by HiddenFaceStore.of(appContext).generation.collectAsState()
-    LaunchedEffect(hiddenUnlocked, hidden, hiddenTab, openCollection, generation) {
+    var requested by androidx.compose.runtime.remember(hiddenUnlocked) { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(hiddenUnlocked, hiddenTab, openCollection) {
         if (hiddenUnlocked && openCollection == CollectionKeys.Hidden &&
-            hiddenTab == com.subhashh.lumen.ui.hidden.HiddenTab.People && !hidden.isNullOrEmpty()
+            hiddenTab == com.subhashh.lumen.ui.hidden.HiddenTab.People) requested = true
+    }
+    LaunchedEffect(hiddenUnlocked, hidden, requested, generation) {
+        if (hiddenUnlocked && requested && !hidden.isNullOrEmpty()
         ) {
             HiddenFaceStore.of(appContext).indexHidden(hidden)
         }
