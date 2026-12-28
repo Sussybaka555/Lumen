@@ -142,8 +142,14 @@ object VaultPlain {
 
     internal fun plainId(file: File) = -(file.absolutePath.hashCode().toLong() and 0x7fffffffL) - 1
 
-    internal class Destinations(existing: Collection<String>, origins: Map<String, String>) {
+    internal class Destinations(
+        existing: Collection<String>,
+        origins: Map<String, String>,
+        emptyFolders: Collection<String> = emptySet(),
+    ) {
         private val used = existing.mapTo(HashSet()) { it.lowercase() }
+        private val empty = emptyFolders.mapTo(HashSet()) { it.lowercase() }
+        private val claimed = HashSet<String>()
         private val assigned = HashMap<String, String>()
 
         init {
@@ -152,7 +158,11 @@ object VaultPlain {
                 if (folder.isEmpty() || folder.lowercase() !in used) continue
                 val parent = originFolder(origin)
                 val base = leaf(parent)
-                if (folder == "$base/" || folder.startsWith("$base (")) assigned.putIfAbsent(parent, folder)
+                if (folder == "$base/" || folder.startsWith("$base (")) {
+                    if (assigned.putIfAbsent(parent, folder) == null) {
+                        claimed.add(folder.lowercase())
+                    }
+                }
             }
         }
 
@@ -166,10 +176,18 @@ object VaultPlain {
             val base = leaf(parent)
             var candidate = "$base/"
             var suffix = 2
-            while (!used.add(candidate.lowercase())) candidate = "$base (${suffix++})/"
+            while (candidate.lowercase() in used && (candidate.lowercase() !in empty || candidate.lowercase() in claimed)) {
+                candidate = "$base (${suffix++})/"
+            }
+            val key = candidate.lowercase()
+            used.add(key)
+            claimed.add(key)
             candidate
         }
     }
+
+    internal fun isDirectoryEmpty(folder: File): Boolean =
+        folder.isDirectory && folder.listFiles()?.none { it.name != NoMedia } != false
 
     fun importFolders(
         context: Context,
@@ -177,7 +195,18 @@ object VaultPlain {
         encryptedFolders: List<String> = emptyList(),
     ): List<String> = synchronized(notes) {
         loadNotes()
-        val names = Destinations(VaultFolders.folders(context) + encryptedFolders, notes)
+        val encSet = encryptedFolders.mapNotNull(VaultFolders::path).mapTo(HashSet()) { it.lowercase() }
+        val allExisting = VaultFolders.folders(context) + encryptedFolders
+        val emptyReusable = allExisting.filter { folder ->
+            val key = folder.lowercase()
+            folder.isNotEmpty() && key !in encSet &&
+                allExisting.none { other -> other != folder && other.startsWith(folder, ignoreCase = true) } &&
+                run {
+                    val dir = folderDir(folder)
+                    !dir.exists() || isDirectoryEmpty(dir)
+                }
+        }
+        val names = Destinations(allExisting, notes, emptyReusable)
         sources.map { names.folder((place(it) ?: it.absolutePath).trimEnd('/') + "/") }
     }
 
@@ -189,7 +218,12 @@ object VaultPlain {
     }
 
     internal fun plan(root: File, existing: List<String>, origins: Map<String, String>): OrganizePlan {
-        val names = Destinations(existing, origins)
+        val emptyReusable = existing.filter { folder ->
+            folder.isNotEmpty() &&
+                existing.none { other -> other != folder && other.startsWith(folder, ignoreCase = true) } &&
+                File(root, folder).let { !it.exists() || isDirectoryEmpty(it) }
+        }
+        val names = Destinations(existing, origins, emptyReusable)
         val targets = linkedMapOf<String, String>()
         var unknown = 0
         val files = if (root.exists()) checkNotNull(root.listFiles()) else emptyArray()

@@ -591,7 +591,8 @@ internal fun BoxScope.MainDialogs(
             onConfirm = { chosen ->
                 hiddenAddTargetFolder = null
                 if (addTarget != null && chosen.isNotEmpty()) {
-                    hideInto(chosen, addTarget)
+                    if (addTarget.isEmpty()) hiddenFolderRequest = HiddenFolderRequest(HiddenFolderRequest.Mode.Hide, chosen)
+                    else hideInto(chosen, addTarget)
                 }
             },
             onDismiss = { hiddenAddTargetFolder = null },

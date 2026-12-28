@@ -42,6 +42,22 @@ class SearchIndexSearchTest {
     private val index by lazy { SearchIndex.build(all) }
 
     @Test
+    fun hiddenOriginsFavoritesAndGifsMatch() {
+        val vaultItem = media(-10, at(2024, 4, 1), "file01.jpg", "RenamedVault/")
+        val hiddenFav = media(-11, at(2024, 4, 2), "clip.mp4", "RenamedVault/", isFavorite = false)
+        val hiddenGif = media(-12, at(2024, 4, 3), "loop.gif", "RenamedVault/", mimeType = "image/gif")
+        val hiddenIndex = SearchIndex.build(
+            items = listOf(vaultItem, hiddenFav, hiddenGif),
+            origins = mapOf(-10L to "Pictures/GirlArt/file01.jpg"),
+            favoriteIds = setOf(-11L),
+        )
+        assertEquals(listOf(-10L), hiddenIndex.search("girlart").ids)
+        assertEquals(listOf(-10L), hiddenIndex.search("girl").ids)
+        assertEquals(listOf(-11L), hiddenIndex.search("favorites").ids)
+        assertEquals(listOf(-12L), hiddenIndex.search("gifs").ids)
+    }
+
+    @Test
     fun blankOrPunctuationOnlyQueriesFindNothing() {
         assertEquals(emptyList<MediaItem>(), index.search(""))
         assertEquals(emptyList<MediaItem>(), index.search("   "))

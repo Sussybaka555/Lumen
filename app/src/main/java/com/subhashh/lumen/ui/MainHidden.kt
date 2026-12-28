@@ -237,18 +237,26 @@ internal fun MainState.hiddenActions(
                     val n = withContext(Dispatchers.IO) {
                         var done = 0
                         val ids = mutableListOf<Long>()
+                        val emptiedCandidates = HashSet<String>()
                         for (item in vaulted) {
-                            if (Vault.restore(context, item, hidden = false) != null) ids.add(item.id)
+                            if (Vault.restore(context, item, hidden = false) != null) {
+                                ids.add(item.id)
+                                if (item.relativePath.isNotEmpty()) emptiedCandidates.add(item.relativePath)
+                            }
                             done++
                             if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = done, total = total)
                         }
                         for (item in plain) {
-                            if (VaultPlain.restore(context, item) != null) ids.add(item.id)
+                            if (VaultPlain.restore(context, item) != null) {
+                                ids.add(item.id)
+                                if (item.relativePath.isNotEmpty()) emptiedCandidates.add(item.relativePath)
+                            }
                             done++
                             if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = false, done = done, total = total)
                         }
                         HiddenFaceStore.of(appContext).purgeMedia(ids)
                         HiddenFavorites.purge(appContext, ids)
+                        if (emptiedCandidates.isNotEmpty()) VaultFolders.pruneEmpty(appContext, emptiedCandidates)
                         ids.size
                     }
                     afterHiddenChange(
@@ -496,6 +504,7 @@ internal fun MainState.hiddenActions(
                 val deleted = try {
                     withContext(Dispatchers.IO) {
                         val ids = mutableListOf<Long>()
+                        val emptiedCandidates = HashSet<String>()
                         for ((index, item) in (plain + vaulted + legacy).withIndex()) {
                             hiddenBatchProgress = HiddenBatchProgress(false, index, n, R.string.main_delete_forever)
                             val ok = when {
@@ -503,10 +512,16 @@ internal fun MainState.hiddenActions(
                                 VaultPlain.isPlain(item) -> VaultPlain.delete(item)
                                 else -> HiddenMedia.delete(listOf(item)) == 1
                             }
-                            if (ok) ids.add(item.id)
+                            if (ok) {
+                                ids.add(item.id)
+                                if ((Vault.isVault(item) || VaultPlain.isPlain(item)) && item.relativePath.isNotEmpty()) {
+                                    emptiedCandidates.add(item.relativePath)
+                                }
+                            }
                         }
                         HiddenFaceStore.of(appContext).purgeMedia(ids)
                         HiddenFavorites.purge(appContext, ids)
+                        if (emptiedCandidates.isNotEmpty()) VaultFolders.pruneEmpty(appContext, emptiedCandidates)
                         ids.size
                     }
                 } finally {
@@ -571,7 +586,13 @@ internal fun MainState.hiddenActions(
     /** Moves hidden photos and videos into the folder [folder]. */
     val moveToFolder: (List<MediaItem>, String) -> Unit = { items, folder ->
         scope.launch {
-            val n = withContext(Dispatchers.IO) { VaultFolders.move(appContext, items, folder) }
+            val n = withContext(Dispatchers.IO) {
+                val dest = VaultFolders.path(folder).orEmpty()
+                val sources = items.mapNotNull { it.relativePath.takeIf { p -> p.isNotEmpty() && p != dest } }.toSet()
+                VaultFolders.move(appContext, items, folder).also {
+                    if (sources.isNotEmpty()) VaultFolders.pruneEmpty(appContext, sources)
+                }
+            }
             afterHiddenChange(
                 if (n == items.size) context.getString(R.string.main_hidden_moved_to_folder, VaultFolders.name(folder))
                 else context.getString(R.string.main_hidden_moved_n_of, n, items.size),

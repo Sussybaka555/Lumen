@@ -185,6 +185,97 @@ object VaultFolders {
         return done
     }
 
+    /**
+     * Empty, unpinned vault folders with no subfolders and no pending Quick Hide manifest entries.
+     * When [candidates] is non-null, checks only those folders (plus any parent folders they leave
+     * empty). When [LumenPrefs.encryptHidden] is on and [Vault] is not open, returns empty so
+     * encrypted-only folders are never dropped accidentally.
+     */
+    fun removableEmptyFolders(context: Context, candidates: Collection<String>? = null): List<String> {
+        val prefs = LumenPrefs(context)
+        val encrypted = if (prefs.encryptHidden) {
+            if (!Vault.isOpen) return emptyList()
+            Vault.list().mapTo(HashSet()) { it.relativePath.lowercase() }
+        } else {
+            emptySet()
+        }
+        val pins = context.getSharedPreferences("hidden_display", Context.MODE_PRIVATE)
+            .getStringSet("pins", emptySet()).orEmpty()
+        val quickMoved = runCatching {
+            QuickHideStore(context.noBackupFilesDir).read().movedFiles
+        }.getOrDefault(emptyMap())
+        val vaultRoot = VaultPlain.dir().canonicalPath.trimEnd('/') + "/"
+        val protectedByQuick = quickMoved.keys.mapNotNullTo(HashSet()) { raw ->
+            val path = runCatching { java.io.File(raw).canonicalPath }.getOrDefault(raw)
+            if (path.startsWith(vaultRoot)) path.removePrefix(vaultRoot).substringBeforeLast('/', "").let {
+                if (it.isEmpty()) null else "$it/".lowercase()
+            } else null
+        }
+        val all = folders(context)
+        val pool = if (candidates == null) all else candidates.mapNotNull(::path).filter { it in all }.distinct()
+        return removableEmptyFrom(
+            pool = pool,
+            allFolders = all,
+            isDirEmpty = { folder ->
+                val dir = VaultPlain.folderDir(folder)
+                !dir.exists() || VaultPlain.isDirectoryEmpty(dir)
+            },
+            encryptedPaths = encrypted,
+            pinnedKeys = pins,
+            protectedPaths = protectedByQuick,
+        )
+    }
+
+    internal fun removableEmptyFrom(
+        pool: Collection<String>,
+        allFolders: Collection<String>,
+        isDirEmpty: (String) -> Boolean,
+        encryptedPaths: Set<String> = emptySet(),
+        pinnedKeys: Set<String> = emptySet(),
+        protectedPaths: Set<String> = emptySet(),
+    ): List<String> {
+        val allLower = allFolders.map { it.lowercase() }
+        return pool
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .filter { folder ->
+                val lower = folder.lowercase()
+                if (com.subhashh.lumen.data.CollectionKeys.hiddenFolder(bucketId(folder)) in pinnedKeys) return@filter false
+                if (encryptedPaths.any { it == lower || it.startsWith(lower) }) return@filter false
+                if (protectedPaths.any { it == lower || it.startsWith(lower) }) return@filter false
+                if (allLower.any { it != lower && it.startsWith(lower) }) return@filter false
+                isDirEmpty(folder)
+            }
+            .sorted()
+    }
+
+    /** Deletes empty folders from [targets] and removes them from [LumenPrefs.hiddenFolders]. */
+    fun deleteEmpty(context: Context, targets: Collection<String>): Int {
+        val clean = targets.mapNotNull(::path).filter { it.isNotEmpty() }.distinct()
+        if (clean.isEmpty()) return 0
+        val prefs = LumenPrefs(context)
+        val removed = HashSet<String>()
+        for (folder in clean) {
+            val dir = VaultPlain.folderDir(folder)
+            if (dir.exists()) {
+                if (!VaultPlain.isDirectoryEmpty(dir)) continue
+                if (!VaultPlain.deleteFolder(folder)) continue
+            }
+            removed.add(folder)
+        }
+        if (removed.isNotEmpty()) {
+            prefs.hiddenFolders = prefs.hiddenFolders - removed
+        }
+        return removed.size
+    }
+
+    /** Deletes any plain vault subfolder in [candidates] that became empty after an edit. */
+    fun pruneEmpty(context: Context, candidates: Collection<String>): Int {
+        if (candidates.isEmpty()) return 0
+        val empty = removableEmptyFolders(context, candidates)
+        return deleteEmpty(context, empty)
+    }
+
     /** Keeps [folder] listed even while it's empty. */
     private fun remember(context: Context, folder: String) {
         if (folder.isEmpty()) return

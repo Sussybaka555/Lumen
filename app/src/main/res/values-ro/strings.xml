@@ -212,7 +212,7 @@
     <string name="hidden_tab_media">Media</string>
     <string name="hidden_tab_folders">Dosare</string>
     <string name="hidden_tab_people">Persoane</string>
-    <string name="hidden_people_empty">Nicio persoană găsită în Ascunse încă</string>
+    <string name="hidden_people_empty">%1$s din %2$s scanate</string>
     <string name="hidden_add_title">Ascunde fotografii și videoclipuri</string>
     <string name="hidden_add_action">Ascunde (%1$d)</string>
     <string name="hidden_add_empty">Nicio fotografie sau videoclip vizibil de ascuns</string>
@@ -266,4 +266,19 @@
     <string name="settings_hidden_screenshots">Protecție ecran</string>
     <string name="settings_hidden_screenshots_subtitle">Blochează capturile, înregistrările și previzualizările recente în Ascunse</string>
     <string name="quick_detail">Mută fișierele în Ascunse fără criptare. Restaurarea folosește dosarul de origine înregistrat inclusiv pentru fișierele deja ascunse. Verifică dosarele lipsă și reîncearcă restaurarea.</string>
+    <string name="hidden_people_scanned_none">%1$s fotografii scanate · 0 fețe găsite</string>
+    <string name="hidden_people_no_photos">Nicio fotografie în Ascunse încă</string>
+    <string name="hidden_scan_action">Scanează fețe</string>
+    <string name="hidden_remove_empty_folders">Elimină folderele goale…</string>
+    <string name="hidden_remove_empty_title">Elimini folderele goale?</string>
+    <string name="hidden_no_empty_folders">Nu există foldere goale de eliminat</string>
+    <string name="hidden_search_no_results_hint">Niciun rezultat în Ascunse. Căutarea verifică numele fișierelor, folderele, folderele originale, datele, tipurile media (photo, video, gif), favoritele și numele persoanelor ascunse. Căutarea după descrierea vizuală este dezactivată în Ascunse pentru confidențialitate.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">Elimini %1$d folder gol? Sunt eliminate doar folderele goale nefixate.</item>
+        <item quantity="other">Elimini %1$d foldere goale? Sunt eliminate doar folderele goale nefixate.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">%1$d folder gol eliminat</item>
+        <item quantity="other">%1$d foldere goale eliminate</item>
+    </plurals>
 </resources>

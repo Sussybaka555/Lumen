@@ -994,7 +994,7 @@
     <string name="hidden_tab_media">Médias</string>
     <string name="hidden_tab_folders">Dossiers</string>
     <string name="hidden_tab_people">Personnes</string>
-    <string name="hidden_people_empty">Aucune personne trouvée dans Masqué pour l\'instant</string>
+    <string name="hidden_people_empty">%1$s sur %2$s analysées</string>
     <string name="hidden_add_title">Masquer photos et vidéos</string>
     <string name="hidden_add_action">Masquer (%1$d)</string>
     <string name="hidden_add_empty">Aucune photo ou vidéo visible à masquer</string>
@@ -1048,4 +1048,19 @@
     <string name="settings_hidden_screenshots">Protection de l’écran</string>
     <string name="settings_hidden_screenshots_subtitle">Bloquer les captures, les enregistrements et les aperçus récents dans Masqué</string>
     <string name="quick_detail">Déplace les fichiers dans Masqué sans chiffrement. La restauration utilise le dossier d’origine enregistré, même pour les fichiers déjà masqués. Vérifiez les dossiers absents et réessayez après une interruption.</string>
+    <string name="hidden_people_scanned_none">%1$s photos analysées · 0 visage trouvé</string>
+    <string name="hidden_people_no_photos">Aucune photo dans Masqué pour l\'instant</string>
+    <string name="hidden_scan_action">Analyser les visages</string>
+    <string name="hidden_remove_empty_folders">Supprimer les dossiers vides…</string>
+    <string name="hidden_remove_empty_title">Supprimer les dossiers vides ?</string>
+    <string name="hidden_no_empty_folders">Aucun dossier vide à supprimer</string>
+    <string name="hidden_search_no_results_hint">Aucun résultat dans Masqué. La recherche vérifie les noms de fichiers, dossiers, dossiers d\'origine, dates, types de médias (photo, video, gif), favoris et noms de personnes masquées. La recherche par description visuelle est désactivée dans Masqué pour la confidentialité.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">Supprimer %1$d dossier vide ? Seuls les dossiers vides non épinglés sont supprimés.</item>
+        <item quantity="other">Supprimer %1$d dossiers vides ? Seuls les dossiers vides non épinglés sont supprimés.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">%1$d dossier vide supprimé</item>
+        <item quantity="other">%1$d dossiers vides supprimés</item>
+    </plurals>
 </resources>

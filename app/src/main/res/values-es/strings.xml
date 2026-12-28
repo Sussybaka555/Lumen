@@ -388,7 +388,7 @@
     <string name="hidden_tab_media">Multimedia</string>
     <string name="hidden_tab_folders">Carpetas</string>
     <string name="hidden_tab_people">Personas</string>
-    <string name="hidden_people_empty">Aún no hay personas en Oculto</string>
+    <string name="hidden_people_empty">%1$s de %2$s analizadas</string>
     <string name="hidden_add_title">Ocultar fotos y videos</string>
     <string name="hidden_add_action">Ocultar (%1$d)</string>
     <string name="hidden_add_empty">No hay fotos o videos visibles para ocultar</string>
@@ -442,4 +442,19 @@
     <string name="settings_hidden_screenshots">Protección de pantalla</string>
     <string name="settings_hidden_screenshots_subtitle">Bloquea capturas, grabación y vistas recientes en Oculto</string>
     <string name="quick_detail">Mueve archivos a Oculto sin cifrar. Se restauran en las carpetas originales. Los archivos ya ocultos necesitan un origen registrado. Revisa las carpetas ausentes y vuelve a intentar la restauración.</string>
+    <string name="hidden_people_scanned_none">%1$s fotos analizadas · 0 rostros encontrados</string>
+    <string name="hidden_people_no_photos">Aún no hay fotos en Oculto</string>
+    <string name="hidden_scan_action">Analizar rostros</string>
+    <string name="hidden_remove_empty_folders">Eliminar carpetas vacías…</string>
+    <string name="hidden_remove_empty_title">¿Eliminar carpetas vacías?</string>
+    <string name="hidden_no_empty_folders">No hay carpetas vacías para eliminar</string>
+    <string name="hidden_search_no_results_hint">No hay coincidencias en Oculto. La búsqueda revisa nombres de archivo, carpetas, carpetas originales, fechas, tipos de archivo (photo, video, gif), favoritos y nombres de personas ocultas. La búsqueda por descripción visual está desactivada en Oculto por privacidad.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">¿Eliminar %1$d carpeta vacía? Solo se eliminan carpetas vacías no fijadas.</item>
+        <item quantity="other">¿Eliminar %1$d carpetas vacías? Solo se eliminan carpetas vacías no fijadas.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">Se eliminó %1$d carpeta vacía</item>
+        <item quantity="other">Se eliminaron %1$d carpetas vacías</item>
+    </plurals>
 </resources>

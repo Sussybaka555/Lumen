@@ -201,11 +201,12 @@ internal fun BoxScope.MainPages(
                         },
                         recent = if (inHiddenSearch) emptyList() else recentSearches,
                         suggested = smartSuggestions,
-                        suggestions = if (smartSuggestions.isEmpty()) searchSuggestions else emptyList(),
+                        suggestions = if (inHiddenSearch || smartSuggestions.isEmpty()) searchSuggestions else emptyList(),
                         onClearRecent = {
                             prefs.recentSearches = emptyList()
                             recentSearches = emptyList()
                         },
+                        inHidden = inHiddenSearch,
                         gridState = searchGrid,
                         // Material's field is at the bottom: the page starts right under the status bar.
                         contentPadding = PaddingValues(top = statusTop + (if (material && !com.subhashh.lumen.ui.components.isWideWindow()) 8.dp else 72.dp), bottom = navBottom + 116.dp),

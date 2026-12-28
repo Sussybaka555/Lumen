@@ -52,7 +52,11 @@ class SearchIndex private constructor(
 
     companion object {
 
-        fun build(items: List<MediaItem>): SearchIndex {
+        fun build(
+            items: List<MediaItem>,
+            origins: Map<Long, String> = emptyMap(),
+            favoriteIds: Set<Long> = emptySet(),
+        ): SearchIndex {
             val byWord = HashMap<String, ArrayList<Int>>()
             val calendar = Calendar.getInstance()
             items.forEachIndexed { index, item ->
@@ -61,13 +65,19 @@ class SearchIndex private constructor(
                 itemWords += item.name.substringAfterLast('.', "").lowercase()
                 itemWords += terms(item.relativePath)
                 itemWords += terms(item.bucketName)
+                origins[item.id]?.let { origin -> itemWords += terms(origin) }
                 calendar.timeInMillis = item.takenAt
                 itemWords += Months[calendar.get(Calendar.MONTH)]
                 itemWords += calendar.get(Calendar.YEAR).toString()
                 itemWords += if (item.isVideo) VideoWords else PhotoWords
-                if (item.mimeType == "image/gif") itemWords += "gif"
-                if (item.isScreenshot) itemWords += ScreenshotWords
-                if (item.isFavorite) itemWords += FavoriteWords
+                if (item.mimeType == "image/gif") {
+                    itemWords += "gif"
+                    itemWords += "gifs"
+                }
+                if (item.isScreenshot || origins[item.id]?.contains("screenshot", ignoreCase = true) == true) {
+                    itemWords += ScreenshotWords
+                }
+                if (item.isFavorite || item.id in favoriteIds) itemWords += FavoriteWords
                 if (item.isRaw) itemWords += "raw"
                 for (word in itemWords) {
                     if (word.isNotEmpty()) byWord.getOrPut(word) { ArrayList() } += index

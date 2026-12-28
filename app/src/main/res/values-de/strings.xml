@@ -218,7 +218,7 @@
     <string name="hidden_tab_media">Medien</string>
     <string name="hidden_tab_folders">Ordner</string>
     <string name="hidden_tab_people">Personen</string>
-    <string name="hidden_people_empty">Noch keine Personen in Ausgeblendet gefunden</string>
+    <string name="hidden_people_empty">%1$s von %2$s gescannt</string>
     <string name="hidden_add_title">Fotos &amp; Videos ausblenden</string>
     <string name="hidden_add_action">Ausblenden (%1$d)</string>
     <string name="hidden_add_empty">Keine sichtbaren Fotos oder Videos zum Ausblenden</string>
@@ -272,4 +272,19 @@
     <string name="settings_hidden_screenshots">Bildschirmschutz</string>
     <string name="settings_hidden_screenshots_subtitle">Screenshots, Aufnahmen und Vorschauen unter Versteckt sperren</string>
     <string name="quick_detail">Verschiebt Dateien unverschlüsselt nach Versteckt. Zum Wiederherstellen muss der Ursprungsordner auch bei bereits versteckten Dateien bekannt sein. Fehlende Ordner prüfen und abgebrochene Wiederherstellung erneut starten.</string>
+    <string name="hidden_people_scanned_none">%1$s Fotos gescannt · 0 Gesichter gefunden</string>
+    <string name="hidden_people_no_photos">Noch keine Fotos in Ausgeblendet</string>
+    <string name="hidden_scan_action">Gesichter scannen</string>
+    <string name="hidden_remove_empty_folders">Leere Ordner entfernen…</string>
+    <string name="hidden_remove_empty_title">Leere Ordner entfernen?</string>
+    <string name="hidden_no_empty_folders">Keine leeren Ordner zum Entfernen</string>
+    <string name="hidden_search_no_results_hint">Keine Treffer in Ausgeblendet. Die Suche prüft Dateinamen, Ordner, Ursprungsordner, Daten, Medientypen (photo, video, gif), Favoriten und ausgeblendete Personennamen. Die visuelle Beschreibungssuche ist in Ausgeblendet aus Datenschutzgründen deaktiviert.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">%1$d leeren Ordner entfernen? Nur leere, nicht angeheftete Ordner werden entfernt.</item>
+        <item quantity="other">%1$d leere Ordner entfernen? Nur leere, nicht angeheftete Ordner werden entfernt.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">%1$d leerer Ordner entfernt</item>
+        <item quantity="other">%1$d leere Ordner entfernt</item>
+    </plurals>
 </resources>

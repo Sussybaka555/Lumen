@@ -76,7 +76,7 @@
     <string name="hidden_tab_media">Mídia</string>
     <string name="hidden_tab_folders">Pastas</string>
     <string name="hidden_tab_people">Pessoas</string>
-    <string name="hidden_people_empty">Nenhuma pessoa encontrada em Oculto ainda</string>
+    <string name="hidden_people_empty">%1$s de %2$s analisadas</string>
     <string name="hidden_add_title">Ocultar fotos e vídeos</string>
     <string name="hidden_add_action">Ocultar (%1$d)</string>
     <string name="hidden_add_empty">Nenhuma foto ou vídeo visível para ocultar</string>
@@ -130,4 +130,19 @@
     <string name="settings_hidden_screenshots">Proteção de tela</string>
     <string name="settings_hidden_screenshots_subtitle">Bloqueia capturas, gravações e prévias recentes em Ocultos</string>
     <string name="quick_detail">Move arquivos para Ocultos sem criptografia. A restauração usa a pasta original registrada mesmo para arquivos já ocultos. Confira as pastas ausentes e tente restaurar novamente.</string>
+    <string name="hidden_people_scanned_none">%1$s fotos analisadas · 0 rostos encontrados</string>
+    <string name="hidden_people_no_photos">Nenhuma foto em Oculto ainda</string>
+    <string name="hidden_scan_action">Analisar rostos</string>
+    <string name="hidden_remove_empty_folders">Remover pastas vazias…</string>
+    <string name="hidden_remove_empty_title">Remover pastas vazias?</string>
+    <string name="hidden_no_empty_folders">Nenhuma pasta vazia para remover</string>
+    <string name="hidden_search_no_results_hint">Nenhum resultado em Oculto. A busca verifica nomes de arquivo, pastas, pastas originais, datas, tipos de mídia (photo, video, gif), favoritos e nomes de pessoas ocultas. A busca por descrição visual fica desativada em Oculto por privacidade.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">Remover %1$d pasta vazia? Apenas pastas vazias não fixadas são removidas.</item>
+        <item quantity="other">Remover %1$d pastas vazias? Apenas pastas vazias não fixadas são removidas.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">%1$d pasta vazia removida</item>
+        <item quantity="other">%1$d pastas vazias removidas</item>
+    </plurals>
 </resources>

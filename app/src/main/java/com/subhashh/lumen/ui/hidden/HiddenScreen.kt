@@ -19,9 +19,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.graphics.Color
 import com.subhashh.lumen.data.HiddenFaceStore
 import com.subhashh.lumen.ui.people.FaceAvatar
-import com.subhashh.lumen.ui.components.glass
 import com.subhashh.lumen.ui.components.isWideWindow
-import com.subhashh.lumen.ui.components.materialSurface
+import com.subhashh.lumen.ui.components.GlassIconButton
+import com.subhashh.lumen.ui.components.GlassTextButton
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.ui.theme.LocalGlassColors
 import com.subhashh.lumen.ui.theme.Lumen
 import androidx.compose.ui.text.font.FontWeight
@@ -225,11 +227,11 @@ fun HiddenScreen(
     val progress by store.progress.collectAsState()
     val generation by store.generation.collectAsState()
     val paused by store.paused.collectAsState()
-    var scanning by remember(peopleTab, generation) { mutableStateOf(false) }
-    var pending by remember(peopleTab, generation) { mutableStateOf(0) }
+    var scanning by remember(peopleTab) { mutableStateOf(false) }
+    var pending by remember(peopleTab, generation) { mutableStateOf(-1) }
     // Size enrichment alone must never interrupt a requested scan.
     val versions = remember(peopleTab, items) {
-        if (!peopleTab) emptyMap() else items.filterNot { it.isVideo }.associate {
+        if (!peopleTab) emptyMap() else items.filter(HiddenFaceStore::eligibleForScan).associate {
             it.id to HiddenFaceStore.fingerprint(it.modified, it.size)
         }
     }
@@ -245,7 +247,7 @@ fun HiddenScreen(
     var expanded by remember { mutableStateOf(true) }
     var manage by remember { mutableStateOf<HiddenPerson?>(null) }
     val (primary, other) = remember(hiddenPeople) {
-        hiddenPeople.partition { it.first.name != null || it.first.mediaIds.size >= 2 }
+        HiddenFaceStore.groups(hiddenPeople)
     }
     manage?.let { PersonMenu(it, hiddenPeople, store) { manage = null } }
     val top = contentPadding.calculateTopPadding()
@@ -263,7 +265,19 @@ fun HiddenScreen(
         onSelectionChange = onSelectionChange,
         contentPadding = gridPadding,
     )
+    val backdrop = rememberLayerBackdrop()
+    var confirmScan by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    if (confirmScan) AlertDialog(onDismissRequest = { confirmScan = false },
+        title = { Text(stringResource(R.string.hidden_reset_faces), color = lumenColors.text) },
+        text = { Text(stringResource(R.string.hidden_reset_warning), color = lumenColors.text) },
+        confirmButton = { TextButton(onClick = {
+            confirmScan = false
+            scope.launch { store.reset(); scanning = true }
+        }) { Text(stringResource(R.string.main_reset), color = lumenColors.text) } },
+        dismissButton = { TextButton(onClick = { confirmScan = false }) { Text(stringResource(R.string.common_cancel), color = lumenColors.text) } })
     Box(modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
         when {
             folders == null -> Column(Modifier.padding(gridPadding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -469,13 +483,42 @@ fun HiddenScreen(
                             .padding(gridPadding)
                             .padding(horizontal = 16.dp),
                     ) {
-                        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                stringResource(R.string.hidden_people_empty),
-                                color = colors.onBackground.copy(alpha = 0.6f),
-                                fontSize = 15.sp,
-                                textAlign = TextAlign.Center,
-                            )
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center) {
+                            val total = versions.size
+                            val fmt = remember { java.text.NumberFormat.getIntegerInstance() }
+                            val left = if (scanning) progress?.let { it.second - it.first } ?: pending else pending
+                            val statusText = when {
+                                total == 0 -> stringResource(R.string.hidden_people_no_photos)
+                                scanning -> progress?.let { (done, all) ->
+                                    stringResource(R.string.hidden_scan_faces, done, all)
+                                } ?: stringResource(R.string.hidden_scanning)
+                                left < 0 -> stringResource(R.string.hidden_scanning)
+                                left == 0 -> stringResource(R.string.hidden_people_scanned_none, fmt.format(total))
+                                else -> stringResource(R.string.hidden_people_empty, fmt.format((total - left).coerceIn(0, total)), fmt.format(total))
+                            }
+                            Text(statusText, color = lumenColors.secondary, textAlign = TextAlign.Center)
+                            if (scanning) {
+                                progress?.let { (done, all) ->
+                                    if (all > 0) {
+                                        Spacer(Modifier.height(12.dp))
+                                        androidx.compose.material3.LinearProgressIndicator(
+                                            progress = { (done.toFloat() / all).coerceIn(0f, 1f) },
+                                            modifier = Modifier.fillMaxWidth(0.7f).height(3.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                GlassTextButton(backdrop, stringResource(R.string.backup_pause), onClick = { scanning = false })
+                            } else if (pending >= 0 && total > 0) {
+                                Spacer(Modifier.height(12.dp))
+                                GlassTextButton(
+                                    backdrop = backdrop,
+                                    text = stringResource(if (pending == 0) R.string.hidden_reset_faces else R.string.hidden_scan_action),
+                                    onClick = { if (pending == 0) confirmScan = true else scanning = true },
+                                )
+                            }
                         }
                     }
                 } else {
@@ -532,6 +575,7 @@ fun HiddenScreen(
                 }
             }
         }
+        }
         if (activeTab == HiddenTab.Media && !selecting) {
             com.subhashh.lumen.ui.library.FastScroller(mediaGrid, visible.size,
                 { i -> visible.getOrNull(i)?.let { android.text.format.DateFormat.format("MMM yyyy", it.takenAt).toString() }.orEmpty() },
@@ -546,9 +590,6 @@ fun HiddenScreen(
                 ScreenTitle(title)
                 if (folders != null && !selecting) {
                     HiddenTabSwitcher(activeTab, onTabChange, onOrganized, items)
-                    if (activeTab == HiddenTab.Folders) {
-                        TextButton(onClick = onAddMedia) { Text("＋ " + stringResource(R.string.main_hide_to_folder), color = colors.onBackground) }
-                    }
                     if (activeTab == HiddenTab.Media) {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -561,7 +602,7 @@ fun HiddenScreen(
                             }
                         }
                     }
-                    if (peopleTab && !scanning && pending > 0) {
+                    if (peopleTab && hiddenPeople.isNotEmpty() && !scanning && pending > 0) {
                         TextButton(onClick = { scanning = true }) {
                             val count = stringResource(R.string.hidden_scan_count, pending)
                             Text(if (paused) stringResource(R.string.backup_resume) + " · " + count else count,
@@ -586,14 +627,17 @@ fun HiddenScreen(
             Spacer(Modifier.height(6.dp))
             Spacer(Modifier.fillMaxWidth().height(1.dp).background(colors.onBackground.copy(alpha = .09f)))
         }
-        if (folders != null && !selecting && activeTab != HiddenTab.Folders) {
-            HiddenAddFab(
-                backdrop = null,
-                onClick = onAddMedia,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(hiddenFabPadding(navBottom, isWideWindow())),
-            )
+        if (folders != null && !selecting) {
+            var adding by remember { mutableStateOf(false) }
+            Box(Modifier.align(Alignment.BottomEnd).padding(hiddenFabPadding(navBottom, isWideWindow()))) {
+                HiddenAddFab(backdrop, onClick = { adding = true })
+                DropdownMenu(expanded = adding, onDismissRequest = { adding = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_hide_to_folder), color = lumenColors.text) },
+                        onClick = { adding = false; onAddMedia() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.main_hidden_new_folder), color = lumenColors.text) },
+                        onClick = { adding = false; onNewFolder() })
+                }
+            }
         }
     }
 }
@@ -731,6 +775,7 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
     if (duplicates) DuplicateSheet(items, onOrganized) { duplicates = false }
     var health by remember { mutableStateOf(false) }
     var reset by remember { mutableStateOf(false) }
+    var emptyCandidates by remember { mutableStateOf<List<String>?>(null) }
     fun organize() {
         health = false
         menu = false
@@ -792,9 +837,57 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
             DropdownMenuItem(text = { Text(title, color = Lumen.colors.text) }, onClick = {
                 organize()
             })
+            DropdownMenuItem(text = { Text(stringResource(R.string.hidden_remove_empty_folders), color = Lumen.colors.text) }, onClick = {
+                menu = false
+                scope.launch {
+                    val found = withContext(Dispatchers.IO) { VaultFolders.removableEmptyFolders(context) }
+                    if (found.isEmpty()) {
+                        android.widget.Toast.makeText(context, R.string.hidden_no_empty_folders, android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        emptyCandidates = found
+                    }
+                }
+            })
             DropdownMenuItem(text = { Text(stringResource(R.string.hidden_health), color = Lumen.colors.text) }, onClick = { menu = false; health = true })
             DropdownMenuItem(text = { Text(stringResource(R.string.hidden_reset_faces), color = Lumen.colors.text) }, onClick = { menu = false; reset = true })
         }
+    }
+    emptyCandidates?.let { candidates ->
+        AlertDialog(
+            onDismissRequest = { emptyCandidates = null },
+            title = { Text(stringResource(R.string.hidden_remove_empty_title), color = Lumen.colors.text) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        pluralStringResource(R.plurals.hidden_remove_empty_confirm, candidates.size, candidates.size),
+                        color = Lumen.colors.text,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    for (folder in candidates) Text(VaultFolders.name(folder), color = Lumen.colors.secondary, fontSize = 13.sp)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { emptyCandidates = null }) { Text(stringResource(R.string.common_cancel), color = Lumen.colors.text) }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val targets = candidates
+                    emptyCandidates = null
+                    scope.launch {
+                        val (removed, folders) = withContext(Dispatchers.IO) {
+                            val count = VaultFolders.deleteEmpty(context, targets)
+                            count to VaultFolders.folders(context)
+                        }
+                        onOrganized(folders)
+                        android.widget.Toast.makeText(
+                            context,
+                            context.resources.getQuantityString(R.plurals.hidden_empty_folders_removed, removed, removed),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                }) { Text(stringResource(R.string.common_delete), color = Lumen.colors.destructive) }
+            },
+        )
     }
     if (busy) {
         AlertDialog(
@@ -845,39 +938,16 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit, items: List<MediaI
 /** Padding for [HiddenAddFab] so it sits cleanly above the bottom-right Search button in compact mode. */
 internal fun hiddenFabPadding(navBottom: Dp, wide: Boolean): PaddingValues =
     if (wide) PaddingValues(end = 20.dp, bottom = navBottom + 20.dp)
-    else PaddingValues(end = 21.dp, bottom = navBottom + 90.dp)
+    else PaddingValues(end = 25.dp, bottom = navBottom + 90.dp)
 
 /** Floating `+` button for adding visible media directly into the Hidden vault. */
 @Composable
 fun HiddenAddFab(
-    backdrop: Backdrop?,
+    backdrop: Backdrop,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val material = Lumen.material
-    val shape = if (material) RoundedCornerShape(16.dp) else CircleShape
-    val iconTint = if (material) MaterialTheme.colorScheme.onPrimaryContainer else LocalGlassColors.current.content
-    Box(
-        modifier
-            .size(56.dp)
-            .then(
-                if (material) {
-                    Modifier.materialSurface(MaterialTheme.colorScheme.primaryContainer, shape)
-                } else {
-                    if (backdrop == null) Modifier.clip(shape).background(Lumen.colors.panel)
-                    else Modifier.glass(backdrop, shape = shape)
-                },
-            )
-            .pressable(onClick, shape = shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            LumenIcons.Add,
-            contentDescription = stringResource(R.string.hidden_add_title),
-            tint = iconTint,
-            modifier = Modifier.size(24.dp),
-        )
-    }
+    GlassIconButton(backdrop, LumenIcons.Add, stringResource(R.string.hidden_add_title), onClick, modifier)
 }
 
 /** The tile that makes a new folder inside Hidden. */

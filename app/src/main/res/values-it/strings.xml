@@ -152,7 +152,7 @@
     <string name="hidden_tab_media">Media</string>
     <string name="hidden_tab_folders">Cartelle</string>
     <string name="hidden_tab_people">Persone</string>
-    <string name="hidden_people_empty">Nessuna persona trovata in Nascosti</string>
+    <string name="hidden_people_empty">%1$s di %2$s analizzate</string>
     <string name="hidden_add_title">Nascondi foto e video</string>
     <string name="hidden_add_action">Nascondi (%1$d)</string>
     <string name="hidden_add_empty">Nessuna foto o video visibile da nascondere</string>
@@ -206,4 +206,19 @@
     <string name="settings_hidden_screenshots">Protezione schermo</string>
     <string name="settings_hidden_screenshots_subtitle">Blocca catture, registrazioni e anteprime recenti in Nascosti</string>
     <string name="quick_detail">Sposta i file in Nascosti senza cifrarli. Il ripristino usa la cartella originale registrata anche per i file già nascosti. Controlla le cartelle mancanti e riprova dopo interruzioni.</string>
+    <string name="hidden_people_scanned_none">%1$s foto analizzate · 0 volti trovati</string>
+    <string name="hidden_people_no_photos">Nessuna foto in Nascosti</string>
+    <string name="hidden_scan_action">Scansiona volti</string>
+    <string name="hidden_remove_empty_folders">Rimuovi cartelle vuote…</string>
+    <string name="hidden_remove_empty_title">Rimuovere le cartelle vuote?</string>
+    <string name="hidden_no_empty_folders">Nessuna cartella vuota da rimuovere</string>
+    <string name="hidden_search_no_results_hint">Nessun risultato in Nascosti. La ricerca controlla nomi file, cartelle, cartelle originali, date, tipi di file (photo, video, gif), preferiti e nomi di persone nascoste. La ricerca per descrizione visiva è disattivata in Nascosti per la privacy.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">Rimuovere %1$d cartella vuota? Vengono rimosse solo le cartelle vuote non fissate.</item>
+        <item quantity="other">Rimuovere %1$d cartelle vuote? Vengono rimosse solo le cartelle vuote non fissate.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">%1$d cartella vuota rimossa</item>
+        <item quantity="other">%1$d cartelle vuote rimosse</item>
+    </plurals>
 </resources>

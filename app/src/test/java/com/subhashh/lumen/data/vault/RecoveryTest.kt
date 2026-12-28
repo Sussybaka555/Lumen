@@ -17,12 +17,13 @@ class RecoveryTest {
 
     @Test fun scanGeometryAndResume() {
         for ((w, h) in listOf(400 to 500, 500 to 400)) {
-            assertTrue(HiddenFaceStore.eligible(.55f, 32f, w, h))
-            assertFalse(HiddenFaceStore.eligible(.54f, 32f, w, h))
-            assertFalse(HiddenFaceStore.eligible(.9f, 31f, w, h))
+            assertTrue(HiddenFaceStore.eligible(.45f, 12f, w, h))
+            assertFalse(HiddenFaceStore.eligible(.44f, 32f, w, h))
+            assertFalse(HiddenFaceStore.eligible(.9f, 5f, w, h))
         }
         assertTrue(HiddenFaceStore.plausible(90, 89, 44.8f))
-        assertFalse(HiddenFaceStore.plausible(40, 89, 44.8f))
+        assertTrue(HiddenFaceStore.plausible(40, 89, 44.8f))
+        assertFalse(HiddenFaceStore.plausible(7, 89, 44.8f))
         val saved = HiddenFaceStore.fingerprint(18, 300)
         assertFalse(HiddenFaceStore.needsScan(saved, 18, 300))
         assertTrue(HiddenFaceStore.needsScan(saved, 18, 301))
@@ -61,6 +62,34 @@ class RecoveryTest {
         assertEquals(paths, quick.folders)
         assertTrue(quick.updated(paths, true).folders.isEmpty())
         assertTrue(runCatching { quick.copy(movedFiles = mapOf("a" to "b")).updated(paths, true) }.isFailure)
+    }
+
+    @Test fun emptyFoldersAreReusedWithoutMintingDuplicates() {
+        val empty = setOf("aniyomi/", "backdrops (2)/")
+        val names = VaultPlain.Destinations(
+            existing = listOf("Aniyomi/", "Backdrops/", "Backdrops (2)/"),
+            origins = mapOf("Backdrops/a.jpg" to "Pictures/OtherBackdrops/a.jpg"),
+            emptyFolders = empty,
+        )
+        assertEquals("Aniyomi/", names.folder("Pictures/Aniyomi/"))
+        // Backdrops/ is occupied by a different origin, so reuse empty Backdrops (2)/ before minting (3).
+        assertEquals("Backdrops (2)/", names.folder("Pictures/Backdrops/"))
+        // Already claimed in the same session, so a third distinct parent gets Backdrops (3)/.
+        assertEquals("Backdrops (3)/", names.folder("Pictures/ThirdBackdrops/"))
+    }
+
+    @Test fun removableEmptyFoldersRespectsPinsEncryptedQuickHideAndChildren() {
+        val pinned = com.subhashh.lumen.data.CollectionKeys.hiddenFolder(VaultFolders.bucketId("Pinned/"))
+        val pool = listOf("EmptyA/", "Pinned/", "Encrypted/", "Quick/", "Parent/", "Parent/Child/", "NonEmpty/")
+        val found = VaultFolders.removableEmptyFrom(
+            pool = pool,
+            allFolders = pool,
+            isDirEmpty = { it != "NonEmpty/" },
+            encryptedPaths = setOf("encrypted/"),
+            pinnedKeys = setOf(pinned),
+            protectedPaths = setOf("quick/"),
+        )
+        assertEquals(listOf("EmptyA/", "Parent/Child/"), found)
     }
 }
 

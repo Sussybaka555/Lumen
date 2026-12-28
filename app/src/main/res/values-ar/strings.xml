@@ -452,7 +452,7 @@
     <string name="hidden_tab_media">الوسائط</string>
     <string name="hidden_tab_folders">المجلدات</string>
     <string name="hidden_tab_people">الأشخاص</string>
-    <string name="hidden_people_empty">لم يتم العثور على أشخاص في المخفي بعد</string>
+    <string name="hidden_people_empty">تم فحص %1$s من %2$s</string>
     <string name="hidden_add_title">إخفاء الصور والفيديوهات</string>
     <string name="hidden_add_action">إخفاء (%1$d)</string>
     <string name="hidden_add_empty">لا توجد صور أو فيديوهات مرئية لإخفائها</string>
@@ -506,4 +506,19 @@
     <string name="settings_hidden_screenshots">حماية الشاشة</string>
     <string name="settings_hidden_screenshots_subtitle">منع لقطات الشاشة والتسجيل ومعاينات التطبيقات الأخيرة في المخفي</string>
     <string name="quick_detail">ينقل الملفات إلى المخفي دون تشفير. تتطلب الاستعادة تسجيل المجلد الأصلي حتى للملفات المخفية مسبقًا. تحقق من المجلدات المفقودة وأعد محاولة الاستعادة.</string>
+    <string name="hidden_people_scanned_none">تم فحص %1$s صورة · لم يُعثر على وجوه</string>
+    <string name="hidden_people_no_photos">لا توجد صور في المخفي بعد</string>
+    <string name="hidden_scan_action">فحص الوجوه</string>
+    <string name="hidden_remove_empty_folders">إزالة المجلدات الفارغة…</string>
+    <string name="hidden_remove_empty_title">إزالة المجلدات الفارغة؟</string>
+    <string name="hidden_no_empty_folders">لا توجد مجلدات فارغة لإزالتها</string>
+    <string name="hidden_search_no_results_hint">لا توجد نتائج في المخفي. يبحث المخفي في أسماء الملفات والمجلدات والمجلدات الأصلية والتواريخ وأنواع الوسائط (photo, video, gif) والمفضلة وأسماء الأشخاص المخفيين. البحث بوصف الصورة معطل داخل المخفي حفاظًا على الخصوصية.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">إزالة %1$d مجلد فارغ؟ تُزال المجلدات الفارغة غير المثبتة فقط.</item>
+        <item quantity="other">إزالة %1$d مجلدات فارغة؟ تُزال المجلدات الفارغة غير المثبتة فقط.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">تمت إزالة %1$d مجلد فارغ</item>
+        <item quantity="other">تمت إزالة %1$d مجلدات فارغة</item>
+    </plurals>
 </resources>

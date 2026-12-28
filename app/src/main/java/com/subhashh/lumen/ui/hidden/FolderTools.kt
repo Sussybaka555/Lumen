@@ -116,11 +116,15 @@ internal fun MainState.folderTools(
                                 withContext(Dispatchers.IO) {
                                     if (runCatching { store.read().active }.getOrDefault(true)) return@withContext null
                                     val moving = media.filterNot { it.relativePath == target }
+                                    val emptiedCandidates = moving.mapNotNullTo(HashSet()) { it.relativePath.takeIf(String::isNotEmpty) }
                                     val count = VaultFolders.move(appContext, moving, target)
                                     if (merging && count == moving.size) {
                                         paths.sortedByDescending { it.length }.filterNot { it == target }.forEach {
                                             VaultFolders.delete(appContext, it)
                                         }
+                                    }
+                                    if (emptiedCandidates.isNotEmpty()) {
+                                        VaultFolders.pruneEmpty(appContext, emptiedCandidates)
                                     }
                                     (media.size - moving.size + count) to VaultFolders.folders(appContext)
                                 }

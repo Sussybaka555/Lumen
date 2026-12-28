@@ -1035,7 +1035,7 @@
     <string name="hidden_tab_media">媒体</string>
     <string name="hidden_tab_folders">文件夹</string>
     <string name="hidden_tab_people">人物</string>
-    <string name="hidden_people_empty">隐藏空间中暂未发现人物</string>
+    <string name="hidden_people_empty">已扫描 %1$s / %2$s</string>
     <string name="hidden_add_title">隐藏照片和视频</string>
     <string name="hidden_add_action">隐藏 (%1$d)</string>
     <string name="hidden_add_empty">没有可隐藏的可见照片或视频</string>
@@ -1087,4 +1087,17 @@
     <string name="folder_sort">文件夹排序</string>
     <string name="folder_info">文件夹信息</string>
     <string name="quick_detail">文件将移入已隐藏，不加密。恢复时会返回原文件夹，已隐藏的文件也需要原路径记录。请检查缺失的文件夹并重试中断的恢复。</string>
+    <string name="hidden_people_scanned_none">已扫描 %1$s 张照片 · 未发现人脸</string>
+    <string name="hidden_people_no_photos">隐藏空间中暂无照片</string>
+    <string name="hidden_scan_action">扫描人脸</string>
+    <string name="hidden_remove_empty_folders">移除空文件夹…</string>
+    <string name="hidden_remove_empty_title">移除空文件夹？</string>
+    <string name="hidden_no_empty_folders">没有可移除的空文件夹</string>
+    <string name="hidden_search_no_results_hint">隐藏空间中无匹配结果。搜索会匹配文件名、文件夹、原文件夹、日期、媒体类型（photo、video、gif）、收藏和隐藏人物名称。出于隐私保护，隐藏空间内不启用视觉内容描述搜索。</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="other">移除 %1$d 个空文件夹？仅会移除未置顶的空文件夹。</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="other">已移除 %1$d 个空文件夹</item>
+    </plurals>
 </resources>

@@ -248,7 +248,7 @@
     <string name="hidden_tab_media">メディア</string>
     <string name="hidden_tab_folders">フォルダ</string>
     <string name="hidden_tab_people">人物</string>
-    <string name="hidden_people_empty">非表示内に人物はまだ見つかりません</string>
+    <string name="hidden_people_empty">%2$s枚中%1$s枚をスキャン済み</string>
     <string name="hidden_add_title">写真と動画を非表示にする</string>
     <string name="hidden_add_action">非表示にする (%1$d)</string>
     <string name="hidden_add_empty">非表示にできる表示中の写真や動画がありません</string>
@@ -302,4 +302,17 @@
     <string name="settings_hidden_screenshots">画面保護</string>
     <string name="settings_hidden_screenshots_subtitle">非表示でスクリーンショット、録画、履歴のプレビューを防止</string>
     <string name="quick_detail">暗号化せずに非表示に移動します。復元には元のフォルダの記録が必要です。既に非表示のファイルも同様です。見つからないフォルダを確認し、復元を再試行してください。</string>
+    <string name="hidden_people_scanned_none">%1$s枚をスキャン済み · 顔は見つかりませんでした</string>
+    <string name="hidden_people_no_photos">非表示内にまだ写真がありません</string>
+    <string name="hidden_scan_action">顔をスキャン</string>
+    <string name="hidden_remove_empty_folders">空のフォルダを削除…</string>
+    <string name="hidden_remove_empty_title">空のフォルダを削除しますか？</string>
+    <string name="hidden_no_empty_folders">削除できる空のフォルダはありません</string>
+    <string name="hidden_search_no_results_hint">非表示内に一致する項目はありません。検索対象はファイル名、フォルダ、元のフォルダ、日付、種類（photo、video、gif）、お気に入り、非表示の人物名です。プライバシー保護のため、非表示内では画像内容の説明検索は無効です。</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="other">空のフォルダを%1$d件削除しますか？ピン留めされていない空のフォルダのみ削除されます。</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="other">空のフォルダを%1$d件削除しました</item>
+    </plurals>
 </resources>

@@ -25,7 +25,7 @@ class HiddenFaceStoreTest {
         }
         val store = HiddenFaceStore.of(context)
         assertTrue(store.people().isEmpty())
-        assertEquals(2, store.readableDatabase.version)
+        assertEquals(3, store.readableDatabase.version)
         for (table in listOf("hidden_indexed", "hidden_face_signatures", "hidden_people", "hidden_person_media")) {
             store.readableDatabase.rawQuery("SELECT * FROM $table", null).use { assertEquals(0, it.count) }
         }
@@ -42,6 +42,21 @@ class HiddenFaceStoreTest {
         store.createAndAssign("C", listOf(-4L))
         runBlocking { store.reset() }
         assertTrue(store.people().isEmpty())
+    }
+
+    @Test fun singletonsAreVisibleWithoutExpandingOther() {
+        val rows = listOf(-1L, -2L).map { HiddenPerson(it, null, setOf(it), it) to Unit }
+        val (visible, other) = HiddenFaceStore.groups(rows)
+        assertEquals(rows, visible)
+        assertTrue(other.isEmpty())
+    }
+
+    @Test fun eligibleForScanSkipsVideosPositiveIdsAndExactScreenshots() {
+        assertTrue(HiddenFaceStore.eligibleForScan(media(-1, relativePath = "Trip/", name = "IMG_1.jpg")))
+        assertFalse(HiddenFaceStore.eligibleForScan(media(-2, relativePath = "Trip/", name = "VID_1.mp4", isVideo = true)))
+        assertFalse(HiddenFaceStore.eligibleForScan(media(1, relativePath = "Trip/", name = "IMG_1.jpg")))
+        assertFalse(HiddenFaceStore.eligibleForScan(media(-3, relativePath = "Screenshots/", name = "a.png")))
+        assertFalse(HiddenFaceStore.eligibleForScan(media(-4, relativePath = "Trip/", name = "Screenshot_20250101.png")))
     }
 
     @Test fun descriptorAndSpacing() {

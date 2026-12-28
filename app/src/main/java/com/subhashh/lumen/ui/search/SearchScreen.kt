@@ -214,6 +214,8 @@ fun SearchScreen(
     onSelectionChange: (section: String, Set<Long>?) -> Unit = { _, _ -> },
     /** Isolated hidden people when searching inside Hidden. */
     hiddenPeople: List<Pair<HiddenPerson, MediaItem>> = emptyList(),
+    /** True when searching inside the unlocked Hidden vault (disables AI description hints). */
+    inHidden: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val keyboard = LocalSoftwareKeyboardController.current
@@ -432,15 +434,23 @@ fun SearchScreen(
                 }
             }
         }
-        if (sections != null && shown.isEmpty() && albums.isEmpty() && people.isEmpty() && unnamed == null) {
+        if (sections != null && shown.isEmpty() && albums.isEmpty() && people.isEmpty() && hiddenPeople.isEmpty() && unnamed == null) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    stringResource(R.string.main_search_no_results_hint),
-                    color = colors.onBackground.copy(alpha = 0.6f),
-                    fontSize = 15.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
-                )
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Text(
+                        stringResource(if (inHidden) R.string.hidden_search_no_results_hint else R.string.main_search_no_results_hint),
+                        color = colors.onBackground.copy(alpha = 0.6f),
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (inHidden && suggestions.isNotEmpty()) {
+                        Chips(suggestions, onSuggestion)
+                    }
+                }
             }
         }
     }

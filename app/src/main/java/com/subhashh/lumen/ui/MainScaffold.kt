@@ -383,6 +383,7 @@ private fun MainState.Scaffold(
         hiddenFolders = hiddenFolderCollections,
         hiddenUtilities = hiddenUtilityCollections,
         hiddenPeople = hiddenPeople,
+        hiddenFavoriteIds = hiddenFavoriteIds,
     )
     val searchSections = search.searchSections
     val smartPending = search.smartPending

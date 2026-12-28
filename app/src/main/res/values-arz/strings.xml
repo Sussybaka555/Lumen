@@ -83,7 +83,7 @@
     <string name="hidden_tab_media">الوسائط</string>
     <string name="hidden_tab_folders">المجلدات</string>
     <string name="hidden_tab_people">الناس</string>
-    <string name="hidden_people_empty">مفيش أشخاص في المخفي لسه</string>
+    <string name="hidden_people_empty">اتعمل فحص لـ %1$s من %2$s</string>
     <string name="hidden_add_title">إخفاء صور وفيديوهات</string>
     <string name="hidden_add_action">إخفاء (%1$d)</string>
     <string name="hidden_add_empty">مفيش صور أو فيديوهات ظاهرة لإخفائها</string>
@@ -137,4 +137,19 @@
     <string name="settings_hidden_screenshots">حماية الشاشة</string>
     <string name="settings_hidden_screenshots_subtitle">منع لقطات الشاشة والتسجيل ومعاينات التطبيقات الأخيرة في المخفي</string>
     <string name="quick_detail">ينقل الملفات إلى المخفي دون تشفير. تتطلب الاستعادة تسجيل المجلد الأصلي حتى للملفات المخفية مسبقًا. تحقق من المجلدات المفقودة وأعد محاولة الاستعادة.</string>
+    <string name="hidden_people_scanned_none">اتعمل فحص لـ %1$s صورة · مفيش وشوش</string>
+    <string name="hidden_people_no_photos">مفيش صور في المخفي لسه</string>
+    <string name="hidden_scan_action">فحص الوشوش</string>
+    <string name="hidden_remove_empty_folders">امسح الفولدرات الفاضية…</string>
+    <string name="hidden_remove_empty_title">تمسح الفولدرات الفاضية؟</string>
+    <string name="hidden_no_empty_folders">مفيش فولدرات فاضية تتمسح</string>
+    <string name="hidden_search_no_results_hint">مفيش نتايج في المخفي. البحث بيدوّر في أسامي الملفات والفولدرات والفولدرات الأصلية والتواريخ وأنواع الوسائط (photo, video, gif) والمفضلة وأسامي الأشخاص المخفيين. البحث بوصف الصورة مقفول جوه المخفي للخصوصية.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">تمسح %1$d فولدر فاضي؟ الفولدرات الفاضية اللي مش مثبتة بس بتتمسح.</item>
+        <item quantity="other">تمسح %1$d فولدرات فاضية؟ الفولدرات الفاضية اللي مش مثبتة بس بتتمسح.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">اتمسح %1$d فولدر فاضي</item>
+        <item quantity="other">اتمسح %1$d فولدرات فاضية</item>
+    </plurals>
 </resources>

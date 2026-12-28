@@ -1892,7 +1892,7 @@
     <string name="hidden_tab_media">Media</string>
     <string name="hidden_tab_folders">Folders</string>
     <string name="hidden_tab_people">People</string>
-    <string name="hidden_people_empty">No people found in Hidden yet</string>
+    <string name="hidden_people_empty">%1$s of %2$s scanned</string>
     <string name="hidden_add_title">Hide photos &amp; videos</string>
     <string name="hidden_add_action">Hide (%1$d)</string>
     <string name="hidden_add_empty">No visible photos or videos to hide</string>
@@ -1944,4 +1944,19 @@
     <string name="folder_sort">Sort folders</string>
     <string name="folder_info">Folder info</string>
     <string name="quick_detail">Move files into Hidden without encryption. Restore returns them to their original folders. Already hidden files need a recorded origin. Check missing folders and retry interrupted restores.</string>
+    <string name="hidden_people_scanned_none">Scanned %1$s photos · 0 faces found</string>
+    <string name="hidden_people_no_photos">No photos in Hidden yet</string>
+    <string name="hidden_scan_action">Scan Faces</string>
+    <string name="hidden_remove_empty_folders">Remove empty folders…</string>
+    <string name="hidden_remove_empty_title">Remove empty folders?</string>
+    <string name="hidden_no_empty_folders">No empty folders to remove</string>
+    <string name="hidden_search_no_results_hint">No matches in Hidden. Search checks file names, folders, original folders, dates, media types (photo, video, gif), favorites, and Hidden person names. Visual description search is disabled inside Hidden for privacy.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">Remove %1$d empty folder? Only empty, unpinned folders are removed.</item>
+        <item quantity="other">Remove %1$d empty folders? Only empty, unpinned folders are removed.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">Removed %1$d empty folder</item>
+        <item quantity="other">Removed %1$d empty folders</item>
+    </plurals>
 </resources>

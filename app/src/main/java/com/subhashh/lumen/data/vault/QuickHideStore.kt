@@ -108,6 +108,7 @@ internal class QuickHideStore(private val dir: File) {
                         }
                     }
                 } else {
+                    val emptiedCandidates = HashSet<String>()
                     for (chunk in expected.movedFiles.entries.chunked(40)) {
                         if (!HiddenMedia.available() || !root.canRead()) throw IOException("Storage unavailable")
                         val paths = mutableListOf<String>()
@@ -133,6 +134,8 @@ internal class QuickHideStore(private val dir: File) {
                                 dest.parentFile?.mkdirs()
                                 val target = VaultPlain.unique(dest)
                                 if (!target.exists() && (source.renameTo(target) || ShizukuShell.move(source, target))) {
+                                    val vaultFolder = VaultPlain.folderOf(source)
+                                    if (vaultFolder.isNotEmpty()) emptiedCandidates.add(vaultFolder)
                                     paths.add(target.absolutePath)
                                     VaultPlain.forget(source)
                                     VaultPlain.releaseOriginal(context, source, target)
@@ -147,6 +150,9 @@ internal class QuickHideStore(private val dir: File) {
                         HiddenFavorites.purge(context, ids)
                         HiddenFaceStore.of(context).purgeMedia(ids)
                         checkpoint()
+                    }
+                    if (emptiedCandidates.isNotEmpty()) {
+                        VaultFolders.pruneEmpty(context, emptiedCandidates)
                     }
                 }
                 success to skipped.size

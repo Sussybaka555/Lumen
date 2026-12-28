@@ -49,6 +49,7 @@ internal fun MainState.searchResults(
     hiddenFolders: List<MediaCollection>,
     hiddenUtilities: List<MediaCollection>,
     hiddenPeople: List<Pair<HiddenPerson, MediaItem>>,
+    hiddenFavoriteIds: Set<Long> = emptySet(),
 ): SearchResults {
     val activeItems = remember(inHidden, library, hidden) {
         if (inHidden) hidden else library?.filter { it.id >= 0L }
@@ -56,10 +57,29 @@ internal fun MainState.searchResults(
     val activeFolders = remember(inHidden, folders, hiddenFolders, hiddenUtilities) {
         if (inHidden) hiddenUtilities + hiddenFolders else folders
     }
+    val hiddenOrigins by produceState<Map<Long, String>>(emptyMap(), inHidden, activeItems) {
+        if (!inHidden || activeItems.isNullOrEmpty()) {
+            value = emptyMap()
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            val byPath = com.subhashh.lumen.data.vault.VaultPlain.originsSnapshot()
+            if (byPath.isEmpty()) emptyMap()
+            else activeItems.mapNotNull { item ->
+                val rel = item.relativePath + item.name
+                byPath[rel]?.let { item.id to it }
+            }.toMap()
+        }
+    }
     // Search: an index rebuilt off the main thread whenever the active scope changes, queried on
     // every keystroke (a few ms). The previous results stay up while the next ones compute.
-    val searchIndex by produceState<SearchIndex?>(null, activeItems) {
-        value = activeItems?.let { withContext(Dispatchers.Default) { SearchIndex.build(it) } }
+    val searchIndex by produceState<SearchIndex?>(null, activeItems, hiddenOrigins, hiddenFavoriteIds, inHidden) {
+        value = activeItems?.let {
+            withContext(Dispatchers.Default) {
+                if (inHidden) SearchIndex.build(it, hiddenOrigins, hiddenFavoriteIds)
+                else SearchIndex.build(it)
+            }
+        }
     }
     val keywordResults by produceState<List<MediaItem>?>(null, searchIndex, searchQuery) {
         val index = searchIndex ?: return@produceState
@@ -195,12 +215,17 @@ internal fun MainState.searchResults(
             terms.all { term -> words.any { SearchIndex.matchScore(term, it) > 0 } }
         }
     }
-    val searchSuggestions = remember(activeItems, activeFolders) {
-        val years = activeItems.orEmpty().asReversed().asSequence()
-            .map { java.util.Calendar.getInstance().apply { timeInMillis = it.takenAt }.get(java.util.Calendar.YEAR).toString() }
-            .distinct().take(2).toList()
-        // Words the search index knows (in English for now), so they stay untranslated.
-        listOf("Videos", "Screenshots", "Favorites") + years + activeFolders.take(3).map { it.title }
+    val searchSuggestions = remember(inHidden, activeItems, hiddenFolders, activeFolders) {
+        if (inHidden) {
+            val topHidden = hiddenFolders.filter { it.count > 0 }.sortedByDescending { it.count }.take(4).map { it.title }
+            (listOf("Videos", "Favorites", "GIFs") + topHidden).distinct()
+        } else {
+            val years = activeItems.orEmpty().asReversed().asSequence()
+                .map { java.util.Calendar.getInstance().apply { timeInMillis = it.takenAt }.get(java.util.Calendar.YEAR).toString() }
+                .distinct().take(2).toList()
+            // Words the search index knows (in English for now), so they stay untranslated.
+            listOf("Videos", "Screenshots", "Favorites") + years + activeFolders.take(3).map { it.title }
+        }
     }
     val rememberSearch: (String) -> Unit = { query: String ->
         if (!inHidden) {

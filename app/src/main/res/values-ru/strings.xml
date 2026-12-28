@@ -1565,7 +1565,7 @@
     <string name="hidden_tab_media">Медиа</string>
     <string name="hidden_tab_folders">Папки</string>
     <string name="hidden_tab_people">Люди</string>
-    <string name="hidden_people_empty">В скрытом пока не найдено людей</string>
+    <string name="hidden_people_empty">Проверено %1$s из %2$s</string>
     <string name="hidden_add_title">Скрыть фото и видео</string>
     <string name="hidden_add_action">Скрыть (%1$d)</string>
     <string name="hidden_add_empty">Нет видимых фото или видео для скрытия</string>
@@ -1617,4 +1617,19 @@
     <string name="folder_sort">Сортировка папок</string>
     <string name="folder_info">Сведения о папках</string>
     <string name="quick_detail">Перемещает файлы в скрытые без шифрования. Для возврата нужна запись об исходной папке, в том числе для уже скрытых файлов. Проверьте отсутствующие папки и повторите восстановление.</string>
+    <string name="hidden_people_scanned_none">Проверено фото: %1$s · лиц не найдено</string>
+    <string name="hidden_people_no_photos">В скрытом пока нет фото</string>
+    <string name="hidden_scan_action">Сканировать лица</string>
+    <string name="hidden_remove_empty_folders">Удалить пустые папки…</string>
+    <string name="hidden_remove_empty_title">Удалить пустые папки?</string>
+    <string name="hidden_no_empty_folders">Пустых папок нет</string>
+    <string name="hidden_search_no_results_hint">В скрытом нет совпадений. Поиск проверяет имена файлов, папки, исходные папки, даты, типы медиа (photo, video, gif), избранное и имена скрытых людей. Поиск по описанию изображения отключён в скрытом для конфиденциальности.</string>
+    <plurals name="hidden_remove_empty_confirm">
+        <item quantity="one">Удалить %1$d пустую папку? Удаляются только пустые незакреплённые папки.</item>
+        <item quantity="other">Удалить %1$d пустых папок? Удаляются только пустые незакреплённые папки.</item>
+    </plurals>
+    <plurals name="hidden_empty_folders_removed">
+        <item quantity="one">Удалена %1$d пустая папка</item>
+        <item quantity="other">Удалено %1$d пустых папок</item>
+    </plurals>
 </resources>
