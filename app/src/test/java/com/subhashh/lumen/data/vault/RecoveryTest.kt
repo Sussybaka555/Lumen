@@ -1,5 +1,6 @@
 package com.subhashh.lumen.data.vault
 
+import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.HiddenFaceStore
 import com.subhashh.lumen.data.MediaCollection
 import com.subhashh.lumen.ui.hidden.FolderTools
@@ -41,6 +42,15 @@ class RecoveryTest {
         assertEquals(null, VaultFolders.path("../bad"))
     }
 
+    @Test fun privateUtilitiesAndRenamedOrigins() {
+        for (key in listOf(CollectionKeys.HiddenFavorites, CollectionKeys.HiddenVideos, CollectionKeys.HiddenScreenshots)) {
+            assertTrue(CollectionKeys.isHidden(key))
+        }
+        val origins = mapOf("A/Sub/a.jpg" to "original/a.jpg", "AB/a.jpg" to "other/a.jpg")
+        val updated = VaultPlain.renamedOrigins(origins, "A/", "B/")
+        assertEquals(mapOf("B/Sub/a.jpg" to "original/a.jpg", "AB/a.jpg" to "other/a.jpg"), updated)
+    }
+
     @Test fun pinSortAndProfile() {
         fun group(name: String, pin: Boolean, bytes: Long) =
             HiddenFolder(MediaCollection(name, name, null, 0, pinned = pin), false, bytes = bytes)
@@ -51,5 +61,16 @@ class RecoveryTest {
         assertEquals(paths, quick.folders)
         assertTrue(quick.updated(paths, true).folders.isEmpty())
         assertTrue(runCatching { quick.copy(movedFiles = mapOf("a" to "b")).updated(paths, true) }.isFailure)
+    }
+}
+
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+class HiddenCoverTest {
+    @Test fun preferredThenNewestPhotoThenVideo() {
+        val media = listOf(com.subhashh.lumen.data.media(1), com.subhashh.lumen.data.media(2),
+            com.subhashh.lumen.data.media(3, isVideo = true))
+        fun order(id: Long) = com.subhashh.lumen.ui.hidden.coverCandidates(media, id).map { it.id }
+        assertEquals(listOf(1L, 2L, 3L), order(1))
+        assertEquals(listOf(2L, 1L, 3L), order(99))
     }
 }

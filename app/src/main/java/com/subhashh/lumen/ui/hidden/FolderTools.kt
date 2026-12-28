@@ -95,8 +95,8 @@ internal fun MainState.folderTools(
                         else -> {
                             item { OutlinedTextField(name, { name = it }, singleLine = true,
                                 label = { Text(stringResource(R.string.main_hidden_new_folder), color = colors.secondary) }) }
-                            items(if (merging) paths else hiddenFolders.distinct().minus(paths.toSet())) { path ->
-                                Text(VaultFolders.name(path), Modifier.fillMaxWidth().clickable { name = path }.padding(12.dp),
+                            items(if (merging) paths else (hiddenFolders + "").distinct().minus(paths.toSet())) { path ->
+                                Text(VaultFolders.name(path), Modifier.fillMaxWidth().clickable { name = path.ifEmpty { "/" } }.padding(12.dp),
                                     color = if (name == path) colors.accent else colors.text)
                             }
                         }
@@ -106,19 +106,32 @@ internal fun MainState.folderTools(
             dismissButton = { TextButton(onClick = { dialog = 0 }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
             confirmButton = {
                 if (merging || dialog == R.string.main_hidden_move_to_folder) TextButton(
-                    enabled = name.isNotBlank() && VaultFolders.path(name) != null,
+                    enabled = name.isNotBlank() && VaultFolders.path(name) != null && name.none { it.isISOControl() },
                     onClick = {
                         val target = VaultFolders.path(name) ?: return@TextButton
                         dialog = 0
                         scope.launch {
-                            val (done, folders) = withContext(Dispatchers.IO) {
-                                val moving = media.filterNot { it.relativePath == target }
-                                val count = VaultFolders.move(appContext, moving, target)
-                                if (merging && count == moving.size) {
-                                    paths.sortedByDescending { it.length }.filterNot { it == target }.forEach { VaultFolders.delete(appContext, it) }
+                            hiddenBatchProgress = com.subhashh.lumen.ui.HiddenBatchProgress(false, 0, media.size, R.string.main_hidden_move_to_folder)
+                            val outcome = try {
+                                withContext(Dispatchers.IO) {
+                                    if (runCatching { store.read().active }.getOrDefault(true)) return@withContext null
+                                    val moving = media.filterNot { it.relativePath == target }
+                                    val count = VaultFolders.move(appContext, moving, target)
+                                    if (merging && count == moving.size) {
+                                        paths.sortedByDescending { it.length }.filterNot { it == target }.forEach {
+                                            VaultFolders.delete(appContext, it)
+                                        }
+                                    }
+                                    (media.size - moving.size + count) to VaultFolders.folders(appContext)
                                 }
-                                (media.size - moving.size + count) to VaultFolders.folders(appContext)
+                            } finally {
+                                hiddenBatchProgress = null
                             }
+                            if (outcome == null) {
+                                notify(appContext.getString(R.string.quick_active))
+                                return@launch
+                            }
+                            val (done, folders) = outcome
                             hiddenFolders = folders
                             viewModel.loadHidden()
                             notify(appContext.getString(R.string.main_hidden_moved_n_of, done, media.size))
@@ -130,11 +143,12 @@ internal fun MainState.folderTools(
     return buildList {
         if (paths.size >= 2) add(MenuItem(stringResource(R.string.folder_merge)) { dialog = R.string.folder_merge })
         if (media.isNotEmpty()) add(MenuItem(stringResource(R.string.main_hidden_move_to_folder)) { dialog = R.string.main_hidden_move_to_folder })
-        if (paths.isNotEmpty() && !encryptHidden) add(MenuItem(stringResource(if (remove) R.string.quick_remove else R.string.quick_add)) {
+        if (paths.isNotEmpty() && !encryptHidden && quick != null) add(MenuItem(stringResource(if (remove) R.string.quick_remove else R.string.quick_add)) {
             scope.launch {
-                val ok = withContext(Dispatchers.IO) {
-                    runCatching { store.save(store.read().updated(targets, remove)) }.isSuccess
-                }
+                val ok = runCatching {
+                    val current = checkNotNull(quick)
+                    store.update(current, current.updated(targets, remove).folders)
+                }.isSuccess
                 if (ok) end() else notify(appContext.getString(R.string.quick_active))
             }
         })

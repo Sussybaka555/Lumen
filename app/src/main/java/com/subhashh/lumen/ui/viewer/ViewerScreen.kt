@@ -776,7 +776,7 @@ fun ViewerScreen(
                 }
                 val toggleChrome = {
                     when {
-                        slideshow -> slideshow = false
+                        slideshow -> { slideshow = false; chromeVisible = true }
                         motion.infoOpen -> motion.closeInfo()
                         else -> chromeVisible = !chromeVisible
                     }

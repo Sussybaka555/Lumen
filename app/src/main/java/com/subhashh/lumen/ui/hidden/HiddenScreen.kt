@@ -115,8 +115,7 @@ fun hiddenFolders(items: List<MediaItem>, vaultFolders: List<String> = emptyList
         .map { (bucketId, folderItems) ->
             val key = CollectionKeys.hiddenFolder(bucketId)
             val preferred = display?.getLong("cover:$key", 0)
-            val candidates = folderItems.sortedWith(compareByDescending<MediaItem> { it.id == preferred }
-                .thenBy { it.isVideo }.thenByDescending { it.takenAt })
+            val candidates = coverCandidates(folderItems, preferred)
             val folder = HiddenMedia.file(folderItems.last())?.parentFile
             HiddenFolder(
                 collection = MediaCollection(
@@ -149,6 +148,10 @@ fun hiddenFolders(items: List<MediaItem>, vaultFolders: List<String> = emptyList
     }
     return FolderTools.sorted(groups + empty, display?.getInt("sort", 0) ?: 0)
 }
+
+internal fun coverCandidates(items: List<MediaItem>, preferred: Long?) =
+    items.sortedWith(compareByDescending<MediaItem> { it.id == preferred }
+        .thenBy { it.isVideo }.thenByDescending { it.takenAt })
 
 /** View modes inside the Hidden vault. */
 enum class HiddenTab { Media, Folders, People }
@@ -214,7 +217,7 @@ fun HiddenScreen(
     val selecting = selection != null || mediaSelection != null
     val store = remember { HiddenFaceStore.of(context) }
     if (quickRequested && folders != null) QuickHide({ onQuick(false) }, library, items, encrypted, needsAllFiles, onOrganized)
-    val progress by store.progress.collectAsState()
+    val progress = if (activeTab == HiddenTab.People) store.progress.collectAsState().value else null
     var expanded by remember { mutableStateOf(true) }
     var manage by remember { mutableStateOf<HiddenPerson?>(null) }
     val (primary, other) = remember(hiddenPeople) {
@@ -396,7 +399,7 @@ fun HiddenScreen(
                                 AsyncImage(
                                     model = remember(item.uri, item.version, bucket) {
                                         ImageRequest.Builder(context)
-                                            .data(GridThumbnail(item, bucket))
+                                            .data(GridThumbnail(item, bucket, persist = false))
                                             .size(bucket, bucket)
                                             .memoryCacheKey(ImageKeys.thumb(item, bucket))
                                             .build()

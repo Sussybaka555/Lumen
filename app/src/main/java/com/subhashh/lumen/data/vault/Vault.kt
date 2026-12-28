@@ -259,6 +259,8 @@ object Vault {
         return header
     }
 
+    internal fun hasOriginal(item: MediaItem) = file(item)?.let { originalOf(it).exists() } == true
+
     private fun originalOf(vaultFile: File) = File(vaultFile.parentFile, vaultFile.name.removeSuffix(Extension) + OriginalExtension)
 
     private const val OriginalExtension = ".lumenoriginal"

@@ -7,13 +7,15 @@ import androidx.compose.runtime.DisposableEffect
 
 /**
  * Marks the window secure while [on]: Android then blocks screenshots and screen recordings of it,
- * and shows a blank card in recent apps (Settings → Hidden → Allow Screenshots).
+ * and shows a blank card in recent apps (Settings → Privacy → Privacy screen shield).
  */
 @Composable
 fun SecureWhile(on: Boolean) {
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(on, window) {
-        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { if (on) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        val flag = WindowManager.LayoutParams.FLAG_SECURE
+        val added = on && (window.attributes.flags and flag) == 0
+        if (added) window.addFlags(flag)
+        onDispose { if (added) window.clearFlags(flag) }
     }
 }

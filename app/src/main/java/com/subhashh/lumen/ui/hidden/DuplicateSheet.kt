@@ -33,6 +33,7 @@ private suspend fun digest(item: MediaItem): String? {
     val buffer = ByteArray(65536)
     try {
         if (Vault.isVault(item)) {
+            if (Vault.hasOriginal(item)) return null
             val reader = Vault.reader(item) ?: return null
             reader.use {
                 var pos = 0L
@@ -47,6 +48,7 @@ private suspend fun digest(item: MediaItem): String? {
         } else {
             if (!VaultPlain.isPlain(item)) return null
             val file = File(item.uri.path ?: return null)
+            if (File(file.parentFile, file.name + ".lumenoriginal").exists()) return null
             if (!file.canonicalFile.startsWith(VaultPlain.dir().canonicalFile) || !file.isFile) return null
             file.inputStream().use {
                 while (true) {
@@ -118,7 +120,7 @@ internal fun DuplicateSheet(media: List<MediaItem>, refresh: (List<String>) -> U
                 val (count, folders) = withContext(Dispatchers.IO) {
                     val hash = digest(survivor)
                     val moved = mutableMapOf<Long, Long>()
-                    if (hash != null && !QuickHideStore(context.noBackupFilesDir).read().active) {
+                    if (hash != null && runCatching { !QuickHideStore(context.noBackupFilesDir).read().active }.getOrDefault(false)) {
                         for (item in group) {
                             if (item.id == survivor.id || digest(item) != hash) continue
                             val deleted = if (Vault.isVault(item)) Vault.delete(item) else VaultPlain.delete(item)

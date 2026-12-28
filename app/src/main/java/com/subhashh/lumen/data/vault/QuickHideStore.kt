@@ -49,6 +49,13 @@ internal class QuickHideStore(private val dir: File) {
         check(temp.renameTo(file))
     }
 
+    suspend fun update(expected: Profile, folders: Set<String>): Profile = withContext(Dispatchers.IO) {
+        lock.withLock {
+            check(!expected.active && read() == expected)
+            Profile(folders).also(::save)
+        }
+    }
+
     suspend fun toggle(context: Context, expected: Profile, progress: (Int, Int) -> Unit): Pair<Int, Int> =
         withContext(Dispatchers.IO) {
             lock.withLock {

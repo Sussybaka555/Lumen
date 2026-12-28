@@ -70,7 +70,7 @@ object VaultFolders {
         if (target == null || target.isEmpty() || target == source) return false
         if (target in folders(context)) return false
         // Encrypted files hold their folder in their own header; plain ones are a directory move.
-        if (QuickHideStore(context.noBackupFilesDir).read().active) return false
+        if (runCatching { QuickHideStore(context.noBackupFilesDir).read().active }.getOrDefault(true)) return false
         val encrypted = Vault.list().count { it.relativePath.startsWith(source) }
         val plain = VaultPlain.list().filter { it.relativePath.startsWith(source) }
         val ids = plain.associate { item ->
@@ -114,7 +114,7 @@ object VaultFolders {
     /** Moves [items] into the vault's [folder], whichever half of the vault they're in. */
     suspend fun move(context: Context, items: List<MediaItem>, folder: String): Int {
         val target = path(folder) ?: return 0
-        if (QuickHideStore(context.noBackupFilesDir).read().active) return 0
+        if (runCatching { QuickHideStore(context.noBackupFilesDir).read().active }.getOrDefault(true)) return 0
         var done = VaultPlain.move(context, items.filter(VaultPlain::isPlain), target)
         for (item in items) {
             if (Vault.isVault(item) && Vault.moveToFolder(context, item, target)) done++

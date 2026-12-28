@@ -45,6 +45,10 @@ internal fun QuickHide(
     val label = stringResource(R.string.quick_hide)
     LaunchedEffect(store) {
         profile = withContext(Dispatchers.IO) { runCatching { store.read() }.getOrNull() }
+        if (profile == null) {
+            Toast.makeText(context, R.string.quick_failed, Toast.LENGTH_LONG).show()
+            close()
+        }
     }
     val current = profile ?: return
     fun explain() {
@@ -122,9 +126,8 @@ internal fun QuickHide(
                 Text(label, Modifier.weight(1f), color = colors.text)
                 TextButton(onClick = {
                     scope.launch {
-                        val updated = QuickHideStore.Profile(selected)
-                        val saved = withContext(Dispatchers.IO) { runCatching { store.save(updated) }.isSuccess }
-                        if (saved) profile = updated else Toast.makeText(context, R.string.quick_failed, Toast.LENGTH_LONG).show()
+                        val updated = runCatching { store.update(current, selected) }.getOrNull()
+                        if (updated != null) profile = updated else Toast.makeText(context, R.string.quick_failed, Toast.LENGTH_LONG).show()
                         editing = false
                     }
                 }) { Text(stringResource(R.string.common_save), color = colors.text) }

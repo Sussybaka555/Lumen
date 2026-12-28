@@ -542,18 +542,27 @@ object VaultPlain {
         if (target.exists()) return false
         val parent = target.parentFile
         if (parent != null && !parent.isDirectory && !parent.mkdirs()) return false
-        if (!folder.renameTo(target)) return false
-        // The notes are keyed by path inside the vault, so the whole subtree's keys move along.
-        synchronized(notes) {
+        return synchronized(notes) {
             loadNotes()
-            val moved = notes.keys.filter { it.startsWith("$source/") }
-            for (key in moved) {
-                val value = notes.remove(key) ?: continue
-                notes["$dest/" + key.removePrefix("$source/")] = value
+            val updated = renamedOrigins(notes, source, dest)
+            // Keep both sets of origins durable until the directory rename succeeds.
+            if (!writeNotes(dir(), notes + updated)) return@synchronized false
+            if (!folder.renameTo(target)) {
+                saveNotes()
+                return@synchronized false
             }
-            if (moved.isNotEmpty()) saveNotes()
+            notes.clear()
+            notes.putAll(updated)
+            saveNotes()
+            true
         }
-        return true
+    }
+
+    internal fun renamedOrigins(old: Map<String, String>, from: String, to: String): Map<String, String> {
+        val prefix = from.trim('/') + "/"
+        return old.mapKeys { (key, _) ->
+            if (key.startsWith(prefix)) to.trim('/') + "/" + key.removePrefix(prefix) else key
+        }
     }
 
     /** Deletes a folder; false when it still holds something (or the vault root is asked for). */
@@ -628,15 +637,6 @@ object VaultPlain {
             .onFailure { android.util.Log.w("VaultPlain", "Couldn't bring back the kept original of ${file.name}", it) }
         // Whether it made it out or not, the copy in the vault is no longer needed.
         removeOriginal(file)
-    }
-
-    /** Moves a photo's kept original along with it. */
-    private fun moveOriginal(from: File, to: File) {
-        val original = File(from.parentFile, from.name + OriginalExtension)
-        val header = File(from.parentFile, from.name + OriginalExtension + ".json")
-        if (!original.isFile) return
-        original.renameTo(File(to.parentFile, to.name + OriginalExtension))
-        if (header.isFile) header.renameTo(File(to.parentFile, to.name + OriginalExtension + ".json"))
     }
 
     /** Deletes a photo's kept original, if it has one. */

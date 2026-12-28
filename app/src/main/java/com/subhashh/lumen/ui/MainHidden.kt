@@ -477,9 +477,9 @@ internal fun MainState.hiddenActions(
         scope.launch {
             val shareable = try {
                 items.mapIndexedNotNull { index, item ->
-                hiddenBatchProgress = HiddenBatchProgress(false, index, items.size, R.string.common_share)
-                if (!Vault.isVault(item)) item
-                else Vault.cachedCopy(context, item)?.let { item.copy(uri = android.net.Uri.fromFile(it)) }
+                    hiddenBatchProgress = HiddenBatchProgress(false, index, items.size, R.string.common_share)
+                    if (!Vault.isVault(item)) item
+                    else Vault.cachedCopy(context, item)?.let { item.copy(uri = android.net.Uri.fromFile(it)) }
                 }
             } finally {
                 hiddenBatchProgress = null
@@ -617,9 +617,14 @@ internal fun MainState.hiddenActions(
         if (hiddenUnlocked && openCollection == CollectionKeys.Hidden &&
             hiddenTab == com.subhashh.lumen.ui.hidden.HiddenTab.People) requested = true
     }
-    LaunchedEffect(hiddenUnlocked, hidden, requested, generation) {
-        if (hiddenUnlocked && requested && !hidden.isNullOrEmpty()
-        ) {
+    // Loading dimensions emits the same files a second time. Only changes to photos matter.
+    val scanKeys = androidx.compose.runtime.remember(hidden, requested) {
+        if (!requested) emptyMap() else hidden.orEmpty().filterNot { it.isVideo }.associate {
+            it.id to HiddenFaceStore.fingerprint(it.modified, it.size)
+        }
+    }
+    LaunchedEffect(hiddenUnlocked, scanKeys, requested, generation) {
+        if (hiddenUnlocked && requested && !hidden.isNullOrEmpty()) {
             HiddenFaceStore.of(appContext).indexHidden(hidden)
         }
     }

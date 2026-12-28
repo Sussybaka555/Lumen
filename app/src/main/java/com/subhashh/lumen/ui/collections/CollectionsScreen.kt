@@ -515,7 +515,7 @@ internal fun Cover(item: MediaItem, failed: () -> Unit = {}) {
         model = remember(item.id, item.version) {
             ImageRequest.Builder(context)
                 // Saved on disk like grid thumbnails, at one size for every cover.
-                .data(GridThumbnail(item, CoverPx))
+                .data(GridThumbnail(item, CoverPx, persist = item.id >= 0L))
                 .size(CoverPx, CoverPx)
                 .memoryCacheKey(ImageKeys.cover(item))
                 .build()

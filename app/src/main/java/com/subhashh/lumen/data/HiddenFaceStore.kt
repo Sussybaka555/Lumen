@@ -247,6 +247,7 @@ class HiddenFaceStore private constructor(context: Context) :
         db.beginTransaction()
         try {
             for ((old, new) in moves) {
+                if (old == new) continue
                 val args = arrayOf<Any>(new, old)
                 db.execSQL("UPDATE OR IGNORE hidden_person_media SET media_id=? WHERE media_id=?", args)
                 db.execSQL("DELETE FROM hidden_person_media WHERE media_id=?", arrayOf(old))
@@ -301,6 +302,7 @@ class HiddenFaceStore private constructor(context: Context) :
 
             val revision = generation.value
             var changed = false
+            var firstMatch = true
             for ((index, item) in todo.withIndex()) {
                 yield()
                 paused.first { !it }
@@ -328,7 +330,10 @@ class HiddenFaceStore private constructor(context: Context) :
                                     val (sig, box) = extractSignature(bmp, mid, d) ?: continue
                                     seen.add(mid.x to mid.y)
                                     matchOrCreateCluster(item.id, sig, box)
-                                    changed = true
+                                    if (firstMatch) {
+                                        bump()
+                                        firstMatch = false
+                                    } else changed = true
                                 }
                             }
                         } finally {
@@ -452,9 +457,8 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     private fun decodeForDetection(item: MediaItem): Bitmap? {
-        fun decode(options: BitmapFactory.Options): Bitmap? {
-            if (!Vault.isVault(item)) return BitmapFactory.decodeFile(item.uri.path ?: return null, options)
-            return Vault.reader(item)?.use { reader ->
+        fun <T> readVault(block: (InputStream) -> T): T? =
+            checkNotNull(Vault.reader(item)).use { reader ->
                 val stream = object : InputStream() {
                     var pos = 0L
                     override fun read(): Int {
@@ -469,8 +473,11 @@ class HiddenFaceStore private constructor(context: Context) :
                         return n
                     }
                 }
-                BitmapFactory.decodeStream(stream.buffered(), null, options)
+                block(stream.buffered())
             }
+        fun decode(options: BitmapFactory.Options): Bitmap? {
+            if (!Vault.isVault(item)) return BitmapFactory.decodeFile(item.uri.path ?: return null, options)
+            return readVault { BitmapFactory.decodeStream(it, null, options) }
         }
         val optsBounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decode(optsBounds)
@@ -485,8 +492,11 @@ class HiddenFaceStore private constructor(context: Context) :
         }
         val raw = decode(opts) ?: return null
         // Match the orientation used by ImageDecoder for the cover thumbnail.
-        val exif = if (!Vault.isVault(item) && item.mimeType == "image/jpeg") {
-            runCatching { ExifInterface(requireNotNull(item.uri.path)) }.getOrNull()
+        val exif = if (item.mimeType == "image/jpeg") {
+            runCatching {
+                if (Vault.isVault(item)) readVault { ExifInterface(it) }
+                else ExifInterface(requireNotNull(item.uri.path))
+            }.getOrNull()
         } else null
         val decoded = if (exif != null && (exif.rotationDegrees != 0 || exif.isFlipped)) {
             val transform = Matrix()
