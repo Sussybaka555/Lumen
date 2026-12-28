@@ -780,7 +780,7 @@
         <item quantity="other">%1$,d photos</item>
     </plurals>
     <plurals name="main_person_photo_count">
-        <item quantity="one">%1$,d photos</item>
+        <item quantity="one">%1$,d photo</item>
         <item quantity="many">%1$,d photos</item>
         <item quantity="other">%1$,d photos</item>
     </plurals>

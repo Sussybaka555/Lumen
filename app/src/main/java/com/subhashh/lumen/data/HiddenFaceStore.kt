@@ -38,7 +38,7 @@ data class HiddenPerson(
  * Never shares rows, IDs, or cover thumbnails with [com.subhashh.lumen.ai.FaceStore].
  */
 class HiddenFaceStore internal constructor(context: Context) :
-    SQLiteOpenHelper(context.applicationContext, "hidden_faces.db", null, 3) {
+    SQLiteOpenHelper(context.applicationContext, "hidden_faces.db", null, 4) {
 
     private val app = context.applicationContext
 
@@ -67,7 +67,8 @@ class HiddenFaceStore internal constructor(context: Context) :
             """
             CREATE TABLE hidden_face_signatures(
                 person_id INTEGER PRIMARY KEY,
-                sig BLOB NOT NULL
+                sig BLOB NOT NULL,
+                weight REAL NOT NULL DEFAULT 1
             )
             """.trimIndent(),
         )
@@ -89,6 +90,12 @@ class HiddenFaceStore internal constructor(context: Context) :
         } else if (oldVersion == 2) {
             // Retry v2 misses without losing named, merged or dismissed groups.
             db.execSQL("DELETE FROM hidden_indexed WHERE media_id NOT IN (SELECT media_id FROM hidden_person_media)")
+        }
+        if (oldVersion < 4) {
+            // Old rows have only a centroid. Estimate its weight once from membership.
+            db.execSQL("ALTER TABLE hidden_face_signatures ADD COLUMN weight REAL NOT NULL DEFAULT 1")
+            db.execSQL("UPDATE hidden_face_signatures SET weight=max(1,(SELECT count(*) FROM hidden_person_media WHERE person_id=hidden_face_signatures.person_id))")
+            regroup(db, migrating = true)
         }
     }
 
@@ -396,6 +403,7 @@ class HiddenFaceStore internal constructor(context: Context) :
                     }
                 }
             }
+            transaction { regroup(it) }
             if (remaining(photos) == 0) saveState("done")
         } catch (ce: CancellationException) {
             throw ce
@@ -445,33 +453,33 @@ class HiddenFaceStore internal constructor(context: Context) :
         )
     }
 
-    private fun matchOrCreateCluster(mediaId: Long, sig: FloatArray, box: String,
+    internal fun matchOrCreateCluster(mediaId: Long, raw: FloatArray, box: String,
         model: String = "legacy", threshold: Float = .82f) {
+        val sig = normalized(raw) ?: return
         val db = writableDatabase
         db.beginTransaction()
         try {
             var bestId = -1L
             var bestSim = -1f
             var centroid = sig
+            var weight = 1f
             // v3 legacy rows predate model identifiers. Keep incompatible vectors separate.
             db.execSQL("CREATE TABLE IF NOT EXISTS hidden_face_models(person_id INTEGER PRIMARY KEY, model TEXT)")
-            db.rawQuery("SELECT s.person_id, s.sig FROM hidden_face_signatures s LEFT JOIN hidden_face_models m ON s.person_id=m.person_id WHERE coalesce(m.model,'legacy')=? AND length(s.sig)=?", arrayOf(model, (sig.size * 4).toString())).use { c ->
+            db.rawQuery("SELECT s.person_id, s.sig, s.weight FROM hidden_face_signatures s LEFT JOIN hidden_face_models m ON s.person_id=m.person_id WHERE coalesce(m.model,'legacy')=? AND length(s.sig)=?", arrayOf(model, (sig.size * 4).toString())).use { c ->
                 while (c.moveToNext()) {
                     val pid = c.getLong(0)
                     val other = bytesToFloats(c.getBlob(1))
-                    val sim = cosine(sig, other)
+                    val sim = unitDot(sig, other)
                     if (sim > bestSim) {
                         bestSim = sim
                         bestId = pid
                         centroid = other
+                        weight = c.getFloat(2)
                     }
                 }
             }
             val targetId = if (bestId > 0L && bestSim >= threshold) {
-                val n = android.database.DatabaseUtils.longForQuery(db,
-                    "SELECT COUNT(*) FROM hidden_person_media WHERE person_id=?", arrayOf(bestId.toString()))
-                val avg = normalized(FloatArray(sig.size) { centroid[it] * n.toFloat() + sig[it] })
-                db.execSQL("UPDATE hidden_face_signatures SET sig=? WHERE person_id=?", arrayOf(floatsToBytes(avg), bestId))
+                combine(db, bestId, centroid, weight, sig, 1f)
                 bestId
             } else {
                 val pid = db.insertOrThrow(
@@ -631,8 +639,57 @@ class HiddenFaceStore internal constructor(context: Context) :
         return (descriptor(gray) ?: return null) to box.joinToString(",")
     }
 
-    private fun cosine(a: FloatArray, b: FloatArray): Float {
-        if (a.size != b.size) return -1f
+    // Both inputs are unit vectors, as in FaceIndexer. Keep the magnitude of the
+    // sum so the next update weights actual embeddings, including multiple per photo.
+    private fun combine(db: SQLiteDatabase, id: Long, a: FloatArray, wa: Float, b: FloatArray, wb: Float): Pair<FloatArray, Float> {
+        val sum = FloatArray(a.size) { a[it] * wa + b[it] * wb }
+        val weight = norm(sum).toFloat()
+        val unit = FloatArray(sum.size) { sum[it] / weight }
+        db.execSQL("UPDATE hidden_face_signatures SET sig=?,weight=? WHERE person_id=?", arrayOf<Any>(floatsToBytes(unit), weight, id))
+        return unit to weight
+    }
+
+    internal fun regroup(db: SQLiteDatabase, migrating: Boolean = false) {
+        data class Group(val id: Long, var unit: FloatArray, var weight: Float)
+        val groups = mutableMapOf<Pair<String, Int>, MutableList<Group>>()
+        db.execSQL("CREATE TABLE IF NOT EXISTS hidden_face_models(person_id INTEGER PRIMARY KEY, model TEXT)")
+        db.rawQuery("""SELECT p.id,s.sig,s.weight,coalesce(m.model,'legacy'),p.name,p.hidden
+            FROM hidden_people p JOIN hidden_face_signatures s ON p.id=s.person_id
+            LEFT JOIN hidden_face_models m ON p.id=m.person_id ORDER BY s.weight DESC,p.id""", null).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                val unit = normalized(bytesToFloats(c.getBlob(1))) ?: continue
+                if (migrating) db.execSQL("UPDATE hidden_face_signatures SET sig=? WHERE person_id=?", arrayOf<Any>(floatsToBytes(unit), id))
+                if (!c.isNull(4) || c.getInt(5) != 0) continue
+                groups.getOrPut(c.getString(3) to unit.size) { mutableListOf() }.add(Group(id, unit, c.getFloat(2)))
+            }
+        }
+        for ((key, rows) in groups) {
+            val threshold = when (key.first) {
+                FaceModel.Fast.id -> FaceModel.Fast.sameAverage
+                FaceModel.AccurateId -> .40f // lumen-ai 0.1.7, even when NPU is unavailable
+                "legacy" -> .82f
+                else -> continue
+            }
+            val kept = mutableListOf<Group>()
+            for (row in rows) {
+                val best = kept.maxByOrNull { unitDot(it.unit, row.unit) }
+                if (best == null || unitDot(best.unit, row.unit) < threshold) {
+                    kept.add(row)
+                    continue
+                }
+                val (unit, weight) = combine(db, best.id, best.unit, best.weight, row.unit, row.weight)
+                best.unit = unit
+                best.weight = weight
+                db.execSQL("INSERT OR IGNORE INTO hidden_person_media SELECT ?,media_id FROM hidden_person_media WHERE person_id=?", arrayOf(best.id, row.id))
+                db.execSQL("DELETE FROM hidden_person_media WHERE person_id=?", arrayOf(row.id))
+                db.execSQL("DELETE FROM hidden_face_models WHERE person_id=?", arrayOf(row.id))
+                cleanupPerson(db, row.id)
+            }
+        }
+    }
+
+    private fun unitDot(a: FloatArray, b: FloatArray): Float {
         var dot = 0f
         for (i in a.indices) dot += a[i] * b[i]
         return dot
@@ -691,9 +748,12 @@ class HiddenFaceStore internal constructor(context: Context) :
         internal fun duplicate(seen: List<Pair<Float, Float>>, x: Float, y: Float, d: Float) =
             seen.any { (a, b) -> (a-x)*(a-x) + (b-y)*(b-y) < .36f*d*d }
 
-        private fun normalized(v: FloatArray): FloatArray {
-            val norm = sqrt(v.fold(0f) { sum, f -> sum + f*f }).coerceAtLeast(.0001f)
-            return FloatArray(v.size) { v[it] / norm }
+        private fun norm(v: FloatArray) = sqrt(v.sumOf { it.toDouble() * it })
+
+        private fun normalized(v: FloatArray): FloatArray? {
+            val length = norm(v)
+            if (!length.isFinite() || length == 0.0) return null
+            return FloatArray(v.size) { (v[it] / length).toFloat() }
         }
 
         internal fun descriptor(gray: FloatArray): FloatArray? {

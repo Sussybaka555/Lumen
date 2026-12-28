@@ -100,6 +100,7 @@ fun SelectionTopControls(
 fun SelectionActionBar(
     backdrop: Backdrop,
     hasSelection: Boolean,
+    hasHiddenFolders: Boolean,
     inTrash: Boolean,
     /** Hidden section: Share, Unhide, Delete (permanent), More. */
     inHidden: Boolean,
@@ -144,6 +145,7 @@ fun SelectionActionBar(
     // The same actions in either layout.
     val actions: @Composable () -> Unit = {
         if (inHidden) {
+            val active = hasSelection || hasHiddenFolders
             ActionButton(
                 backdrop, LumenIcons.Share, stringResource(R.string.common_share), guard(onShare),
                 tint = if (hasSelection) colors.content else idle,
@@ -153,12 +155,12 @@ fun SelectionActionBar(
                 tint = if (hasSelection) colors.content else idle,
             )
             ActionButton(
-                backdrop, LumenIcons.DeleteForever, stringResource(R.string.main_delete_permanently), guard(onDeleteForever),
-                tint = if (hasSelection) destructive else idle,
+                backdrop, LumenIcons.DeleteForever, stringResource(R.string.main_delete_permanently), { if (active) onDeleteForever() },
+                tint = if (active) destructive else idle,
             )
             ActionButton(
-                backdrop, LumenIcons.More, stringResource(R.string.main_more), guard(onMore),
-                tint = if (hasSelection) colors.content else idle,
+                backdrop, LumenIcons.More, stringResource(R.string.main_more), { if (active) onMore() },
+                tint = if (active) colors.content else idle,
             )
         } else if (inTrash) {
             ActionButton(

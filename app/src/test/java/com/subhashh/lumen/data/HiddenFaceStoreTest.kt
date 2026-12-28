@@ -10,6 +10,27 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class HiddenFaceStoreTest {
+    @Test fun scaledAndShiftedFacesClusterButDistinctFacesStaySeparate() {
+        HiddenFaceStore(RuntimeEnvironment.getApplication()).use { store ->
+            store.matchOrCreateCluster(-1L, floatArrayOf(.01f, 0f), "")
+            store.matchOrCreateCluster(-2L, floatArrayOf(.02f, 0f), "")
+            store.matchOrCreateCluster(-3L, floatArrayOf(10f, 1f), "")
+            store.matchOrCreateCluster(-4L, floatArrayOf(0f, 100f), "")
+            assertEquals(setOf(setOf(-1L, -2L, -3L), setOf(-4L)), store.people().map { it.mediaIds }.toSet())
+        }
+    }
+
+    @Test fun postScanMergesSplitGroupsAndPreservesLabels() {
+        HiddenFaceStore(RuntimeEnvironment.getApplication()).use { store ->
+            for (i in 1..3) store.matchOrCreateCluster(-i.toLong(), floatArrayOf(1f, i * .1f), "", threshold = .9999f)
+            assertEquals(3, store.people().size)
+            store.rename(store.people().single { -3L in it.mediaIds }.id, "A")
+            store.regroup(store.writableDatabase)
+            assertEquals(setOf(-1L, -2L), store.people().single { it.name == null }.mediaIds)
+            assertEquals(setOf(-3L), store.people().single { it.name == "A" }.mediaIds)
+        }
+    }
+
     @Test fun migrateAndManage() {
         val context: Context = RuntimeEnvironment.getApplication()
         context.openOrCreateDatabase("hidden_faces.db", Context.MODE_PRIVATE, null).use { db ->
@@ -25,7 +46,7 @@ class HiddenFaceStoreTest {
         }
         val store = HiddenFaceStore.of(context)
         assertTrue(store.people().isEmpty())
-        assertEquals(3, store.readableDatabase.version)
+        assertEquals(4, store.readableDatabase.version)
         for (table in listOf("hidden_indexed", "hidden_face_signatures", "hidden_people", "hidden_person_media")) {
             store.readableDatabase.rawQuery("SELECT * FROM $table", null).use { assertEquals(0, it.count) }
         }

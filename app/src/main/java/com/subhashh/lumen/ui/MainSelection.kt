@@ -171,9 +171,13 @@ internal fun BoxScope.MainSelectionBars(
             val allFavorite = selectedItems.isNotEmpty() && selectedItems.all {
                 if (inHiddenSelection) it.id in hiddenFavIds else it.isFavorite
             }
+            val selectedFolders = if (inHiddenSelection) hiddenFolders.filter {
+                it.isNotEmpty() && CollectionKeys.hiddenFolder(VaultFolders.bucketId(it)) in albumSelection.orEmpty()
+            } else emptyList()
             SelectionActionBar(
                 backdrop = backdrop,
                 hasSelection = selectedItems.isNotEmpty(),
+                hasHiddenFolders = selectedFolders.isNotEmpty(),
                 inTrash = selectionScope == CollectionKeys.RecentlyDeleted,
                 inHidden = inHiddenSelection,
                 // Favoriting whole albums isn't a thing.
@@ -207,7 +211,8 @@ internal fun BoxScope.MainSelectionBars(
                 onRestore = { launch(MediaActions.restoreRequest(context, selectedItems)) },
                 onDeleteForever = {
                     val items = selectedItems
-                    if (CollectionKeys.isHidden(selectionScope)) deleteHidden(items)
+                    if (inHiddenSelection && items.isEmpty()) selectedFolders.forEach(deleteFolder)
+                    else if (inHiddenSelection) deleteHidden(items)
                     else confirmDelete(items, true) {
                         // Already deleted once (they are in Recently Deleted), so with Shizuku
                         // there is nothing left to ask: the files go and Android is told.

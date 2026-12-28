@@ -69,7 +69,7 @@
     <string name="main_merge">Merge</string>
     <string name="main_keep_separate">Keep Separate</string>
     <plurals name="main_person_photo_count">
-        <item quantity="one">%1$,d photos</item>
+        <item quantity="one">%1$,d photo</item>
         <item quantity="other">%1$,d photos</item>
     </plurals>
 
