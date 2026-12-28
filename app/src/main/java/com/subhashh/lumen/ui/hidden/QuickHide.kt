@@ -27,6 +27,7 @@ internal fun QuickHide(
     library: List<MediaItem>,
     hidden: List<MediaItem>,
     encrypted: Boolean,
+    needsAllFiles: () -> Boolean,
     refresh: (List<String>) -> Unit,
 ) {
     val context = LocalContext.current
@@ -41,15 +42,19 @@ internal fun QuickHide(
     }
     val current = profile ?: return
     fun explain() {
-        Toast.makeText(context, if (encrypted) R.string.quick_guard else R.string.quick_active, Toast.LENGTH_LONG).show()
+        Toast.makeText(context, R.string.quick_active, Toast.LENGTH_LONG).show()
+    }
+    if (encrypted) {
+        Text(label + " · " + stringResource(R.string.quick_guard), Modifier.padding(10.dp))
+        return
     }
     Row(Modifier.fillMaxWidth().clickable {
-        if (encrypted || current.active) explain() else editing = true
+        if (current.active) explain() else editing = true
     }.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("$label · ${current.folders.size} ›", modifier = Modifier.weight(1f))
         Switch(checked = current.active, enabled = progress == null, onCheckedChange = {
-            if (encrypted) explain()
-            else if (current.folders.isEmpty()) editing = true
+            if (needsAllFiles()) return@Switch
+            if (current.folders.isEmpty()) editing = true
             else scope.launch {
                 progress = 0 to 0
                 val message = runCatching {

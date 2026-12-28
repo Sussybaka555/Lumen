@@ -3,6 +3,7 @@ package com.subhashh.lumen.data.vault
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.os.Environment
+import java.io.IOException
 import com.subhashh.lumen.data.HiddenFaceStore
 import com.subhashh.lumen.data.HiddenFavorites
 import com.subhashh.lumen.data.HiddenMedia
@@ -97,6 +98,7 @@ internal class QuickHideStore(private val dir: File) {
                     }
                 } else {
                     for (chunk in expected.movedFiles.entries.chunked(40)) {
+                        if (!HiddenMedia.available() || !root.canRead()) throw IOException("Storage unavailable")
                         val paths = mutableListOf<String>()
                         val ids = mutableListOf<Long>()
                         for ((path, origin) in chunk) {
@@ -108,9 +110,13 @@ internal class QuickHideStore(private val dir: File) {
                                 continue
                             }
                             val note = VaultPlain.originOf(source)
-                            if (!source.exists() || (note != null && note != origin)) {
+                            if (!source.isFile || (note != null && note != origin)) {
                                 skipped.add(key)
-                                if (!source.exists()) ids.add(VaultPlain.plainId(source))
+                                if (!source.exists()) {
+                                    if (source.parentFile?.let { it.exists() && !it.canRead() } == true) continue
+                                    ids.add(VaultPlain.plainId(source))
+                                    VaultPlain.forget(source)
+                                }
                                 moves.remove(path)
                             } else {
                                 dest.parentFile?.mkdirs()

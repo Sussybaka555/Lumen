@@ -67,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -143,6 +144,7 @@ enum class HiddenTab { Media, Folders, People }
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HiddenScreen(
+    needsAllFiles: () -> Boolean,
     library: List<MediaItem>,
     visible: List<MediaItem>,
     filter: Int,
@@ -201,9 +203,11 @@ fun HiddenScreen(
     }
     manage?.let { PersonMenu(it, hiddenPeople, store) { manage = null } }
     val top = contentPadding.calculateTopPadding()
-    val gridPadding = PaddingValues(top = top + if (selecting) 52.dp else
-        if (activeTab == HiddenTab.Media || (activeTab == HiddenTab.People && progress != null)) 156.dp else 108.dp,
-        bottom = contentPadding.calculateBottomPadding())
+    var headerHeight by remember { mutableStateOf(top + 108.dp) }
+    val gridPadding = PaddingValues(
+        top = headerHeight + 8.dp,
+        bottom = contentPadding.calculateBottomPadding(),
+    )
     val gestures = rememberAlbumGridGestures(
         gridState = gridState,
         keys = { listOf<String?>(null) + folders.orEmpty().map { it.collection.key } },
@@ -217,10 +221,16 @@ fun HiddenScreen(
         when {
             folders == null -> Column(Modifier.padding(gridPadding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val reduce = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
+                val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "loading")
+                val opacity by pulse.animateFloat(.45f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+                    androidx.compose.animation.core.tween(850), androidx.compose.animation.core.RepeatMode.Reverse,
+                ), label = "placeholder")
                 for (n in listOf(3, 2, 2)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         repeat(n) {
                             Spacer(Modifier.weight(1f).height(if (n == 3) 44.dp else 140.dp)
+                                .graphicsLayer { alpha = if (reduce) 1f else opacity }
                                 .background(lumenColors.field, RoundedCornerShape(16.dp)))
                         }
                     }
@@ -238,13 +248,13 @@ fun HiddenScreen(
                             .padding(gridPadding)
                             .padding(horizontal = 16.dp),
                     ) {
-                        if (!selecting) QuickHide(library, items, encrypted, onOrganized)
                         HiddenUtilitiesRow(
                             favorites = favCount,
                             screenshots = shotCount,
                             videos = videoCount,
                             onOpen = onOpen,
                         )
+                        if (!selecting) QuickHide(library, items, encrypted, needsAllFiles, onOrganized)
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
@@ -278,13 +288,13 @@ fun HiddenScreen(
                     ) {
                         item(contentType = 0, span = { GridItemSpan(maxLineSpan) }) {
                             Column {
-                                if (!selecting) QuickHide(library, items, encrypted, onOrganized)
                                 HiddenUtilitiesRow(
-                                favorites = favCount,
-                                screenshots = shotCount,
-                                videos = videoCount,
-                                onOpen = onOpen,
+                                    favorites = favCount,
+                                    screenshots = shotCount,
+                                    videos = videoCount,
+                                    onOpen = onOpen,
                                 )
+                                if (!selecting) QuickHide(library, items, encrypted, needsAllFiles, onOrganized)
                             }
                         }
                         items(folders, contentType = { 1 }, key = { it.collection.key }) { folder ->
@@ -470,7 +480,9 @@ fun HiddenScreen(
             }
         }
         // These controls are inside the scaffold recording and must never sample it.
-        Column(Modifier.fillMaxWidth().background(colors.background.copy(alpha = .94f))
+        Column(Modifier.fillMaxWidth()
+            .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }
+            .background(colors.background.copy(alpha = .94f))
             .clickable(enabled = false) {}.padding(top = top)) {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 ScreenTitle(title)
@@ -585,6 +597,7 @@ private fun HiddenTabSwitcher(
     )
     Row(
         modifier
+            .horizontalScroll(rememberScrollState())
             .then(
                 if (material) {
                     Modifier.clip(CircleShape).background(lumenColors.panel)
@@ -807,46 +820,6 @@ private fun NewFolderCard(onClick: () -> Unit) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 2.dp),
-        )
-    }
-}
-
-/** A lock in a slowly turning ring: the vault opening, calmly. */
-@Composable
-private fun UnlockingVault() {
-    val reduce = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
-    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "vaultUnlock")
-    val angle by spin.animateFloat(
-        0f, 360f,
-        androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing),
-        ),
-        label = "unlockAngle",
-    )
-    val accent = Lumen.colors.positive
-    val track = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)
-    Box(Modifier.size(88.dp), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(
-            Modifier
-                .fillMaxSize()
-                .graphicsLayer { rotationZ = if (reduce) 0f else angle },
-        ) {
-            val stroke = 5.dp.toPx()
-            val inset = stroke / 2
-            val arc = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
-            val topLeft = androidx.compose.ui.geometry.Offset(inset, inset)
-            drawArc(track, 0f, 360f, false, topLeft, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-            drawArc(
-                androidx.compose.ui.graphics.Brush.sweepGradient(listOf(androidx.compose.ui.graphics.Color.Transparent, accent)),
-                0f, 300f, false, topLeft, arc,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            )
-        }
-        androidx.compose.material3.Icon(
-            com.subhashh.lumen.ui.icons.LumenIcons.Lock,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(32.dp),
         )
     }
 }

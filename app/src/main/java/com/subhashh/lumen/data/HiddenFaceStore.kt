@@ -5,13 +5,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.PointF
+import android.graphics.Matrix
+import androidx.exifinterface.media.ExifInterface
 import android.media.FaceDetector
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.subhashh.lumen.data.vault.Vault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -295,10 +297,16 @@ class HiddenFaceStore private constructor(context: Context) :
             val todo = photos.filter { already[it.id] != it.modified }
             if (todo.isEmpty()) return@withContext
 
+            val revision = generation.value
             var changed = false
             for ((index, item) in todo.withIndex()) {
+                yield()
+                if (revision != generation.value) return@withContext
                 progress.value = index to todo.size
-                ensureActive()
+                if (changed && index % 40 == 0) {
+                    bump()
+                    changed = false
+                }
                 try {
                     val bmp = decodeForDetection(item)
                     if (bmp != null) {
@@ -330,7 +338,6 @@ class HiddenFaceStore private constructor(context: Context) :
                 } catch (_: Throwable) {
                 }
             }
-            if (changed) bump()
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Exception) {
@@ -380,23 +387,23 @@ class HiddenFaceStore private constructor(context: Context) :
 
     private fun matchOrCreateCluster(mediaId: Long, sig: FloatArray, box: String) {
         val db = writableDatabase
-        var bestId = -1L
-        var bestSim = -1f
-        var centroid = sig
-        db.rawQuery("SELECT person_id, sig FROM hidden_face_signatures", null).use { c ->
-            while (c.moveToNext()) {
-                val pid = c.getLong(0)
-                val other = bytesToFloats(c.getBlob(1))
-                val sim = cosine(sig, other)
-                if (sim > bestSim) {
-                    bestSim = sim
-                    bestId = pid
-                    centroid = other
-                }
-            }
-        }
         db.beginTransaction()
         try {
+            var bestId = -1L
+            var bestSim = -1f
+            var centroid = sig
+            db.rawQuery("SELECT person_id, sig FROM hidden_face_signatures", null).use { c ->
+                while (c.moveToNext()) {
+                    val pid = c.getLong(0)
+                    val other = bytesToFloats(c.getBlob(1))
+                    val sim = cosine(sig, other)
+                    if (sim > bestSim) {
+                        bestSim = sim
+                        bestId = pid
+                        centroid = other
+                    }
+                }
+            }
             val targetId = if (bestId > 0L && bestSim >= 0.82f) {
                 val n = android.database.DatabaseUtils.longForQuery(db,
                     "SELECT COUNT(*) FROM hidden_person_media WHERE person_id=?", arrayOf(bestId.toString()))
@@ -473,7 +480,19 @@ class HiddenFaceStore private constructor(context: Context) :
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        val decoded = decode(opts) ?: return null
+        val raw = decode(opts) ?: return null
+        // Match the orientation used by ImageDecoder for the cover thumbnail.
+        val exif = if (!Vault.isVault(item) && item.mimeType == "image/jpeg") {
+            runCatching { ExifInterface(requireNotNull(item.uri.path)) }.getOrNull()
+        } else null
+        val decoded = if (exif != null && (exif.rotationDegrees != 0 || exif.isFlipped)) {
+            val transform = Matrix()
+            if (exif.isFlipped) transform.postScale(-1f, 1f)
+            transform.postRotate(exif.rotationDegrees.toFloat())
+            Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, transform, false).also {
+                if (it !== raw) raw.recycle()
+            }
+        } else raw
         if (decoded.hasAlpha() && listOf(0, decoded.width - 1).any { x ->
                 listOf(0, decoded.height - 1).any { y -> decoded.getPixel(x, y) ushr 24 < 128 }
             }) {

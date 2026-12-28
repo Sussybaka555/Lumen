@@ -422,6 +422,7 @@ internal fun BoxScope.MainPages(
                     }
                 } }
                 nav.openCollection == CollectionKeys.Hidden -> com.subhashh.lumen.ui.hidden.HiddenScreen(
+                    needsAllFiles = needsAllFiles,
                     filter = hiddenFilter,
                     onFilter = { hiddenFilter = it },
                     visible = itemsOf(CollectionKeys.Hidden),
