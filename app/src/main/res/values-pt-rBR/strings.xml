@@ -116,8 +116,10 @@
     <string name="quick_hide_now">Ocultar agora</string>
     <string name="quick_restore_now">Restaurar agora</string>
     <string name="quick_visible">Visível</string>
-    <string name="quick_manage">Gerenciar pastas · %1$d</string>
+    <string name="quick_manage">Gerenciar pastas</string>
     <string name="quick_open">Abrir Ocultos</string>
+    <string name="quick_how">Como funciona</string>
+    <string name="hidden_scan_count">Analisar %1$d fotos</string>
     <string name="quick_link">Escolha pastas para ocultar ou restaurar juntas</string>
     <string name="quick_add">Adicionar à ocultação rápida</string>
     <string name="quick_remove">Remover da ocultação rápida</string>

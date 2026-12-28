@@ -8,15 +8,10 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.collectAsState
 import com.subhashh.lumen.data.vault.QuickHideStore
-import androidx.compose.runtime.key
-import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.CollectionKeys
 import com.subhashh.lumen.data.HiddenFaceStore
@@ -120,7 +115,7 @@ internal fun MainState.hiddenActions(
         // from its recovery file with the lock just typed.
         Vault.open(appContext, enteredSecret)
         enteredSecret = null
-        viewModel.loadHidden()
+        viewModel.loadHidden(unlocked = hiddenUnlocked)
         tab = LumenTab.Collections
         openCollection = CollectionKeys.Hidden
     }
@@ -146,7 +141,7 @@ internal fun MainState.hiddenActions(
     }
     val afterHiddenChange = { message: String ->
         viewModel.refresh()
-        viewModel.loadHidden()
+        viewModel.loadHidden(unlocked = hiddenUnlocked)
         scope.launch {
             hiddenFolders = withContext(Dispatchers.IO) { VaultFolders.folders(appContext) }
         }
@@ -455,7 +450,7 @@ internal fun MainState.hiddenActions(
             prefs.encryptHidden = on
             encryptHidden = on
             if (!hiddenUnlocked) Vault.close()
-            viewModel.loadHidden()
+            viewModel.loadHidden(unlocked = hiddenUnlocked)
             viewModel.refresh()
             hiddenFolders = withContext(Dispatchers.IO) { VaultFolders.folders(appContext) }
             toast(
@@ -601,7 +596,8 @@ internal fun MainState.hiddenActions(
     // Leaving the app locks it too, closing anything that shows hidden photos (ignoring config changes and lock/biometric prompts).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (hiddenUnlocked && lockFlow == null && activity?.isChangingConfigurations != true) {
-            if (CollectionKeys.isHidden(viewerSource)) viewerSource = null
+            if (CollectionKeys.isHidden(viewerSource) ||
+                (viewerSource == CollectionKeys.Search && CollectionKeys.isHidden(openCollection))) viewerSource = null
             if (CollectionKeys.isHidden(openCollection)) openCollection = null
             hiddenUnlocked = false
         }
@@ -610,25 +606,6 @@ internal fun MainState.hiddenActions(
     LaunchedEffect(openCollection, hiddenUnlocked) {
         if (CollectionKeys.isHidden(openCollection) && !hiddenUnlocked) openCollection = null
     }
-    // Index hidden photos strictly on Dispatchers.IO inside HiddenFaceStore, isolated from FaceStore.
-    val generation by HiddenFaceStore.of(appContext).generation.collectAsState()
-    var requested by androidx.compose.runtime.remember(hiddenUnlocked) { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(hiddenUnlocked, hiddenTab, openCollection) {
-        if (hiddenUnlocked && openCollection == CollectionKeys.Hidden &&
-            hiddenTab == com.subhashh.lumen.ui.hidden.HiddenTab.People) requested = true
-    }
-    // Loading dimensions emits the same files a second time. Only changes to photos matter.
-    val scanKeys = androidx.compose.runtime.remember(hidden, requested) {
-        if (!requested) emptyMap() else hidden.orEmpty().filterNot { it.isVideo }.associate {
-            it.id to HiddenFaceStore.fingerprint(it.modified, it.size)
-        }
-    }
-    LaunchedEffect(hiddenUnlocked, scanKeys, requested, generation) {
-        if (hiddenUnlocked && requested && !hidden.isNullOrEmpty()) {
-            HiddenFaceStore.of(appContext).indexHidden(hidden)
-        }
-    }
-
     return HiddenActions(
         needsAllFiles, openHidden, showHidden, resetLock, unhide, hide, hideInto, hideToLastFolder, lastHiddenFolder,
         hideFolders, runEncryption, shareHidden, deleteHidden, confirmDelete, createFolder, renameFolder,

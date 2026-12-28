@@ -252,8 +252,10 @@
     <string name="quick_hide_now">Ascunde acum</string>
     <string name="quick_restore_now">Restaurează acum</string>
     <string name="quick_visible">Vizibil</string>
-    <string name="quick_manage">Gestionează dosare · %1$d</string>
+    <string name="quick_manage">Gestionează dosare</string>
     <string name="quick_open">Deschide Ascunse</string>
+    <string name="quick_how">Cum funcționează</string>
+    <string name="hidden_scan_count">Scanează %1$d fotografii</string>
     <string name="quick_link">Alege dosare de ascuns sau restaurat împreună</string>
     <string name="quick_add">Adaugă la ascundere rapidă</string>
     <string name="quick_remove">Elimină din ascundere rapidă</string>

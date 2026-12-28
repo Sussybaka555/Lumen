@@ -90,6 +90,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -128,6 +129,7 @@ import com.subhashh.lumen.ui.components.GlassIconButton
 import com.subhashh.lumen.ui.components.glass
 import com.subhashh.lumen.ui.theme.LocalGlassColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
@@ -255,6 +257,10 @@ fun ViewerScreen(
         val item = current?.takeIf { !it.isVideo }
         liveText.show(item, item?.let { com.subhashh.lumen.ai.LiveText.cached(it.toRef()) })
         if (item == null || liveText.result != null) return@LaunchedEffect
+        if (inHidden) {
+            delay(650)
+            snapshotFlow { !pager.isScrollInProgress }.first { it }
+        }
         val (stored, known) = com.subhashh.lumen.ai.LiveText.stored(context, item.toRef())
         if (stored != null || known == com.subhashh.lumen.ai.TextStore.Known.NoText) {
             liveText.show(item, stored)
@@ -648,9 +654,12 @@ fun ViewerScreen(
         // flight then starts sharp even after swiping away from the photo that was tapped, and
         // swipes land on an already-sharp placeholder.
         LaunchedEffect(pager.settledPage, items) {
+            // Plain files are already loaded by the viewport-sized Telephoto pages.
+            // A second Coil key would enqueue three more decodes on every swipe.
             val loader = SingletonImageLoader.get(context)
             for (i in pager.settledPage - 1..pager.settledPage + 1) {
                 val item = items.getOrNull(i) ?: continue
+                if (inHidden && !item.isVideo && item.uri.scheme == "file") continue
                 val key = ImageKeys.screen(item)
                 if (loader.memoryCache?.get(MemoryCache.Key(key)) != null) continue
                 val target = fullScreenRect(item, width, height)
@@ -740,7 +749,10 @@ fun ViewerScreen(
         ) {
             HorizontalPager(
                 state = pager,
-                key = { pages.value.getOrNull(it)?.id ?: -1L - it },
+                key = { index ->
+                    val item = pages.value.getOrNull(index)
+                    if (inHidden && item != null) item.uri.toString() else item?.id ?: -1L - index
+                },
                 beyondViewportPageCount = 1,
                 userScrollEnabled = !zoomed && !motion.dragging && atRest && !panelTouch,
                 modifier = Modifier

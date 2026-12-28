@@ -258,8 +258,10 @@
     <string name="quick_hide_now">Jetzt ausblenden</string>
     <string name="quick_restore_now">Jetzt wiederherstellen</string>
     <string name="quick_visible">Sichtbar</string>
-    <string name="quick_manage">Ordner verwalten · %1$d</string>
+    <string name="quick_manage">Ordner verwalten</string>
     <string name="quick_open">Versteckt öffnen</string>
+    <string name="quick_how">So funktioniert es</string>
+    <string name="hidden_scan_count">%1$d Fotos scannen</string>
     <string name="quick_link">Ordner gemeinsam ausblenden oder wiederherstellen</string>
     <string name="quick_add">Zum schnellen Ausblenden hinzufügen</string>
     <string name="quick_remove">Aus schnellem Ausblenden entfernen</string>

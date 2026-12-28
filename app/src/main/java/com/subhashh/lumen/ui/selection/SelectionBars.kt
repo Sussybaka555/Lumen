@@ -1,7 +1,6 @@
 package com.subhashh.lumen.ui.selection
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +83,7 @@ fun SelectionTopControls(
         return
     }
     Row(
-        modifier = modifier.selectionCapsule(),
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -126,7 +125,7 @@ fun SelectionActionBar(
     // Material 3 Expressive: one floating toolbar holding plain icon buttons, not a row of circles.
     val material = Lumen.material
     @Composable
-    fun GlassIconButton(backdrop: Backdrop, icon: ImageVector, contentDescription: String, onClick: () -> Unit, tint: Color) {
+    fun ActionButton(backdrop: Backdrop, icon: ImageVector, contentDescription: String, onClick: () -> Unit, tint: Color) {
         // Material: each action is its icon with its name under it.
         if (material) {
             Column(
@@ -139,46 +138,43 @@ fun SelectionActionBar(
                 Text(contentDescription, color = tint, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
-            androidx.compose.material3.IconButton(onClick = onClick) {
-                Icon(icon, contentDescription, tint = if (!hasSelection) Color.White.copy(.35f)
-                    else if (tint == destructive) destructive else Color.White)
-            }
+            GlassIconButton(backdrop, icon, contentDescription, onClick, tint = tint)
         }
     }
     // The same actions in either layout.
     val actions: @Composable () -> Unit = {
         if (inHidden) {
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.Share, stringResource(R.string.common_share), guard(onShare),
                 tint = if (hasSelection) colors.content else idle,
             )
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.Unhide, stringResource(R.string.common_unhide), guard(onUnhide),
                 tint = if (hasSelection) colors.content else idle,
             )
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.DeleteForever, stringResource(R.string.main_delete_permanently), guard(onDeleteForever),
                 tint = if (hasSelection) destructive else idle,
             )
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.More, stringResource(R.string.main_more), guard(onMore),
                 tint = if (hasSelection) colors.content else idle,
             )
         } else if (inTrash) {
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.Restore, stringResource(R.string.common_restore), guard(onRestore),
                 tint = if (hasSelection) colors.content else idle,
             )
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.DeleteForever, stringResource(R.string.main_delete_forever), guard(onDeleteForever),
                 tint = if (hasSelection) destructive else idle,
             )
         } else {
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.Share, stringResource(R.string.common_share), guard(onShare),
                 tint = if (hasSelection) colors.content else idle,
             )
-            if (showFavorite) GlassIconButton(
+            if (showFavorite) ActionButton(
                 backdrop,
                 if (allFavorite) LumenIcons.HeartFilled else LumenIcons.Heart,
                 if (allFavorite) stringResource(R.string.common_unfavorite) else stringResource(R.string.common_favorite),
@@ -189,11 +185,11 @@ fun SelectionActionBar(
                     else -> colors.content
                 },
             )
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.Delete, stringResource(R.string.common_delete), guard(onDelete),
                 tint = if (hasSelection) colors.content else idle,
             )
-            GlassIconButton(
+            ActionButton(
                 backdrop, LumenIcons.More, stringResource(R.string.main_more), guard(onMore),
                 tint = if (hasSelection) colors.content else idle,
             )
@@ -206,7 +202,7 @@ fun SelectionActionBar(
                     .materialSurface(androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(28.dp))
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .padding(vertical = 8.dp)
-            } else modifier.actionCapsule(),
+            } else modifier,
             verticalArrangement = Arrangement.spacedBy(if (material) 0.dp else 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) { actions() }
@@ -225,24 +221,10 @@ fun SelectionActionBar(
         } else {
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp).actionCapsule()
+                .padding(horizontal = 12.dp)
         },
-        horizontalArrangement = if (material) Arrangement.SpaceEvenly else Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         actions()
     }
-}
-
-private fun Modifier.actionCapsule(): Modifier {
-    val shape = RoundedCornerShape(32.dp)
-    return background(Color(0xE816161A), shape)
-        .border(1.dp, Color.White.copy(.12f), shape).padding(6.dp)
-}
-
-@Composable
-private fun Modifier.selectionCapsule(): Modifier {
-    val dark = com.subhashh.lumen.ui.theme.LocalDarkTheme.current
-    return background(if (dark) Color(0xED16161A) else Color(0xEDFFFFFF), CircleShape)
-        .border(1.dp, Color.White.copy(alpha = .12f), CircleShape)
-        .padding(5.dp)
 }

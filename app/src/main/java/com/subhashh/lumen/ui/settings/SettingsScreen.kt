@@ -907,7 +907,7 @@ private fun ColumnScope.PrivacyPage(
         Divider()
         SettingsRow(
             title = stringResource(R.string.quick_hide),
-            subtitle = stringResource(if (encryptHidden) R.string.quick_guard else R.string.quick_detail),
+            subtitle = stringResource(if (encryptHidden) R.string.quick_guard else R.string.quick_link),
             onClick = onQuickHide,
             icon = LumenIcons.Hide,
             iconColor = Indigo,

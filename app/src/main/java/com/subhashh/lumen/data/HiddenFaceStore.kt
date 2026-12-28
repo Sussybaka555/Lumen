@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.InputStream
-import kotlinx.coroutines.flow.first
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
@@ -92,11 +91,24 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     val progress = MutableStateFlow<Pair<Int, Int>?>(null)
-    val paused = MutableStateFlow(false)
+    private val scanPrefs = context.applicationContext.getSharedPreferences("hidden_face_scan", Context.MODE_PRIVATE)
+    val paused = MutableStateFlow(scanPrefs.getString("state", "idle") == "paused")
+
+    private fun saveState(state: String) {
+        scanPrefs.edit().putString("state", state).apply()
+        paused.value = state == "paused"
+    }
+
+    suspend fun remaining(items: List<MediaItem>): Int = withContext(indexing) {
+        val already = indexedMap()
+        items.count { !it.isVideo && it.id < 0L && needsScan(already[it.id], it.modified, it.size) }
+    }
+
     val generation = MutableStateFlow(0)
 
     suspend fun reset() = withContext(indexing) {
         transaction { clearIndex(it) }
+        saveState("idle")
         generation.value++
     }
 
@@ -300,12 +312,13 @@ class HiddenFaceStore private constructor(context: Context) :
             val todo = photos.filter { needsScan(already[it.id], it.modified, it.size) }
             if (todo.isEmpty()) return@withContext
 
+            // An interrupted run always requires an explicit Resume, even after process death.
+            saveState("paused")
             val revision = generation.value
             var changed = false
             var firstMatch = true
             for ((index, item) in todo.withIndex()) {
                 yield()
-                paused.first { !it }
                 if (revision != generation.value) return@withContext
                 progress.value = index to todo.size
                 if (changed && publishAt(index)) {
@@ -347,11 +360,11 @@ class HiddenFaceStore private constructor(context: Context) :
                     android.util.Log.w("HiddenFaces", error.javaClass.simpleName)
                 }
             }
+            if (remaining(photos) == 0) saveState("done")
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Exception) {
         } finally {
-            paused.value = false
             progress.value = null
             bump()
         }
@@ -485,7 +498,7 @@ class HiddenFaceStore private constructor(context: Context) :
         val longSide = maxOf(optsBounds.outWidth, optsBounds.outHeight)
         if (longSide <= 0) return null
         var sample = 1
-        while (longSide / sample > 512) sample *= 2
+        while (longSide / sample > 768) sample *= 2
         val opts = BitmapFactory.Options().apply {
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888

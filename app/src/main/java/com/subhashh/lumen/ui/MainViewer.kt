@@ -1,19 +1,14 @@
 package com.subhashh.lumen.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.NonRestartableComposable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.AlbumSettings
 import com.subhashh.lumen.data.CollectionKeys
@@ -55,6 +50,7 @@ internal fun BoxScope.MainViewer(
     libraryGrid: LazyGridState,
     searchGrid: LazyGridState,
     collectionGrid: LazyGridState,
+    hiddenMediaGrid: LazyGridState,
     transition: PhotoTransition,
     coverTransition: CoverTransition,
     reduceMotion: Boolean,
@@ -83,6 +79,7 @@ internal fun BoxScope.MainViewer(
             val grid = when (source) {
                 CollectionKeys.Library -> libraryGrid
                 CollectionKeys.Search -> searchGrid
+                CollectionKeys.Hidden -> hiddenMediaGrid
                 else -> collectionGrid
             }
             ViewerScreen(
@@ -143,30 +140,36 @@ internal fun BoxScope.MainViewer(
                         // Same frame the viewer goes: the photo keeps flying from where it was.
                         transition.beginClose(item, from, exit.background, exit.backgroundAlpha)
                         scope.launch {
-                            // Bring the photo's cell into view first, like iOS, then land in it.
-                            // Grids with date headers count them too.
-                            val gridIndex = when (source) {
-                                CollectionKeys.Library -> librarySections.gridIndexOf(exit.index)
-                                CollectionKeys.Search -> {
-                                    // Paged past the section's first row: open it, so the photo has a cell to land in.
-                                    val section = searchSection
-                                    if (section != null && exit.index >= searchColumns && section !in searchExpanded) {
-                                        searchExpanded = searchExpanded + section
-                                        withFrameNanos { } // lay the opened section out first
+                            try {
+                                // Bring the photo's cell into view first, like iOS, then land in it.
+                                // Grids with date headers count them too.
+                                val gridIndex = when (source) {
+                                    CollectionKeys.Library -> librarySections.gridIndexOf(exit.index)
+                                    CollectionKeys.Search -> {
+                                        // Paged past the section's first row: open it, so the photo has a cell to land in.
+                                        val section = searchSection
+                                        if (section != null && exit.index >= searchColumns && section !in searchExpanded) {
+                                            searchExpanded = searchExpanded + section
+                                            withFrameNanos { } // lay the opened section out first
+                                        }
+                                        searchGridIndex(
+                                            searchAlbums.isNotEmpty(), personMatches.isNotEmpty() || unnamedSubject != null,
+                                            searchSections.orEmpty(), smartPending,
+                                            searchExpanded, searchColumns, section.orEmpty(), exit.index,
+                                        )
                                     }
-                                    searchGridIndex(
-                                        searchAlbums.isNotEmpty(), personMatches.isNotEmpty() || unnamedSubject != null,
-                                        searchSections.orEmpty(), smartPending,
-                                        searchExpanded, searchColumns, section.orEmpty(), exit.index,
-                                    )
+                                    CollectionKeys.Hidden -> exit.index
+                                    else -> collectionSections?.gridIndexOf(exit.index) ?: exit.index
                                 }
-                                else -> collectionSections?.gridIndexOf(exit.index) ?: exit.index
+                                if (canScrollToViewerCell(gridIndex, grid.layoutInfo.totalItemsCount) &&
+                                    grid.layoutInfo.visibleItemsInfo.none { it.index == gridIndex }) {
+                                    kotlinx.coroutines.withTimeoutOrNull(250L) { grid.scrollToItem(gridIndex) }
+                                }
+                                withFrameNanos { }
+                                transition.land(exit.velocity)
+                            } finally {
+                                transition.finish()
                             }
-                            if (grid.layoutInfo.visibleItemsInfo.none { it.index == gridIndex }) {
-                                grid.scrollToItem(gridIndex)
-                            }
-                            withFrameNanos { }
-                            transition.land(exit.velocity)
                         }
                     }
                 },
@@ -239,7 +242,7 @@ internal fun BoxScope.MainViewer(
                 onHide = { hide(listOf(it)) },
                 onHideFolder = { hideFolders(listOf(it)) },
                 onHideQuick = { hideToLastFolder(listOf(it)) },
-                quickHideFolder = lastHiddenFolder(),
+                quickHideFolder = if (CollectionKeys.isHidden(source)) "" else remember(viewerSession) { lastHiddenFolder() },
                 slideshowOf = slideshowOf,
                 coverTransition = coverTransition,
                 parked = viewerReturn != null,
@@ -248,3 +251,7 @@ internal fun BoxScope.MainViewer(
         } }
     }
 }
+
+
+// A detached or empty lazy grid can wait indefinitely for its first layout.
+internal fun canScrollToViewerCell(index: Int, count: Int) = index in 0 until count

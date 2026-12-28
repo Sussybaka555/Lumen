@@ -10,6 +10,7 @@ import com.subhashh.lumen.ui.library.ColumnSteps
 import com.subhashh.lumen.ui.components.pinchColumns
 import com.subhashh.lumen.ui.selection.dragToSelect
 import com.kyant.backdrop.Backdrop
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.OutlinedTextField
@@ -217,7 +218,27 @@ fun HiddenScreen(
     val selecting = selection != null || mediaSelection != null
     val store = remember { HiddenFaceStore.of(context) }
     if (quickRequested && folders != null) QuickHide({ onQuick(false) }, library, items, encrypted, needsAllFiles, onOrganized)
-    val progress = if (activeTab == HiddenTab.People) store.progress.collectAsState().value else null
+    val peopleTab = activeTab == HiddenTab.People
+    val progress by store.progress.collectAsState()
+    val generation by store.generation.collectAsState()
+    val paused by store.paused.collectAsState()
+    var scanning by remember(peopleTab, generation) { mutableStateOf(false) }
+    var pending by remember(peopleTab, generation) { mutableStateOf(0) }
+    // Size enrichment alone must never interrupt a requested scan.
+    val versions = remember(peopleTab, items) {
+        if (!peopleTab) emptyMap() else items.filterNot { it.isVideo }.associate {
+            it.id to HiddenFaceStore.fingerprint(it.modified, it.size)
+        }
+    }
+    LaunchedEffect(peopleTab, generation, versions, scanning) {
+        if (!peopleTab) return@LaunchedEffect
+        if (scanning) {
+            store.indexHidden(items)
+            scanning = false
+        } else {
+            pending = store.remaining(items)
+        }
+    }
     var expanded by remember { mutableStateOf(true) }
     var manage by remember { mutableStateOf<HiddenPerson?>(null) }
     val (primary, other) = remember(hiddenPeople) {
@@ -260,7 +281,7 @@ fun HiddenScreen(
                 if (encrypted) {
                     Text(stringResource(R.string.hidden_unlocking_vault), color = Lumen.colors.text)
                     Text(stringResource(R.string.hidden_unlocking_vault_detail), color = Lumen.colors.text)
-                } else Text(stringResource(R.string.hidden_scanning), color = Lumen.colors.text)
+                } else if (items.isEmpty() && !peopleTab) Text(stringResource(R.string.hidden_scanning), color = Lumen.colors.text)
             }
             activeTab == HiddenTab.Folders -> {
                 if (folders.isEmpty()) {
@@ -441,7 +462,7 @@ fun HiddenScreen(
                     ) {
                         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                             Text(
-                                stringResource(if (progress == null) R.string.hidden_people_empty else R.string.hidden_scanning),
+                                stringResource(R.string.hidden_people_empty),
                                 color = colors.onBackground.copy(alpha = 0.6f),
                                 fontSize = 15.sp,
                                 textAlign = TextAlign.Center,
@@ -531,8 +552,14 @@ fun HiddenScreen(
                             }
                         }
                     }
-                    if (activeTab == HiddenTab.People) progress?.let { (done, total) ->
-                        val paused by store.paused.collectAsState()
+                    if (peopleTab && !scanning && pending > 0) {
+                        TextButton(onClick = { scanning = true }) {
+                            val count = stringResource(R.string.hidden_scan_count, pending)
+                            Text(if (paused) stringResource(R.string.backup_resume) + " · " + count else count,
+                                color = lumenColors.accent)
+                        }
+                    }
+                    if (peopleTab && scanning) progress?.let { (done, total) ->
                         Row(Modifier.fillMaxWidth().background(lumenColors.card, Lumen.shapes.card)
                             .border(1.dp, Color.White.copy(.06f), Lumen.shapes.card).padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -540,8 +567,8 @@ fun HiddenScreen(
                                 Text(stringResource(R.string.hidden_scan_faces, done, total), color = colors.onBackground, fontSize = 13.sp)
                                 androidx.compose.material3.LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(2.dp))
                             }
-                            TextButton(onClick = { store.paused.value = !paused }) {
-                                Text(stringResource(if (paused) R.string.backup_resume else R.string.backup_pause), color = colors.onBackground)
+                            TextButton(onClick = { scanning = false }) {
+                                Text(stringResource(R.string.backup_pause), color = colors.onBackground)
                             }
                         }
                     }

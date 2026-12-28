@@ -4,7 +4,13 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.sp
+import com.subhashh.lumen.ui.icons.LumenIcons
 import com.subhashh.lumen.ui.theme.Lumen
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -61,33 +67,58 @@ internal fun QuickHide(
         if (needsAllFiles()) return
         if (current.folders.isEmpty()) editing = true else confirm = true
     }
+    val count = current.folders.size
+    val selectedLabel = pluralStringResource(R.plurals.main_n_selected, count, count)
+    var expanded by remember { mutableStateOf(false) }
     if (!editing && progress == null && !confirm) ModalBottomSheet(onDismissRequest = close, containerColor = colors.sheet) {
-        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Text(label, style = Lumen.type.dialogTitle, color = colors.text) }
-            item { Text(stringResource(R.string.quick_detail), color = colors.secondary) }
+        LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item {
-                Column(Modifier.fillMaxWidth().background(colors.card, Lumen.shapes.card).padding(16.dp)) {
-                    if (encrypted) Text(stringResource(R.string.quick_guard), color = colors.text)
-                    else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(label, style = Lumen.type.dialogTitle, color = colors.text)
+                    Text(stringResource(R.string.quick_link), color = colors.secondary, fontSize = 14.sp)
+                }
+            }
+            item {
+                QuickGroup {
+                    if (encrypted) Text(stringResource(R.string.quick_guard), Modifier.padding(16.dp), color = colors.text)
+                    else Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.size(9.dp).background(if (current.active) colors.accent else colors.secondary, CircleShape))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(stringResource(if (current.active) R.string.main_hidden else R.string.quick_visible),
-                                Modifier.background(colors.field, CircleShape).padding(10.dp), color = colors.text)
-                            Spacer(Modifier.weight(1f))
-                            Switch(current.active, onCheckedChange = { request() })
+                                color = colors.text, fontWeight = Lumen.type.strong)
+                            Text(pluralStringResource(R.plurals.main_folders_selected, count, count),
+                                color = colors.secondary, fontSize = 13.sp)
                         }
-                        TextButton(onClick = { if (current.active) explain() else editing = true }) {
-                            Text(stringResource(R.string.quick_manage, current.folders.size), color = colors.text)
-                        }
-                        Button(onClick = { request() }) { Text(action, color = MaterialTheme.colorScheme.onPrimary) }
+                        Switch(checked = current.active, onCheckedChange = { request() },
+                            colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent,
+                                uncheckedTrackColor = colors.field, uncheckedThumbColor = colors.secondary,
+                                uncheckedBorderColor = colors.secondary.copy(alpha = .3f)))
                     }
                 }
             }
-            item { TextButton(onClick = close) { Text(stringResource(R.string.quick_open), color = colors.text) } }
+            item {
+                QuickGroup {
+                    if (!encrypted) {
+                        QuickRow(LumenIcons.Folder, stringResource(R.string.quick_manage), selectedLabel) {
+                            if (current.active) explain() else editing = true
+                        }
+                        HorizontalDivider(Modifier.padding(start = 52.dp), color = colors.text.copy(alpha = .06f))
+                    }
+                    QuickRow(LumenIcons.Lock, stringResource(R.string.quick_open), open = close)
+                }
+            }
+            item {
+                QuickRow(LumenIcons.Info, stringResource(R.string.quick_how), muted = true, expanded = expanded) {
+                    expanded = !expanded
+                }
+                if (expanded) Text(stringResource(R.string.quick_detail), Modifier.padding(horizontal = 16.dp),
+                    color = colors.secondary, fontSize = 13.sp)
+            }
         }
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false },
         title = { Text(action, color = colors.text) },
-        text = { Text(stringResource(R.string.quick_manage, current.folders.size), color = colors.text) },
+        text = { Text(pluralStringResource(R.plurals.main_folders_selected, count, count), color = colors.text) },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.common_cancel), color = colors.text) } },
         confirmButton = { TextButton(onClick = {
             confirm = false
@@ -121,7 +152,7 @@ internal fun QuickHide(
             library.groupingBy { it.relativePath }.eachCount() +
                 hidden.groupingBy { "/" + it.relativePath }.eachCount()
         }
-        ModalBottomSheet(onDismissRequest = { editing = false }) {
+        ModalBottomSheet(onDismissRequest = { editing = false }, containerColor = colors.sheet) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, Modifier.weight(1f), color = colors.text)
                 TextButton(onClick = {
@@ -151,11 +182,46 @@ internal fun QuickHide(
 }
 
 @Composable
+private fun QuickGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(Lumen.shapes.card).background(Lumen.colors.card)
+        .border(1.dp, Color.White.copy(.06f), Lumen.shapes.card), content = content)
+}
+
+@Composable
+private fun QuickRow(
+    icon: ImageVector,
+    label: String,
+    detail: String? = null,
+    muted: Boolean = false,
+    expanded: Boolean = false,
+    open: () -> Unit,
+) {
+    val colors = Lumen.colors
+    Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = colors.secondary)
+        Text(label, Modifier.weight(1f), color = if (muted) colors.secondary else colors.text,
+            fontSize = if (muted) 14.sp else 16.sp)
+        if (detail != null) Text(detail, color = colors.secondary, fontSize = 13.sp)
+        Icon(LumenIcons.Chevron, contentDescription = null,
+            modifier = Modifier.size(18.dp).rotate(if (expanded) -90f else 180f), tint = colors.secondary)
+    }
+}
+
+@Composable
 internal fun QuickLink(open: () -> Unit) {
     val colors = Lumen.colors
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).background(colors.card, Lumen.shapes.card)
-        .border(1.dp, Color.White.copy(.06f), Lumen.shapes.card).clickable(onClick = open).padding(16.dp)) {
-        Text(stringResource(R.string.quick_hide) + "  ›", color = colors.text, fontWeight = Lumen.type.strong)
-        Text(stringResource(R.string.quick_link), color = colors.secondary)
+    Box(Modifier.padding(vertical = 8.dp)) {
+        QuickGroup {
+            Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(LumenIcons.Hide, contentDescription = null, tint = colors.accent)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.quick_hide), color = colors.text, fontWeight = Lumen.type.strong)
+                    Text(stringResource(R.string.quick_link), color = colors.secondary, fontSize = 13.sp)
+                }
+                Icon(LumenIcons.Chevron, contentDescription = null, modifier = Modifier.size(18.dp).rotate(180f), tint = colors.secondary)
+            }
+        }
     }
 }

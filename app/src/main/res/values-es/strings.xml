@@ -428,8 +428,10 @@
     <string name="quick_hide_now">Ocultar ahora</string>
     <string name="quick_restore_now">Restaurar ahora</string>
     <string name="quick_visible">Visible</string>
-    <string name="quick_manage">Gestionar carpetas · %1$d</string>
+    <string name="quick_manage">Gestionar carpetas</string>
     <string name="quick_open">Abrir Oculto</string>
+    <string name="quick_how">Cómo funciona</string>
+    <string name="hidden_scan_count">Analizar %1$d fotos</string>
     <string name="quick_link">Elige carpetas para ocultar o restaurar juntas</string>
     <string name="quick_add">Añadir a Ocultación rápida</string>
     <string name="quick_remove">Quitar de Ocultación rápida</string>

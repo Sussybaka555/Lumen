@@ -660,6 +660,11 @@ object VaultPlain {
         }
     }
 
+    internal fun originsSnapshot(): Map<String, String> = synchronized(notes) {
+        loadNotes()
+        notes.toMap()
+    }
+
     private fun saveNotes() { writeNotes(dir(), notes) }
 
     private fun writeNotes(folder: File, notes: Map<String, String>): Boolean = runCatching {

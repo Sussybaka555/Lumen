@@ -1,7 +1,6 @@
 package com.subhashh.lumen.ui
 
 import android.app.Activity
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -28,7 +27,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.CollectionKeys
@@ -64,7 +62,6 @@ import com.subhashh.lumen.ui.transition.PhotoTransition
 import com.subhashh.lumen.ui.transition.coverPage
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
@@ -448,7 +445,7 @@ internal fun BoxScope.MainPages(
                     },
                     onOrganized = {
                         hiddenFolders = it
-                        if (hiddenUnlocked) viewModel.loadHidden()
+                        if (hiddenUnlocked) viewModel.loadHidden(unlocked = hiddenUnlocked)
                     },
                     // Material's selection bar says how many; the page keeps its name.
                     title = selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }

@@ -492,8 +492,10 @@
     <string name="quick_hide_now">إخفاء الآن</string>
     <string name="quick_restore_now">استعادة الآن</string>
     <string name="quick_visible">ظاهر</string>
-    <string name="quick_manage">إدارة المجلدات · %1$d</string>
+    <string name="quick_manage">إدارة المجلدات</string>
     <string name="quick_open">فتح المخفي</string>
+    <string name="quick_how">طريقة العمل</string>
+    <string name="hidden_scan_count">فحص %1$d صورة</string>
     <string name="quick_link">اختر مجلدات لإخفائها أو استعادتها معًا</string>
     <string name="quick_add">إضافة للإخفاء السريع</string>
     <string name="quick_remove">إزالة من الإخفاء السريع</string>

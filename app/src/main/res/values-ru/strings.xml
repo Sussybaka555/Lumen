@@ -1605,8 +1605,10 @@
     <string name="quick_hide_now">Скрыть сейчас</string>
     <string name="quick_restore_now">Восстановить сейчас</string>
     <string name="quick_visible">Видно</string>
-    <string name="quick_manage">Управление папками · %1$d</string>
+    <string name="quick_manage">Управление папками</string>
     <string name="quick_open">Открыть скрытые</string>
+    <string name="quick_how">Как это работает</string>
+    <string name="hidden_scan_count">Сканировать фото (%1$d)</string>
     <string name="quick_link">Выберите папки для совместного скрытия или восстановления</string>
     <string name="quick_add">Добавить в быстрое скрытие</string>
     <string name="quick_remove">Убрать из быстрого скрытия</string>

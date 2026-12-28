@@ -192,8 +192,10 @@
     <string name="quick_hide_now">Nascondi ora</string>
     <string name="quick_restore_now">Ripristina ora</string>
     <string name="quick_visible">Visibile</string>
-    <string name="quick_manage">Gestisci cartelle · %1$d</string>
+    <string name="quick_manage">Gestisci cartelle</string>
     <string name="quick_open">Apri Nascosti</string>
+    <string name="quick_how">Come funziona</string>
+    <string name="hidden_scan_count">Scansiona %1$d foto</string>
     <string name="quick_link">Scegli cartelle da nascondere o ripristinare insieme</string>
     <string name="quick_add">Aggiungi a Nascondi rapido</string>
     <string name="quick_remove">Rimuovi da Nascondi rapido</string>

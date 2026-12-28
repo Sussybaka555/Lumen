@@ -90,6 +90,12 @@ class ViewerMotion(
             swipeUpOpens -> Mode.Reveal
             else -> Mode.None
         }
+        // Interrupting a dismiss spring with an upward drag used to strand a nonzero
+        // offset, disabling the pager even after the details sheet closed.
+        if (mode != Mode.Dismiss) {
+            dismissX = 0f
+            dismissY = 0f
+        }
         if (mode == Mode.Dismiss) {
             pivot = TransformOrigin(
                 (touch.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f),
@@ -247,38 +253,42 @@ fun Modifier.viewerDrag(
         var total = Offset.Zero
         var active = false
 
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            if (event.changes.count { it.pressed } > 1) {
-                // A second finger means pinch-zoom; hand it over.
-                if (active && motion.onDragStop(Velocity.Zero, dismissDistance())) onDismiss(Velocity.Zero)
-                break
-            }
-            tracker.addPointerInputChange(change)
-            if (!change.pressed) {
-                if (active) {
-                    val v = tracker.calculateVelocity()
-                    if (motion.onDragStop(v, dismissDistance())) onDismiss(v)
+        try {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (event.changes.count { it.pressed } > 1) {
+                    // A second finger means pinch-zoom; hand it over.
+                    if (active && motion.onDragStop(Velocity.Zero, dismissDistance())) onDismiss(Velocity.Zero)
+                    break
                 }
-                break
+                tracker.addPointerInputChange(change)
+                if (!change.pressed) {
+                    if (active) {
+                        val v = tracker.calculateVelocity()
+                        if (motion.onDragStop(v, dismissDistance())) onDismiss(v)
+                    }
+                    break
+                }
+                val delta = change.positionChange()
+                if (active) {
+                    motion.onDrag(delta)
+                    change.consume()
+                    continue
+                }
+                // Something above us claimed it (e.g. the details sheet scrolling).
+                if (change.isConsumed) break
+                total += delta
+                if (abs(total.y) > slop && abs(total.y) > abs(total.x)) {
+                    active = true
+                    motion.onDragStart(down.position, size, total)
+                    change.consume()
+                } else if (abs(total.x) > slop) {
+                    break
+                }
             }
-            val delta = change.positionChange()
-            if (active) {
-                motion.onDrag(delta)
-                change.consume()
-                continue
-            }
-            // Something above us claimed it (e.g. the details sheet scrolling).
-            if (change.isConsumed) break
-            total += delta
-            if (abs(total.y) > slop && abs(total.y) > abs(total.x)) {
-                active = true
-                motion.onDragStart(down.position, size, total)
-                change.consume()
-            } else if (abs(total.x) > slop) {
-                break
-            }
+        } finally {
+            if (active && motion.dragging) motion.onDragStop(Velocity.Zero, Float.MAX_VALUE)
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.subhashh.lumen.ui
 
 import android.app.Activity
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -34,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +44,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.subhashh.lumen.R
@@ -117,7 +114,8 @@ private fun MainState.Scaffold(
     }
     val allItems by viewModel.allItems.collectAsState()
     val excluded by viewModel.excluded.collectAsState()
-    val hidden by viewModel.hidden.collectAsState()
+    val loadedHidden by viewModel.hidden.collectAsState()
+    val hidden = if (hiddenUnlocked) loadedHidden else null
     // The folders inside Hidden (the private vault), for its page and the folder picker.
     val vaultFolders = hiddenFolders
     LaunchedEffect(hiddenUnlocked) {
@@ -1024,7 +1022,7 @@ private fun MainState.Scaffold(
 
         MainSelectionBars(this@Scaffold, backdrop, navBottom, viewerOpen, selecting, selectionScope, selectableKey, selectableItems, selectedItems, folders, hidden, selectionLauncher, personOf, customPersonOf, hiddenPersonOf, toast, endSelection, updateAlbums, openViewer, rotate, excludeFolders, hide, hideFolders, unhide, shareHidden, deleteHidden, confirmDelete, hiddenActions.deleteFolder)
 
-        MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, customPersonOf, hiddenPersonOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, hiddenActions.hideToLastFolder, hiddenActions.lastHiddenFolder, unhide, shareHidden, deleteHidden, confirmDelete)
+        MainViewer(this@Scaffold, library, trash, allPeople, searchSections, searchAlbums, personMatches, unnamedSubject, smartPending, librarySections, collectionSections, libraryGrid, searchGrid, collectionGrid, hiddenMediaGrid, transition, coverTransition, reduceMotion, itemsOf, personOf, customPersonOf, hiddenPersonOf, heroWithLabel, heroRect, toast, updateAlbums, rotate, excludeFolders, hide, hideFolders, hiddenActions.hideToLastFolder, hiddenActions.lastHiddenFolder, unhide, shareHidden, deleteHidden, confirmDelete)
 
         MainDialogs(this@Scaffold, pick, library, folders, deviceFolders, allPeople, customPeople, hiddenPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden, hidden, hiddenActions.hideInto, hiddenActions.moveToFolder, hiddenActions.createFolder, hiddenActions.renameFolder)
 

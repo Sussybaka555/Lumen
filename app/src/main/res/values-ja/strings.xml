@@ -288,8 +288,10 @@
     <string name="quick_hide_now">今すぐ隠す</string>
     <string name="quick_restore_now">今すぐ復元</string>
     <string name="quick_visible">表示中</string>
-    <string name="quick_manage">フォルダを管理 · %1$d</string>
+    <string name="quick_manage">フォルダを管理</string>
     <string name="quick_open">非表示を開く</string>
+    <string name="quick_how">仕組み</string>
+    <string name="hidden_scan_count">写真を%1$d枚スキャン</string>
     <string name="quick_link">まとめて隠す、または復元するフォルダを選択</string>
     <string name="quick_add">クイック非表示に追加</string>
     <string name="quick_remove">クイック非表示から削除</string>

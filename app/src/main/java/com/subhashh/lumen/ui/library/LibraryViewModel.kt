@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.subhashh.lumen.data.Exclusions
 import com.subhashh.lumen.data.vault.Vault
+import com.subhashh.lumen.data.vault.PlainIndex
 import com.subhashh.lumen.data.vault.VaultPlain
 import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.LumenPrefs
@@ -154,14 +155,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
      * meanwhile, so Hidden says "unlocking" rather than "nothing hidden"), then the folders
      * checked for changes, and the plain half read off disk.
      */
-    fun loadHidden() {
+    fun loadHidden(unlocked: Boolean) {
         hiddenLoad?.cancel()
         val app = getApplication<Application>()
         encryptedLoad?.cancel()
-        if (Vault.isOpen) {
+        if (unlocked && Vault.isOpen) {
             encryptedLoad = viewModelScope.launch {
                 if (_vault.value.isNullOrEmpty()) {
-                    _vault.value = null
+                    if (prefs.encryptHidden) _vault.value = null
                     Vault.listCached(app)?.let { _vault.value = it }
                 }
                 var listed = Vault.list(app)
@@ -174,10 +175,26 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
         }
         hiddenLoad = viewModelScope.launch {
-            // The plain vault: the photos Lumen moved out of MediaStore when they were hidden.
-            val listed = withContext(Dispatchers.IO) { VaultPlain.list() }
-            _plain.value = listed
-            _plain.value = HiddenMedia.withSizes(listed, java.io.File(app.noBackupFilesDir, "plain_sizes.tsv"))
+            // A hide from the public library may refresh the cache while locked.
+            // Only an authenticated session may read it or publish media.
+            val index = PlainIndex(app.noBackupFilesDir)
+            val previous = if (unlocked) _plain.value ?: withContext(Dispatchers.IO) { index.read() } else null
+            if (unlocked && previous != null) _plain.value = previous
+            val listed = withContext(Dispatchers.IO) {
+                val byPath = previous.orEmpty().associateBy { it.uri }
+                VaultPlain.list().map { file ->
+                    byPath[file.uri]?.takeIf {
+                        it.size == file.size && it.takenAt == file.takenAt && it.mimeType == file.mimeType
+                    } ?: file
+                }
+            }
+            if (unlocked) _plain.value = listed
+            if (listed == previous && listed.all { it.width > 0 && it.height > 0 }) return@launch
+            val sized = HiddenMedia.withSizes(listed, java.io.File(app.noBackupFilesDir, "plain_sizes.tsv"))
+            if (unlocked) _plain.value = sized
+            if (sized != previous) withContext(Dispatchers.IO) {
+                index.write(sized, VaultPlain.originsSnapshot())
+            }
         }
     }
 

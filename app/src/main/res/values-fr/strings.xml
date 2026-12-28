@@ -1034,8 +1034,10 @@
     <string name="quick_hide_now">Masquer maintenant</string>
     <string name="quick_restore_now">Restaurer maintenant</string>
     <string name="quick_visible">Visible</string>
-    <string name="quick_manage">Gérer les dossiers · %1$d</string>
+    <string name="quick_manage">Gérer les dossiers</string>
     <string name="quick_open">Ouvrir Masqué</string>
+    <string name="quick_how">Fonctionnement</string>
+    <string name="hidden_scan_count">Analyser %1$d photos</string>
     <string name="quick_link">Choisir les dossiers à masquer ou restaurer ensemble</string>
     <string name="quick_add">Ajouter au masquage rapide</string>
     <string name="quick_remove">Retirer du masquage rapide</string>

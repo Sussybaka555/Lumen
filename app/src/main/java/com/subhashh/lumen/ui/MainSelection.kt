@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
@@ -20,15 +19,12 @@ import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.key
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.subhashh.lumen.R
 import com.subhashh.lumen.data.AlbumSettings
@@ -150,7 +146,7 @@ internal fun BoxScope.MainSelectionBars(
                 confirm = context.getString(label),
             ) { run(items) }
         }
-        val wideSelection = com.subhashh.lumen.ui.components.isWideWindow()
+        val wideSelection = com.subhashh.lumen.ui.theme.Lumen.material && com.subhashh.lumen.ui.components.isWideWindow()
         AnimatedVisibility(
             visible = selecting && peopleSelection == null && !viewerOpen,
             enter = fadeIn(tween(180)) + (if (wideSelection) androidx.compose.animation.slideInHorizontally(tween(220)) { it / 2 } else slideInVertically(tween(220)) { it / 2 }),
