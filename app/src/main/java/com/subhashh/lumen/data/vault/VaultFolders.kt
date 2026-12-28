@@ -191,7 +191,7 @@ object VaultFolders {
      * empty). When [LumenPrefs.encryptHidden] is on and [Vault] is not open, returns empty so
      * encrypted-only folders are never dropped accidentally.
      */
-    fun removableEmptyFolders(context: Context, candidates: Collection<String>? = null): List<String> {
+    suspend fun removableEmptyFolders(context: Context, candidates: Collection<String>? = null): List<String> {
         val prefs = LumenPrefs(context)
         val encrypted = if (prefs.encryptHidden) {
             if (!Vault.isOpen) return emptyList()
@@ -270,7 +270,7 @@ object VaultFolders {
     }
 
     /** Deletes any plain vault subfolder in [candidates] that became empty after an edit. */
-    fun pruneEmpty(context: Context, candidates: Collection<String>): Int {
+    suspend fun pruneEmpty(context: Context, candidates: Collection<String>): Int {
         if (candidates.isEmpty()) return 0
         val empty = removableEmptyFolders(context, candidates)
         return deleteEmpty(context, empty)
