@@ -412,4 +412,5 @@
     <string name="dup_rescan">Volver a escanear</string>
     <string name="hidden_organize">Organizar por carpeta original…</string>
     <string name="hidden_organize_preview">Se moverán %1$d archivos a %2$d carpetas. %3$d archivos sin registro de origen seguirán en Oculto.</string>
+    <string name="hidden_organize_failed">No se pudo organizar Oculto. Revisa el acceso al almacenamiento e inténtalo de nuevo.</string>
 </resources>

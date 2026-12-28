@@ -242,4 +242,5 @@
     <string name="dup_rescan">Erneut scannen</string>
     <string name="hidden_organize">Nach Ursprungsordner sortieren…</string>
     <string name="hidden_organize_preview">%1$d Dateien werden in %2$d Ordner verschoben. %3$d Dateien ohne Herkunftsangabe bleiben in „Ausgeblendet“.</string>
+    <string name="hidden_organize_failed">Sortieren fehlgeschlagen. Prüfe den Speicherzugriff und versuche es erneut.</string>
 </resources>

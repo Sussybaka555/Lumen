@@ -100,4 +100,5 @@
     <string name="dup_rescan">Verificar novamente</string>
     <string name="hidden_organize">Organizar por pasta original…</string>
     <string name="hidden_organize_preview">%1$d arquivos serão movidos para %2$d pastas. %3$d arquivos sem registro de origem ficarão em Ocultos.</string>
+    <string name="hidden_organize_failed">Não foi possível organizar Ocultos. Verifique o acesso ao armazenamento e tente novamente.</string>
 </resources>

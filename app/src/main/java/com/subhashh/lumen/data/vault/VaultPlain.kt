@@ -171,9 +171,13 @@ object VaultPlain {
         }
     }
 
-    fun importFolders(context: Context, sources: List<File>): List<String> = synchronized(notes) {
+    fun importFolders(
+        context: Context,
+        sources: List<File>,
+        encryptedFolders: List<String> = emptyList(),
+    ): List<String> = synchronized(notes) {
         loadNotes()
-        val names = Destinations(VaultFolders.folders(context), notes)
+        val names = Destinations(VaultFolders.folders(context) + encryptedFolders, notes)
         sources.map { names.folder((place(it) ?: it.absolutePath).trimEnd('/') + "/") }
     }
 
@@ -188,7 +192,8 @@ object VaultPlain {
         val names = Destinations(existing, origins)
         val targets = linkedMapOf<String, String>()
         var unknown = 0
-        for (file in root.listFiles().orEmpty().sortedBy { it.name }) {
+        val files = if (root.exists()) checkNotNull(root.listFiles()) else emptyArray()
+        for (file in files.sortedBy { it.name }) {
             if (!file.isFile || file.name.startsWith('.') || HiddenMedia.typeOf(file) == null) continue
             val origin = origins[file.name]
             if (origin.isNullOrBlank()) unknown++
@@ -205,7 +210,7 @@ object VaultPlain {
     /** Keep both origin keys durable during renames. Never overwrite a file or alias a live ID. */
     fun organizeRootByOrigin(context: Context, expected: OrganizePlan = planOrganizeRootByOrigin()): Map<Long, Long> =
         synchronized(notes) {
-            if (expected != planOrganizeRootByOrigin()) return@synchronized emptyMap()
+            check(expected == planOrganizeRootByOrigin())
             val ids = list().groupingBy { it.id }.eachCount().toMutableMap()
             organize(dir(), expected, notes, ids, ::createFolder) {
                 HiddenFaceStore.of(context).remapMedia(it)
@@ -224,17 +229,19 @@ object VaultPlain {
         val extras = listOf(OriginalExtension, OriginalExtension + ".json")
         for ((name, folder) in expected.targets) {
             val source = File(root, name)
-            if (ids[plainId(source)] != 1 || !prepare(folder)) continue
+            if (ids[plainId(source)] != 1 || !source.isFile) continue
             val dest = File(root, folder)
-            if (dest.canonicalFile.parentFile != root.canonicalFile) continue
+            if (dest.canonicalFile.parentFile != root.canonicalFile || !prepare(folder)) continue
             val target = unique(File(dest, name))
             if (plainId(target) in ids || target.relativeTo(root).invariantSeparatorsPath in notes ||
                 extras.any { File(dest, target.name + it).exists() }) continue
             ids[plainId(target)] = 1
             planned[source] = target
-            notes[target.relativeTo(root).invariantSeparatorsPath] = notes.getValue(name)
         }
         if (planned.isEmpty()) return emptyMap()
+        for ((source, target) in planned) {
+            notes[target.relativeTo(root).invariantSeparatorsPath] = notes.getValue(source.name)
+        }
         if (!writeNotes(root, notes)) {
             planned.values.forEach { notes.remove(it.relativeTo(root).invariantSeparatorsPath) }
             return emptyMap()
@@ -645,12 +652,12 @@ object VaultPlain {
     private fun saveNotes() { writeNotes(dir(), notes) }
 
     private fun writeNotes(folder: File, notes: Map<String, String>): Boolean = runCatching {
-            folder.mkdirs()
-            val text = notes.entries.joinToString("\n") { "${it.key}\t${it.value}" }
-            val temp = File(folder, "$Origins.tmp")
-            temp.writeText(text)
-            temp.renameTo(File(folder, Origins))
-        }.getOrDefault(false)
+        folder.mkdirs()
+        val text = notes.entries.joinToString("\n") { "${it.key}\t${it.value}" }
+        val temp = File(folder, "$Origins.tmp")
+        temp.writeText(text)
+        temp.renameTo(File(folder, Origins))
+    }.getOrDefault(false)
 
     /** [file]'s path inside the vault, with a trailing "/" for folders; "" for the vault itself. */
     private fun relative(file: File): String {

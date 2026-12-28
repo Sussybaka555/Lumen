@@ -1024,4 +1024,5 @@
     <string name="dup_rescan">Analyser à nouveau</string>
     <string name="hidden_organize">Classer par dossier d’origine…</string>
     <string name="hidden_organize_preview">%1$d fichiers seront déplacés vers %2$d dossiers. %3$d fichiers sans origine connue resteront dans Masqué.</string>
+    <string name="hidden_organize_failed">Classement impossible. Vérifiez l’accès au stockage et réessayez.</string>
 </resources>

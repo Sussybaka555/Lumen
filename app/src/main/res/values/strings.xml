@@ -1921,4 +1921,5 @@
     <string name="dup_rescan">Scan again</string>
     <string name="hidden_organize">Organize by Original Folder…</string>
     <string name="hidden_organize_preview">%1$d files will move into %2$d folders. %3$d files without origin records will stay in Hidden.</string>
+    <string name="hidden_organize_failed">Could not organize Hidden. Check storage access and try again.</string>
 </resources>

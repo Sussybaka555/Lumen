@@ -176,4 +176,5 @@
     <string name="dup_rescan">Ripeti scansione</string>
     <string name="hidden_organize">Organizza per cartella originale…</string>
     <string name="hidden_organize_preview">%1$d file verranno spostati in %2$d cartelle. %3$d file senza origine nota resteranno in Nascosti.</string>
+    <string name="hidden_organize_failed">Organizzazione non riuscita. Controlla l’accesso allo spazio di archiviazione e riprova.</string>
 </resources>

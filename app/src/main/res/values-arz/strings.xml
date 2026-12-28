@@ -107,4 +107,5 @@
     <string name="dup_rescan">افحص تاني</string>
     <string name="hidden_organize">ترتيب حسب الفولدر الأصلي…</string>
     <string name="hidden_organize_preview">هيتنقل %1$d ملف لـ %2$d فولدر. هيفضل %3$d ملف من غير مصدر معروف في المخفي.</string>
+    <string name="hidden_organize_failed">ماقدرناش نرتب المخفي. راجع إذن التخزين وجرب تاني.</string>
 </resources>

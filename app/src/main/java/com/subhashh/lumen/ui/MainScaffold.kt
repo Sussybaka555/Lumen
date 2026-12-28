@@ -119,7 +119,13 @@ private fun MainState.Scaffold(
     val hidden by viewModel.hidden.collectAsState()
     // The folders inside Hidden (the private vault), for its page and the folder picker.
     val vaultFolders = hiddenFolders
-    LaunchedEffect(Unit) { hiddenFolders = withContext(Dispatchers.IO) { com.subhashh.lumen.data.vault.VaultFolders.folders(appContext) } }
+    LaunchedEffect(hiddenUnlocked) {
+        if (hiddenUnlocked) {
+            hiddenFolders = withContext(Dispatchers.IO) {
+                com.subhashh.lumen.data.vault.VaultFolders.folders(appContext)
+            }
+        }
+    }
     // Folder grouping stats each folder for .nomedia, so it runs off the main thread.
     val hiddenFolderList by produceState<List<HiddenFolder>?>(null, hidden, vaultFolders) {
         value = hidden?.let { withContext(Dispatchers.IO) { hiddenGroups(it, vaultFolders) } }

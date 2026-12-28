@@ -1063,4 +1063,5 @@
     <string name="dup_rescan">重新扫描</string>
     <string name="hidden_organize">按原文件夹整理…</string>
     <string name="hidden_organize_preview">将把 %1$d 个文件移至 %2$d 个文件夹。没有来源记录的 %3$d 个文件将保留在“隐藏”中。</string>
+    <string name="hidden_organize_failed">无法整理隐藏文件。请检查存储权限后重试。</string>
 </resources>

@@ -188,7 +188,6 @@ class HiddenFaceStore private constructor(context: Context) :
         bump()
     }
 
-    /** Removes unhidden or deleted items immediately so stale thumbnails never remain. */
     internal fun remapMedia(moves: Map<Long, Long>) {
         val db = writableDatabase
         db.beginTransaction()
@@ -206,6 +205,7 @@ class HiddenFaceStore private constructor(context: Context) :
         bump()
     }
 
+    /** Removes unhidden or deleted items immediately so stale thumbnails never remain. */
     fun purgeMedia(mediaIds: Collection<Long>) {
         val ids = mediaIds.distinct()
         if (ids.isEmpty()) return

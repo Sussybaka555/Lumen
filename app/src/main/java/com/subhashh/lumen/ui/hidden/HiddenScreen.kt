@@ -622,11 +622,24 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit) {
                 menu = false
                 busy = true
                 scope.launch {
-                    preview = withContext(Dispatchers.IO) { VaultPlain.planOrganizeRootByOrigin() }
+                    preview = withContext(Dispatchers.IO) {
+                        runCatching { VaultPlain.planOrganizeRootByOrigin() }.getOrNull()
+                    }
                     busy = false
+                    if (preview == null) {
+                        android.widget.Toast.makeText(context, R.string.hidden_organize_failed, android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
             })
         }
+    }
+    if (busy) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(title) },
+            text = { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth()) },
+            confirmButton = {},
+        )
     }
     val plan = preview ?: return
     val total = plan.counts.values.sum()
@@ -650,12 +663,14 @@ private fun OrganizeMenu(onOrganized: (List<String>) -> Unit) {
                 scope.launch {
                     val (count, folders) = withContext(Dispatchers.IO) {
                         val moved = runCatching { VaultPlain.organizeRootByOrigin(context, plan) }.getOrNull()
-                        (moved?.size ?: 0) to VaultFolders.folders(context)
+                        moved?.size to VaultFolders.folders(context)
                     }
                     busy = false
                     onOrganized(folders)
                     android.widget.Toast.makeText(
-                        context, context.getString(R.string.main_hidden_moved_n_of, count, total),
+                        context,
+                        if (count == null) context.getString(R.string.hidden_organize_failed)
+                        else context.getString(R.string.main_hidden_moved_n_of, count, total),
                         android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 }

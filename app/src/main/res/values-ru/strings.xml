@@ -1596,4 +1596,5 @@
     <string name="dup_rescan">Повторить сканирование</string>
     <string name="hidden_organize">Упорядочить по исходным папкам…</string>
     <string name="hidden_organize_preview">Файлов для перемещения — %1$d, папок — %2$d. В разделе «Скрытые» останутся файлы без сведений об источнике — %3$d.</string>
+    <string name="hidden_organize_failed">Не удалось упорядочить файлы. Проверьте доступ к хранилищу и повторите попытку.</string>
 </resources>
