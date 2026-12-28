@@ -434,7 +434,8 @@ internal fun BoxScope.MainPages(
                     visible = itemsOf(CollectionKeys.Hidden),
                     library = library.orEmpty(),
                     encrypted = encryptHidden,
-                    folders = hiddenFolderList,
+                    folders = if (hiddenUnlocked) hiddenFolderList else null,
+                    transition = transition,
                     gridState = hiddenGrid,
                     mediaGrid = hiddenMediaGrid,
                     peopleGrid = hiddenPeopleGrid,
@@ -445,7 +446,7 @@ internal fun BoxScope.MainPages(
                     },
                     onOrganized = {
                         hiddenFolders = it
-                        if (hiddenUnlocked) viewModel.loadHidden(unlocked = hiddenUnlocked)
+                        viewModel.loadHidden()
                     },
                     // Material's selection bar says how many; the page keeps its name.
                     title = selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }

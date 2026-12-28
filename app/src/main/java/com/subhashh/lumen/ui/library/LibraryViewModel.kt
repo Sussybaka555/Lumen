@@ -141,6 +141,7 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Hidden locked: drop the vault's items along with its key. */
     fun clearVault() {
+        hiddenSession = false
         hiddenLoad?.cancel()
         encryptedLoad?.cancel()
         _vault.value = emptyList()
@@ -149,13 +150,20 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     private var encryptedLoad: Job? = null
     private var hiddenLoad: Job? = null
+    private var hiddenSession = false
+
+    fun onHiddenUnlocked() {
+        hiddenSession = true
+        loadHidden()
+    }
 
     /**
      * Lists both halves of the vault: the encrypted one at once with its cached list (null
      * meanwhile, so Hidden says "unlocking" rather than "nothing hidden"), then the folders
      * checked for changes, and the plain half read off disk.
      */
-    fun loadHidden(unlocked: Boolean) {
+    fun loadHidden() {
+        val unlocked = hiddenSession
         hiddenLoad?.cancel()
         val app = getApplication<Application>()
         encryptedLoad?.cancel()
@@ -190,9 +198,14 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
             }
             if (unlocked) _plain.value = listed
             if (listed == previous && listed.all { it.width > 0 && it.height > 0 }) return@launch
+            // Commit membership before a long first EXIF pass so relocking mid-pass
+            // cannot leave restored or deleted files in the next cold snapshot.
+            if (listed != previous) withContext(Dispatchers.IO) {
+                index.write(listed, VaultPlain.originsSnapshot())
+            }
             val sized = HiddenMedia.withSizes(listed, java.io.File(app.noBackupFilesDir, "plain_sizes.tsv"))
             if (unlocked) _plain.value = sized
-            if (sized != previous) withContext(Dispatchers.IO) {
+            if (sized != listed) withContext(Dispatchers.IO) {
                 index.write(sized, VaultPlain.originsSnapshot())
             }
         }

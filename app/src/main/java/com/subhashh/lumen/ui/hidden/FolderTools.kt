@@ -133,7 +133,7 @@ internal fun MainState.folderTools(
                             }
                             val (done, folders) = outcome
                             hiddenFolders = folders
-                            viewModel.loadHidden(unlocked = hiddenUnlocked)
+                            viewModel.loadHidden()
                             notify(appContext.getString(R.string.main_hidden_moved_n_of, done, media.size))
                             end()
                         }

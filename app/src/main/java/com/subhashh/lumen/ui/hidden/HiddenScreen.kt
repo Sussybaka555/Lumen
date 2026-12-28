@@ -10,6 +10,8 @@ import com.subhashh.lumen.ui.library.ColumnSteps
 import com.subhashh.lumen.ui.components.pinchColumns
 import com.subhashh.lumen.ui.selection.dragToSelect
 import com.kyant.backdrop.Backdrop
+import com.subhashh.lumen.ui.transition.PhotoTransition
+import com.subhashh.lumen.ui.transition.transitionCell
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.horizontalScroll
@@ -174,6 +176,7 @@ fun HiddenScreen(
     folders: List<HiddenFolder>?,
     gridState: LazyGridState,
     mediaGrid: LazyGridState,
+    transition: PhotoTransition,
     peopleGrid: LazyGridState,
     mediaColumns: Int,
     onMediaColumnsChange: (Int) -> Unit,
@@ -265,6 +268,11 @@ fun HiddenScreen(
             folders == null -> Column(Modifier.padding(gridPadding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val reduce = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
+                var showLoading by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(250)
+                    showLoading = true
+                }
                 val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "loading")
                 val opacity by pulse.animateFloat(.45f, 1f, androidx.compose.animation.core.infiniteRepeatable(
                     androidx.compose.animation.core.tween(850), androidx.compose.animation.core.RepeatMode.Reverse,
@@ -281,7 +289,7 @@ fun HiddenScreen(
                 if (encrypted) {
                     Text(stringResource(R.string.hidden_unlocking_vault), color = Lumen.colors.text)
                     Text(stringResource(R.string.hidden_unlocking_vault_detail), color = Lumen.colors.text)
-                } else if (items.isEmpty() && !peopleTab) Text(stringResource(R.string.hidden_scanning), color = Lumen.colors.text)
+                } else if (showLoading && items.isEmpty() && !peopleTab) Text(stringResource(R.string.hidden_scanning), color = Lumen.colors.text)
             }
             activeTab == HiddenTab.Folders -> {
                 if (folders.isEmpty()) {
@@ -401,6 +409,7 @@ fun HiddenScreen(
                             Box(
                                 Modifier
                                     .aspectRatio(1f)
+                                    .transitionCell(transition, item.id)
                                     .clip(RoundedCornerShape(4.dp))
                                     .background(lumenColors.field)
                                     .then(if (selected) Modifier.border(2.5.dp, lumenColors.accent, RoundedCornerShape(4.dp)) else Modifier)

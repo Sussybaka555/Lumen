@@ -115,7 +115,7 @@ internal fun MainState.hiddenActions(
         // from its recovery file with the lock just typed.
         Vault.open(appContext, enteredSecret)
         enteredSecret = null
-        viewModel.loadHidden(unlocked = hiddenUnlocked)
+        viewModel.onHiddenUnlocked()
         tab = LumenTab.Collections
         openCollection = CollectionKeys.Hidden
     }
@@ -141,7 +141,7 @@ internal fun MainState.hiddenActions(
     }
     val afterHiddenChange = { message: String ->
         viewModel.refresh()
-        viewModel.loadHidden(unlocked = hiddenUnlocked)
+        viewModel.loadHidden()
         scope.launch {
             hiddenFolders = withContext(Dispatchers.IO) { VaultFolders.folders(appContext) }
         }
@@ -450,7 +450,7 @@ internal fun MainState.hiddenActions(
             prefs.encryptHidden = on
             encryptHidden = on
             if (!hiddenUnlocked) Vault.close()
-            viewModel.loadHidden(unlocked = hiddenUnlocked)
+            viewModel.loadHidden()
             viewModel.refresh()
             hiddenFolders = withContext(Dispatchers.IO) { VaultFolders.folders(appContext) }
             toast(

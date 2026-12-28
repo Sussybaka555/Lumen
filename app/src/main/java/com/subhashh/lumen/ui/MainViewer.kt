@@ -139,7 +139,7 @@ internal fun BoxScope.MainViewer(
                     if (item != null && from != null && !reduceMotion) {
                         // Same frame the viewer goes: the photo keeps flying from where it was.
                         transition.beginClose(item, from, exit.background, exit.backgroundAlpha)
-                        scope.launch {
+                        transition.flight = scope.launch {
                             try {
                                 // Bring the photo's cell into view first, like iOS, then land in it.
                                 // Grids with date headers count them too.

@@ -151,6 +151,14 @@ private fun MainState.Scaffold(
     val hiddenMediaGrid = rememberLazyGridState()
     val hiddenPeopleGrid = rememberLazyGridState()
     val transition = remember { PhotoTransition() }
+    fun privatePhoto(item: MediaItem) =
+        com.subhashh.lumen.data.vault.Vault.isVault(item) || com.subhashh.lumen.data.vault.VaultPlain.isPlain(item)
+    LaunchedEffect(hiddenUnlocked) {
+        if (!hiddenUnlocked && transition.item?.let(::privatePhoto) == true) {
+            transition.flight?.cancel()
+            transition.finish()
+        }
+    }
     val coverTransition = remember { CoverTransition() }
     val reduceMotion = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
     val viewerBackground = MaterialTheme.colorScheme.background
@@ -801,6 +809,10 @@ private fun MainState.Scaffold(
         transition.flight = scope.launch {
             val target = fullScreenRect(item, screenSize.width.toFloat(), screenSize.height.toFloat())
             transition.open(item, target, viewerBackground)
+            if (!hiddenUnlocked && privatePhoto(item)) {
+                transition.finish()
+                return@launch
+            }
             viewerStart = index
             viewerSource = key
             withFrameNanos { }
@@ -1026,7 +1038,13 @@ private fun MainState.Scaffold(
 
         MainDialogs(this@Scaffold, pick, library, folders, deviceFolders, allPeople, customPeople, hiddenPeople, coverTransition, viewerOpen, selecting, activity, toast, endSelection, finish, withWriteAccess, toAlbum, updateAlbums, regroup, resetLock, runEncryption, showHidden, hidden, hiddenActions.hideInto, hiddenActions.moveToFolder, hiddenActions.createFolder, hiddenActions.renameFolder)
 
-        PhotoTransitionOverlay(transition)
+        // During the return animation the viewer has already left composition.
+        // A second Back should finish the animation without popping the underlying grid.
+        BackHandler(enabled = !viewerOpen && transition.item != null && !transition.opening) {
+            transition.flight?.cancel()
+            transition.finish()
+        }
+        if (hiddenUnlocked || transition.item?.let(::privatePhoto) != true) PhotoTransitionOverlay(transition)
         entrance?.let { exit ->
             com.subhashh.lumen.ui.onboarding.Entrance(exit, cellOf = { transition.cellRect(it) }, onDone = onEntranceDone)
         }

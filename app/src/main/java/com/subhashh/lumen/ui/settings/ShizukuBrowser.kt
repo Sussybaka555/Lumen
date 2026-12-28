@@ -64,6 +64,7 @@ import java.io.File
 @Composable
 fun ShizukuBrowser(open: Boolean, onDismiss: () -> Unit) {
     if (!open) return
+    val library = androidx.lifecycle.viewmodel.compose.viewModel<com.subhashh.lumen.ui.library.LibraryViewModel>()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // The folders descended into, from a root down; empty means the two roots themselves.
@@ -199,7 +200,10 @@ fun ShizukuBrowser(open: Boolean, onDismiss: () -> Unit) {
                                         }
                                         busy = false
                                         // A moved file is gone from this folder: take its row away.
-                                        if (added != null) entries = entries?.filterNot { it.file == entry.file }
+                                        if (added != null) {
+                                            entries = entries?.filterNot { it.file == entry.file }
+                                            library.loadHidden()
+                                        }
                                         val message = if (added != null) {
                                             context.getString(R.string.settings_shizuku_imported, entry.name)
                                         } else {
