@@ -1,6 +1,9 @@
 package com.subhashh.lumen
 
 import android.app.Application
+import coil3.memory.MemoryCache
+import coil3.request.crossfade
+import kotlinx.coroutines.Dispatchers
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -60,6 +63,10 @@ class LumenApplication : Application(), SingletonImageLoader.Factory {
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
+            .fetcherCoroutineContext(Dispatchers.IO.limitedParallelism(4))
+            .decoderCoroutineContext(Dispatchers.Default.limitedParallelism(3))
+            .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.25).build() }
+            .crossfade(false)
             // Platform ImageDecoder handles AVIF/HEIF, which BitmapFactory can't on every device.
             .imageDecoderEnabled(true)
             .components {

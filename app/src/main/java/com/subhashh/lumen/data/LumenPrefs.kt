@@ -41,6 +41,14 @@ class LumenPrefs(context: Context) {
         get() = prefs.getInt(KeyColumns, 5)
         set(value) = prefs.edit { putInt(KeyColumns, value) }
 
+    var hiddenMediaColumns: Int
+        get() = prefs.getInt("hidden_media_columns", 5)
+        set(value) = prefs.edit { putInt("hidden_media_columns", value) }
+
+    var hiddenMediaColumnsWide: Int
+        get() = prefs.getInt("hidden_media_columns_wide", 3)
+        set(value) = prefs.edit { putInt("hidden_media_columns_wide", value) }
+
     /** Recent searches, newest first (at most [MaxRecentSearches]). */
     var recentSearches: List<String>
         get() = prefs.getString(KeyRecentSearches, null)?.lines()?.filter { it.isNotBlank() }.orEmpty()

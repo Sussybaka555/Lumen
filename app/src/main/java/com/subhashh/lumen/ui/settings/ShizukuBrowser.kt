@@ -193,7 +193,9 @@ fun ShizukuBrowser(open: Boolean, onDismiss: () -> Unit) {
                                     scope.launch {
                                         busy = true
                                         val added = withContext(Dispatchers.IO) {
-                                            VaultPlain.add(context, entry.file, folder = "")
+                                            val parent = entry.file.parentFile ?: return@withContext null
+                                            val folder = VaultPlain.importFolders(context, listOf(parent)).single()
+                                            VaultPlain.add(context, entry.file, folder = folder)
                                         }
                                         busy = false
                                         // A moved file is gone from this folder: take its row away.

@@ -119,7 +119,7 @@ private fun MainState.Scaffold(
     val hidden by viewModel.hidden.collectAsState()
     // The folders inside Hidden (the private vault), for its page and the folder picker.
     val vaultFolders = hiddenFolders
-    LaunchedEffect(Unit) { hiddenFolders = com.subhashh.lumen.data.vault.VaultFolders.folders(appContext) }
+    LaunchedEffect(Unit) { hiddenFolders = withContext(Dispatchers.IO) { com.subhashh.lumen.data.vault.VaultFolders.folders(appContext) } }
     // Folder grouping stats each folder for .nomedia, so it runs off the main thread.
     val hiddenFolderList by produceState<List<HiddenFolder>?>(null, hidden, vaultFolders) {
         value = hidden?.let { withContext(Dispatchers.IO) { hiddenGroups(it, vaultFolders) } }
@@ -143,6 +143,8 @@ private fun MainState.Scaffold(
     // Collections and Hidden's folder list keep their place while a folder is open.
     val collectionsGrid = rememberLazyGridState()
     val hiddenGrid = rememberLazyGridState()
+    val hiddenMediaGrid = rememberLazyGridState()
+    val hiddenPeopleGrid = rememberLazyGridState()
     val transition = remember { PhotoTransition() }
     val coverTransition = remember { CoverTransition() }
     val reduceMotion = com.subhashh.lumen.ui.theme.LocalMotion.current.reduce
@@ -851,7 +853,7 @@ private fun MainState.Scaffold(
                     }
                 },
             ) {
-            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, hiddenPersonMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, customPersonOf, hiddenPeople, hiddenPersonOf, hiddenFavoriteIds, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
+            MainPages(this@Scaffold, pick, library, allItems, excluded, hidden, hiddenFolderList, utilities, folders, deviceFolders, libraryItems, librarySections, openItems, collectionSections, months, years, selectedItems, searchSections, searchAlbums, personMatches, hiddenPersonMatches, unnamedSubject, smartPending, smartSuggestions, searchSuggestions, chronological, scrollLabel, statusTop, navBottom, gridPadding, heroHeight, libraryGrid, collectionGrid, hiddenGrid, hiddenMediaGrid, hiddenPeopleGrid, searchGrid, monthsList, yearsList, zoomBarScroll, transition, coverTransition, activity, exportLauncher, favoritesLauncher, importLauncher, itemsOf, personOf, customPersonOf, hiddenPeople, hiddenPersonOf, hiddenFavoriteIds, heroWithLabel, setPicked, onGridColumns, onAlbumColumns, rememberSearch, toast, needsAllFiles, openHidden, openViewer, collectionsPage, peoplePage, people, previousNav, navTrail, coverOpen && !searching && settingsPage == null, backGesture, documentsPage, onTrashItems, onFavoriteItems)
             }
             if (!coverTransition.overViewer) CoverTransitionOverlay(coverTransition)
         }

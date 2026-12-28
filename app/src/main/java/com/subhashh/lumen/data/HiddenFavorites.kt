@@ -55,6 +55,11 @@ object HiddenFavorites {
         }
     }
 
+    @Synchronized
+    fun remap(context: Context, moves: Map<Long, Long>) {
+        save(context, ids(context).mapTo(HashSet()) { moves[it] ?: it })
+    }
+
     private fun save(context: Context, set: Set<Long>) {
         prefs(context).edit().putStringSet(KeyIds, set.mapTo(HashSet()) { it.toString() }).apply()
         _changes.value += 1

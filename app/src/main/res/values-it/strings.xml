@@ -174,4 +174,6 @@
     <string name="settings_shizuku_status_permission">Autorizzazione richiesta</string>
     <string name="settings_shizuku_status_not_running">Non in esecuzione</string>
     <string name="dup_rescan">Ripeti scansione</string>
+    <string name="hidden_organize">Organizza per cartella originale…</string>
+    <string name="hidden_organize_preview">%1$d file verranno spostati in %2$d cartelle. %3$d file senza origine nota resteranno in Nascosti.</string>
 </resources>

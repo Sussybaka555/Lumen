@@ -1919,4 +1919,6 @@
     <string name="settings_shizuku_status_permission">Permission required</string>
     <string name="settings_shizuku_status_not_running">Not running</string>
     <string name="dup_rescan">Scan again</string>
+    <string name="hidden_organize">Organize by Original Folder…</string>
+    <string name="hidden_organize_preview">%1$d files will move into %2$d folders. %3$d files without origin records will stay in Hidden.</string>
 </resources>

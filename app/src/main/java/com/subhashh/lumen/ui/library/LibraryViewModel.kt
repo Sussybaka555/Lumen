@@ -120,17 +120,16 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /**
      * What's in the plain (unencrypted) half of the private vault: the photos Lumen moved into
-     * `.LumenAltVault` because the user hid them. Empty while Hidden is locked.
+     * `.LumenAltVault` because the user hid them. Null until listed.
      */
-    private val _plain = MutableStateFlow<List<MediaItem>>(emptyList())
+    private val _plain = MutableStateFlow<List<MediaItem>?>(null)
 
     /**
      * Hidden photos and videos: the plain vault and the encrypted vault together, minus excluded
      * folders. Null until first loaded (only once Hidden opens).
      */
     val hidden: StateFlow<List<MediaItem>?> = combine(_vault, _plain, _excluded) { vault, plain, excluded ->
-        if (vault == null) return@combine null
-        val both = (vault + plain).sortedWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
+        val both = mergedHidden(vault, plain) ?: return@combine null
         if (excluded.isEmpty) both else both.filterNot { excluded.covers(it) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -141,10 +140,13 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
 
     /** Hidden locked: drop the vault's items along with its key. */
     fun clearVault() {
+        hiddenLoad?.cancel()
+        encryptedLoad?.cancel()
         _vault.value = emptyList()
-        _plain.value = emptyList()
+        _plain.value = null
     }
 
+    private var encryptedLoad: Job? = null
     private var hiddenLoad: Job? = null
 
     /**
@@ -155,8 +157,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     fun loadHidden() {
         hiddenLoad?.cancel()
         val app = getApplication<Application>()
+        encryptedLoad?.cancel()
         if (Vault.isOpen) {
-            viewModelScope.launch {
+            encryptedLoad = viewModelScope.launch {
                 if (_vault.value.isNullOrEmpty()) {
                     _vault.value = null
                     Vault.listCached(app)?.let { _vault.value = it }
@@ -172,8 +175,9 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         }
         hiddenLoad = viewModelScope.launch {
             // The plain vault: the photos Lumen moved out of MediaStore when they were hidden.
-            val plain = HiddenMedia.withSizes(VaultPlain.list())
-            if (plain != _plain.value) _plain.value = plain
+            val listed = withContext(Dispatchers.IO) { VaultPlain.list() }
+            _plain.value = listed
+            _plain.value = HiddenMedia.withSizes(listed, java.io.File(app.noBackupFilesDir, "plain_sizes.tsv"))
         }
     }
 
@@ -199,4 +203,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         prefs.shownFolders = exclusions.shown
         _excluded.value = exclusions
     }
+}
+
+internal fun mergedHidden(vault: List<MediaItem>?, plain: List<MediaItem>?): List<MediaItem>? {
+    if (vault == null || plain == null) return null
+    if (vault.isEmpty()) return plain
+    return (vault + plain).sortedWith(compareBy<MediaItem> { it.takenAt }.thenBy { it.id })
 }

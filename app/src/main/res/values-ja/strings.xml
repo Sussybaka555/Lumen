@@ -270,4 +270,6 @@
     <string name="settings_shizuku_status_permission">権限が必要</string>
     <string name="settings_shizuku_status_not_running">未実行</string>
     <string name="dup_rescan">再スキャン</string>
+    <string name="hidden_organize">元のフォルダ別に整理…</string>
+    <string name="hidden_organize_preview">%1$d 件のファイルを %2$d 個のフォルダに移動します。元の場所が不明な %3$d 件は「非表示」に残ります。</string>
 </resources>

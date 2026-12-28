@@ -240,4 +240,6 @@
     <string name="settings_shizuku_status_permission">Berechtigung erforderlich</string>
     <string name="settings_shizuku_status_not_running">Läuft nicht</string>
     <string name="dup_rescan">Erneut scannen</string>
+    <string name="hidden_organize">Nach Ursprungsordner sortieren…</string>
+    <string name="hidden_organize_preview">%1$d Dateien werden in %2$d Ordner verschoben. %3$d Dateien ohne Herkunftsangabe bleiben in „Ausgeblendet“.</string>
 </resources>

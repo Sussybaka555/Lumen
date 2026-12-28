@@ -4,6 +4,8 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
+import com.subhashh.lumen.data.HiddenFaceStore
+import com.subhashh.lumen.data.HiddenFavorites
 import com.subhashh.lumen.data.HiddenMedia
 import com.subhashh.lumen.data.MediaItem
 import com.subhashh.lumen.data.ShizukuShell
@@ -119,7 +121,7 @@ object VaultPlain {
     private fun item(file: File, type: String): MediaItem {
         val folder = folderOf(file)
         return MediaItem(
-            id = -(file.absolutePath.hashCode().toLong() and 0x7fffffffL) - 1,
+            id = plainId(file),
             uri = Uri.fromFile(file),
             mimeType = type,
             isVideo = type.startsWith("video/"),
@@ -138,6 +140,135 @@ object VaultPlain {
         )
     }
 
+    internal fun plainId(file: File) = -(file.absolutePath.hashCode().toLong() and 0x7fffffffL) - 1
+
+    internal class Destinations(existing: Collection<String>, origins: Map<String, String>) {
+        private val used = existing.mapTo(HashSet()) { it.lowercase() }
+        private val assigned = HashMap<String, String>()
+
+        init {
+            for ((key, origin) in origins.toSortedMap()) {
+                val folder = originFolder(key)
+                if (folder.isEmpty() || folder.lowercase() !in used) continue
+                val parent = originFolder(origin)
+                val base = leaf(parent)
+                if (folder == "$base/" || folder.startsWith("$base (")) assigned.putIfAbsent(parent, folder)
+            }
+        }
+
+        private fun leaf(parent: String): String {
+            val name = parent.trimEnd('/').substringAfterLast('/').trimStart('.')
+                .replace(Regex("[\\t\\r\\n]"), "_")
+            return VaultFolders.path(name)?.trimEnd('/')?.takeIf { it.isNotEmpty() } ?: "Hidden"
+        }
+
+        fun folder(parent: String): String = assigned.getOrPut(parent) {
+            val base = leaf(parent)
+            var candidate = "$base/"
+            var suffix = 2
+            while (!used.add(candidate.lowercase())) candidate = "$base (${suffix++})/"
+            candidate
+        }
+    }
+
+    fun importFolders(context: Context, sources: List<File>): List<String> = synchronized(notes) {
+        loadNotes()
+        val names = Destinations(VaultFolders.folders(context), notes)
+        sources.map { names.folder((place(it) ?: it.absolutePath).trimEnd('/') + "/") }
+    }
+
+    data class OrganizePlan internal constructor(
+        internal val targets: Map<String, String>,
+        val withoutOrigin: Int,
+    ) {
+        val counts = targets.values.groupingBy { it }.eachCount().toSortedMap()
+    }
+
+    internal fun plan(root: File, existing: List<String>, origins: Map<String, String>): OrganizePlan {
+        val names = Destinations(existing, origins)
+        val targets = linkedMapOf<String, String>()
+        var unknown = 0
+        for (file in root.listFiles().orEmpty().sortedBy { it.name }) {
+            if (!file.isFile || file.name.startsWith('.') || HiddenMedia.typeOf(file) == null) continue
+            val origin = origins[file.name]
+            if (origin.isNullOrBlank()) unknown++
+            else targets[file.name] = names.folder(originFolder(origin))
+        }
+        return OrganizePlan(targets, unknown)
+    }
+
+    fun planOrganizeRootByOrigin(): OrganizePlan = synchronized(notes) {
+        loadNotes()
+        plan(dir(), folders(), notes)
+    }
+
+    /** Keep both origin keys durable during renames. Never overwrite a file or alias a live ID. */
+    fun organizeRootByOrigin(context: Context, expected: OrganizePlan = planOrganizeRootByOrigin()): Map<Long, Long> =
+        synchronized(notes) {
+            if (expected != planOrganizeRootByOrigin()) return@synchronized emptyMap()
+            val ids = list().groupingBy { it.id }.eachCount().toMutableMap()
+            organize(dir(), expected, notes, ids, ::createFolder) {
+                HiddenFaceStore.of(context).remapMedia(it)
+            }.also { HiddenFavorites.remap(context, it) }
+        }
+
+    internal fun organize(
+        root: File,
+        expected: OrganizePlan,
+        notes: MutableMap<String, String>,
+        ids: MutableMap<Long, Int>,
+        prepare: (String) -> Boolean,
+        commitFaces: (Map<Long, Long>) -> Unit,
+    ): Map<Long, Long> {
+        val planned = linkedMapOf<File, File>()
+        val extras = listOf(OriginalExtension, OriginalExtension + ".json")
+        for ((name, folder) in expected.targets) {
+            val source = File(root, name)
+            if (ids[plainId(source)] != 1 || !prepare(folder)) continue
+            val dest = File(root, folder)
+            if (dest.canonicalFile.parentFile != root.canonicalFile) continue
+            val target = unique(File(dest, name))
+            if (plainId(target) in ids || target.relativeTo(root).invariantSeparatorsPath in notes ||
+                extras.any { File(dest, target.name + it).exists() }) continue
+            ids[plainId(target)] = 1
+            planned[source] = target
+            notes[target.relativeTo(root).invariantSeparatorsPath] = notes.getValue(name)
+        }
+        if (planned.isEmpty()) return emptyMap()
+        if (!writeNotes(root, notes)) {
+            planned.values.forEach { notes.remove(it.relativeTo(root).invariantSeparatorsPath) }
+            return emptyMap()
+        }
+        val moved = linkedMapOf<File, File>()
+        val remap = linkedMapOf<Long, Long>()
+        try {
+            for ((source, target) in planned) {
+                if (target.exists() || !source.renameTo(target)) continue
+                moved[source] = target
+                for (suffix in extras) {
+                    val side = File(root, source.name + suffix)
+                    if (side.exists()) {
+                        val newSide = File(target.parentFile, target.name + suffix)
+                        check(!newSide.exists() && side.renameTo(newSide))
+                        moved[side] = newSide
+                    }
+                }
+                remap[plainId(source)] = plainId(target)
+            }
+            commitFaces(remap)
+        } catch (_: Exception) {
+            for ((source, target) in moved.entries.reversed()) {
+                if (!source.exists()) target.renameTo(source)
+            }
+            remap.clear()
+        }
+        for ((source, target) in planned) {
+            if (!source.exists() && target.exists()) notes.remove(source.name)
+            else if (!target.exists()) notes.remove(target.relativeTo(root).invariantSeparatorsPath)
+        }
+        writeNotes(root, notes)
+        return remap
+    }
     /** The vault's folders, relative and with a trailing "/", in name order. */
     fun folders(): List<String> {
         val root = dir()
@@ -511,15 +642,15 @@ object VaultPlain {
         }
     }
 
-    private fun saveNotes() {
-        runCatching {
-            val folder = dir().apply { mkdirs() }
+    private fun saveNotes() { writeNotes(dir(), notes) }
+
+    private fun writeNotes(folder: File, notes: Map<String, String>): Boolean = runCatching {
+            folder.mkdirs()
             val text = notes.entries.joinToString("\n") { "${it.key}\t${it.value}" }
             val temp = File(folder, "$Origins.tmp")
             temp.writeText(text)
             temp.renameTo(File(folder, Origins))
-        }
-    }
+        }.getOrDefault(false)
 
     /** [file]'s path inside the vault, with a trailing "/" for folders; "" for the vault itself. */
     private fun relative(file: File): String {

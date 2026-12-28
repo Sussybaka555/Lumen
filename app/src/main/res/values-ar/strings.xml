@@ -474,4 +474,6 @@
     <string name="settings_shizuku_status_permission">مطلوب إذن</string>
     <string name="settings_shizuku_status_not_running">لا يعمل</string>
     <string name="dup_rescan">إعادة الفحص</string>
+    <string name="hidden_organize">تنظيم حسب المجلد الأصلي…</string>
+    <string name="hidden_organize_preview">سيُنقل %1$d ملف إلى %2$d مجلد. سيبقى %3$d ملف بلا سجل للمصدر في المخفي.</string>
 </resources>

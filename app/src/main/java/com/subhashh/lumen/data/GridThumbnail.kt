@@ -48,7 +48,7 @@ class GridThumbnailFetcher(
     private val imageLoader: ImageLoader,
 ) : Fetcher {
 
-    override suspend fun fetch(): FetchResult = withContext(Dispatchers.IO) {
+    override suspend fun fetch(): FetchResult = withContext(thumbnailDispatcher) {
         // One entry per file version and size: a rotate or edit changes the version. Videos are
         // v2: first frames now, where v1 had Android's mid-video pick.
         // Images that can be see-through are t1: squares behind them now (#27), where v1 was black.
@@ -125,6 +125,7 @@ class GridThumbnailFetcher(
 
     private companion object {
         const val JpegQuality = 85
+        val thumbnailDispatcher = Dispatchers.IO.limitedParallelism(3)
         val BundledDecoderTypes = setOf("image/avif", "image/jxl")
         const val MaxCacheBytes = 384L * 1024 * 1024
 
@@ -139,7 +140,7 @@ class GridThumbnailFetcher(
                     ?: if (isFile) ThumbnailUtils.createVideoThumbnail(File(item.uri.path!!), size, null)
                     else context.contentResolver.loadThumbnail(item.uri, size, null)
                 // Hidden files aren't in MediaStore: no system thumbnails.
-                isFile -> decodeOriginal(ImageDecoder.createSource(File(item.uri.path!!)), sizePx)
+                isFile -> decodeOriginal(ImageDecoder.createSource(File(item.uri.path!!)), sizePx, lowRam = item.mimeType == "image/jpeg")
                 // Android's thumbnails are JPEG: see-through parts come out black. From the original.
                 Checkerboard.mayBeTransparent(item) -> decodeOriginal(ImageDecoder.createSource(context.contentResolver, item.uri), sizePx)
                 // Small cells don't need the original: Android's thumbnail cache is sharp enough.
@@ -184,7 +185,7 @@ class GridThumbnailFetcher(
         }.getOrNull()
 
         /** Decodes just big enough for the shorter side to fill a [sizePx] square crop. EXIF rotation applied. */
-        fun decodeOriginal(source: ImageDecoder.Source, sizePx: Int): Bitmap =
+        fun decodeOriginal(source: ImageDecoder.Source, sizePx: Int, lowRam: Boolean = false): Bitmap =
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                 val shorter = minOf(info.size.width, info.size.height).coerceAtLeast(1)
                 val scale = sizePx.toFloat() / shorter
@@ -195,6 +196,7 @@ class GridThumbnailFetcher(
                     )
                 }
                 // Software, so it can be written to the cache.
+                if (lowRam) decoder.memorySizePolicy = ImageDecoder.MEMORY_POLICY_LOW_RAM
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             }
 

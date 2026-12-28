@@ -105,4 +105,6 @@
     <string name="settings_shizuku_status_permission">محتاج إذن</string>
     <string name="settings_shizuku_status_not_running">مش شغال</string>
     <string name="dup_rescan">افحص تاني</string>
+    <string name="hidden_organize">ترتيب حسب الفولدر الأصلي…</string>
+    <string name="hidden_organize_preview">هيتنقل %1$d ملف لـ %2$d فولدر. هيفضل %3$d ملف من غير مصدر معروف في المخفي.</string>
 </resources>

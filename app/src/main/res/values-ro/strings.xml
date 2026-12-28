@@ -234,4 +234,6 @@
     <string name="settings_shizuku_status_permission">Permisiune necesară</string>
     <string name="settings_shizuku_status_not_running">Nu rulează</string>
     <string name="dup_rescan">Scanează din nou</string>
+    <string name="hidden_organize">Organizează după dosarul original…</string>
+    <string name="hidden_organize_preview">%1$d fișiere vor fi mutate în %2$d dosare. %3$d fișiere fără origine cunoscută vor rămâne în Ascunse.</string>
 </resources>

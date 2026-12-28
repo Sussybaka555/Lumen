@@ -8,6 +8,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -48,12 +49,40 @@ object HiddenMedia {
      * stored sideways with a rotate tag. A separate pass, so the old hidden files can be listed
      * before their sizes are read.
      */
-    suspend fun withSizes(items: List<MediaItem>): List<MediaItem> = withContext(Dispatchers.IO) {
-        items.map { item ->
+    suspend fun withSizes(items: List<MediaItem>, cache: File? = null): List<MediaItem> = withContext(Dispatchers.IO) {
+        fun key(item: MediaItem) = "${Uri.encode(item.uri.path)}:${item.size}:${item.takenAt}"
+        val previous = runCatching {
+            cache?.readLines()?.associate { it.substringBefore('\t') to it.split('\t') }
+        }.getOrNull().orEmpty()
+        val sized = items.map { item ->
+            ensureActive()
+            previous[key(item)]?.let { fields ->
+                val w = fields.getOrNull(1)?.toIntOrNull()
+                val h = fields.getOrNull(2)?.toIntOrNull()
+                val duration = fields.getOrNull(3)?.toLongOrNull()
+                if (w != null && h != null && duration != null && w > 0 && h > 0) {
+                    return@map item.copy(width = w, height = h, durationMs = duration)
+                }
+            }
             if (item.width > 0) return@map item
             val path = item.uri.path ?: return@map item
             runCatching { if (item.isVideo) videoInfo(item, path) else photoInfo(item, path) }.getOrDefault(item)
         }
+        ensureActive()
+        if (cache != null) runCatching {
+            val temp = File.createTempFile("sizes", ".tmp", cache.parentFile)
+            try {
+                temp.bufferedWriter().use { out ->
+                    for (item in sized) if (item.width > 0 && item.height > 0) {
+                        out.write("${key(item)}\t${item.width}\t${item.height}\t${item.durationMs}\n")
+                    }
+                }
+                temp.renameTo(cache)
+            } finally {
+                temp.delete()
+            }
+        }
+        sized
     }
 
     private fun photoInfo(item: MediaItem, path: String): MediaItem {

@@ -351,7 +351,8 @@ internal fun MainState.hiddenActions(
                             var n = 0
                             var failed = 0
                             var processed = 0
-                            for (entry in perFolder) {
+                            val targets = VaultPlain.importFolders(appContext, perFolder.map { it.first })
+                            for ((index, entry) in perFolder.withIndex()) {
                                 val files = entry.second
                                 var all = true
                                 if (encrypted) {
@@ -363,7 +364,7 @@ internal fun MainState.hiddenActions(
                                     val moved = VaultMigration.hideIntoVault(
                                         context,
                                         vaultItems,
-                                        "",
+                                        folder = targets[index],
                                         onProgress = { done, _ ->
                                             if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = base + done, total = total)
                                         },
@@ -376,7 +377,7 @@ internal fun MainState.hiddenActions(
                                     val addedList = VaultPlain.addBatch(
                                         context,
                                         files,
-                                        "",
+                                        folder = targets[index],
                                         onProgress = { done, _ ->
                                             if (total > 1) hiddenBatchProgress = HiddenBatchProgress(hiding = true, done = base + done, total = total)
                                         },
@@ -566,6 +567,7 @@ internal fun MainState.hiddenActions(
     // Locking Hidden locks the vault too: key forgotten, decrypted share copies gone.
     LaunchedEffect(hiddenUnlocked) {
         if (!hiddenUnlocked) {
+            hiddenTab = com.subhashh.lumen.ui.hidden.HiddenTab.Folders
             Vault.close()
             Vault.clearCache(appContext)
             viewModel.clearVault()
@@ -584,8 +586,10 @@ internal fun MainState.hiddenActions(
         if (CollectionKeys.isHidden(openCollection) && !hiddenUnlocked) openCollection = null
     }
     // Index hidden photos strictly on Dispatchers.IO inside HiddenFaceStore, isolated from FaceStore.
-    LaunchedEffect(hiddenUnlocked, hidden) {
-        if (hiddenUnlocked && !hidden.isNullOrEmpty()) {
+    LaunchedEffect(hiddenUnlocked, hidden, hiddenTab, openCollection) {
+        if (hiddenUnlocked && openCollection == CollectionKeys.Hidden &&
+            hiddenTab == com.subhashh.lumen.ui.hidden.HiddenTab.People && !hidden.isNullOrEmpty()
+        ) {
             HiddenFaceStore.of(appContext).indexHidden(hidden)
         }
     }

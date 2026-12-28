@@ -18,12 +18,22 @@ object Checkerboard {
 
     fun mayBeTransparent(item: MediaItem): Boolean = !item.isVideo && item.mimeType in AlphaTypes && !item.isScreenshot
 
+    internal inline fun hasTransparency(width: Int, height: Int, read: (Int, IntArray) -> Unit): Boolean {
+        val row = IntArray(width)
+        for (y in 0 until height) {
+            read(y, row)
+            if (row.any { it ushr 24 != 0xFF }) return true
+        }
+        return false
+    }
+
     /** [bitmap] over squares if any of it is see-through; otherwise [bitmap] itself. */
     fun under(bitmap: Bitmap): Bitmap {
         if (!bitmap.hasAlpha() || bitmap.config == Bitmap.Config.HARDWARE) return bitmap
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-        if (pixels.none { it ushr 24 != 0xFF }) return bitmap
+        val transparent = hasTransparency(bitmap.width, bitmap.height) { y, row ->
+            bitmap.getPixels(row, 0, row.size, 0, y, row.size, 1)
+        }
+        if (!transparent) return bitmap
         val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         canvas.drawColor(Light)

@@ -1061,4 +1061,6 @@
     <string name="settings_shizuku_status_permission">需要权限</string>
     <string name="settings_shizuku_status_not_running">未运行</string>
     <string name="dup_rescan">重新扫描</string>
+    <string name="hidden_organize">按原文件夹整理…</string>
+    <string name="hidden_organize_preview">将把 %1$d 个文件移至 %2$d 个文件夹。没有来源记录的 %3$d 个文件将保留在“隐藏”中。</string>
 </resources>

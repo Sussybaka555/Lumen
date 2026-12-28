@@ -124,6 +124,8 @@ internal fun BoxScope.MainPages(
     libraryGrid: LazyGridState,
     collectionGrid: LazyGridState,
     hiddenGrid: LazyGridState,
+    hiddenMediaGrid: LazyGridState,
+    hiddenPeopleGrid: LazyGridState,
     searchGrid: LazyGridState,
     monthsList: LazyListState,
     yearsList: LazyListState,
@@ -168,6 +170,9 @@ internal fun BoxScope.MainPages(
         // the page to go back to is drawn too, under the one on top.
         val material = com.subhashh.lumen.ui.theme.Lumen.material
         val wideWindow = com.subhashh.lumen.ui.components.isWideWindow()
+        var hiddenColumns by remember(wideWindow) {
+            androidx.compose.runtime.mutableIntStateOf(if (wideWindow) prefs.hiddenMediaColumnsWide else prefs.hiddenMediaColumns)
+        }
         val page: @Composable (PageNav) -> Unit = { nav ->
             // A keyboard's arrows and Enter move through this page's grid: only the page on top, viewer closed.
             val keysHere = viewerSource == null && pick == null && !nav.searching && nav.settingsPage == null &&
@@ -420,6 +425,17 @@ internal fun BoxScope.MainPages(
                     encrypted = encryptHidden,
                     folders = hiddenFolderList,
                     gridState = hiddenGrid,
+                    mediaGrid = hiddenMediaGrid,
+                    peopleGrid = hiddenPeopleGrid,
+                    mediaColumns = hiddenColumns,
+                    onMediaColumnsChange = {
+                        hiddenColumns = it
+                        if (wideWindow) prefs.hiddenMediaColumnsWide = it else prefs.hiddenMediaColumns = it
+                    },
+                    onOrganized = {
+                        hiddenFolders = it
+                        if (hiddenUnlocked) viewModel.loadHidden()
+                    },
                     // Material's selection bar says how many; the page keeps its name.
                     title = selection?.takeIf { !material }?.let { selectionTitle(selectedItems) }
                         ?: albumSelection?.takeIf { !material }?.let { albumSelectionTitle(it.size, folders = true) }

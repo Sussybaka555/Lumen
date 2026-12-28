@@ -11,6 +11,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import com.subhashh.lumen.data.vault.Vault
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -188,6 +189,23 @@ class HiddenFaceStore private constructor(context: Context) :
     }
 
     /** Removes unhidden or deleted items immediately so stale thumbnails never remain. */
+    internal fun remapMedia(moves: Map<Long, Long>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for ((old, new) in moves) {
+                val args = arrayOf<Any>(new, old)
+                db.execSQL("UPDATE hidden_person_media SET media_id=? WHERE media_id=?", args)
+                db.execSQL("UPDATE hidden_people SET cover_media_id=? WHERE cover_media_id=?", args)
+                db.execSQL("UPDATE OR REPLACE hidden_indexed SET media_id=? WHERE media_id=?", args)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        bump()
+    }
+
     fun purgeMedia(mediaIds: Collection<Long>) {
         val ids = mediaIds.distinct()
         if (ids.isEmpty()) return
@@ -216,7 +234,9 @@ class HiddenFaceStore private constructor(context: Context) :
      * Runs face detection and lightweight clustering on unindexed hidden photos strictly on
      * [Dispatchers.IO], never touching the visible library's FaceStore.
      */
-    suspend fun indexHidden(items: List<MediaItem>) = withContext(Dispatchers.IO) {
+    private val indexing = Dispatchers.IO.limitedParallelism(1)
+
+    suspend fun indexHidden(items: List<MediaItem>) = withContext(indexing) {
         try {
             val photos = items.filter { !it.isVideo && it.id < 0L }
             if (photos.isEmpty()) return@withContext
@@ -226,6 +246,7 @@ class HiddenFaceStore private constructor(context: Context) :
 
             var changed = false
             for (item in todo) {
+                ensureActive()
                 try {
                     val bmp = decodeForDetection(item)
                     if (bmp != null) {
